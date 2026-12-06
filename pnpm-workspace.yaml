@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# esbuild's postinstall only verifies a binary that already ships as a platform package.
+allowBuilds:
+  esbuild: false
