@@ -7,19 +7,17 @@ import { Text } from '../design/Text'
 import type { Member } from './roster'
 
 /**
- * Pick the SFS team in one go. Their breaks and meals may overlap everyone else's, but not each
- * other's. It stays with each person from day to day, so this is rarely needed.
+ * Pick the SFS team for this day in one go. Their breaks and meals may overlap everyone else's,
+ * but not each other's. The team changes from day to day, so each day starts with nobody picked.
  */
 export function SfsSheet(props: {
   members: readonly Member[]
-  onSave: (personId: string, sfs: boolean) => void
+  onSave: (shiftId: string, sfs: boolean) => void
   onClose: () => void
 }) {
   // Team leads have no schedule to plan, so they are not offered.
   const people = props.members.filter((m) => !m.isTl)
-  const [picked, setPicked] = useState(
-    () => new Set(people.filter((m) => m.sfs).map((m) => m.personId)),
-  )
+  const [picked, setPicked] = useState(() => new Set(people.filter((m) => m.sfs).map((m) => m.id)))
   const toggle = (id: string, on: boolean) =>
     setPicked((current) => {
       const next = new Set(current)
@@ -28,14 +26,13 @@ export function SfsSheet(props: {
       return next
     })
   const save = () => {
-    for (const m of people)
-      if (picked.has(m.personId) !== m.sfs) props.onSave(m.personId, picked.has(m.personId))
+    for (const m of people) if (picked.has(m.id) !== m.sfs) props.onSave(m.id, picked.has(m.id))
     props.onClose()
   }
   return (
     <Sheet
       open
-      title="SFS team"
+      title="SFS team today"
       onClose={props.onClose}
       footer={
         <>
@@ -53,10 +50,10 @@ export function SfsSheet(props: {
         </Text>
         {people.map((m) => (
           <Checkbox
-            key={m.personId}
+            key={m.id}
             label={m.name}
-            checked={picked.has(m.personId)}
-            onChange={(on) => toggle(m.personId, on)}
+            checked={picked.has(m.id)}
+            onChange={(on) => toggle(m.id, on)}
           />
         ))}
       </Stack>

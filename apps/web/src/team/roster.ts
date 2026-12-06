@@ -15,7 +15,7 @@ export interface Member {
   badges: string[]
   isTl: boolean
   callOut: boolean
-  /** On the SFS team. A standing role of the person, so it carries from day to day. */
+  /** On the SFS team today. It is chosen day by day and does not carry over. */
   sfs: boolean
   /** In Workday training today, so not on the floor. */
   training: boolean
@@ -60,7 +60,7 @@ export function rosterFor(
       badges: Array.isArray(row.fields.badges) ? (row.fields.badges as string[]) : [],
       isTl: row.fields.isTl === true,
       callOut: row.fields.callOut === true,
-      sfs: byId.get(named.id)?.fields.sfs === true,
+      sfs: row.fields.sfs === true,
       training: row.fields.training === true,
       // A link to someone who is no longer on the day is no link.
       partnerId:

@@ -120,17 +120,13 @@ test('links a pair, marks the SFS team and Workday training, and the schedule fo
   await expect(page.getByText('Workday training: Wes')).toBeVisible()
 })
 
-test('unlinking from one side frees both, and the SFS choice survives a reload', async ({
-  page,
-}) => {
-  // Its own day, so it does not meet the first test's people.
+test('unlinking from one side frees both, and SFS is chosen day by day', async ({ page }) => {
+  // Its own days, so it does not meet the first test's people.
+  let day = '2031-07-15'
   await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
-  const other = { ...grid, gridDate: '2031-07-15' }
   await page.route('**/api/import/grid', (route) =>
-    route.fulfill({ json: { ...other, model: 'test' } }),
+    route.fulfill({ json: { ...grid, gridDate: day, model: 'test' } }),
   )
-  await page.goto('/team?day=2031-07-15')
-  await page.getByRole('button', { name: 'Import from photos' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20
@@ -138,12 +134,18 @@ test('unlinking from one side frees both, and the SFS choice survives a reload',
     c.getContext('2d')?.fillRect(0, 0, 10, 10)
     return c.toDataURL('image/jpeg').split(',')[1] as string
   })
-  await page
-    .getByLabel('Photos of the daily grid')
-    .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
-  await page.getByRole('button', { name: 'Read the grid' }).click()
-  await page.getByRole('button', { name: /^Add 7 to / }).click()
-  await expect(person(page, 'Zoe')).toBeVisible()
+  const importDay = async (date: string) => {
+    day = date
+    await page.goto(`/team?day=${date}`)
+    await page.getByRole('button', { name: 'Import from photos' }).click()
+    await page
+      .getByLabel('Photos of the daily grid')
+      .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+    await page.getByRole('button', { name: 'Read the grid' }).click()
+    await page.getByRole('button', { name: /^Add 7 to / }).click()
+    await expect(person(page, 'Zoe')).toBeVisible()
+  }
+  await importDay('2031-07-15')
 
   await person(page, 'Sam').click()
   await page.getByRole('button', { name: /Takes breaks and meals with/ }).click()
@@ -157,10 +159,22 @@ test('unlinking from one side frees both, and the SFS choice survives a reload',
   await expect(person(page, 'Ren')).not.toContainText('with')
   await expect(person(page, 'Sam')).not.toContainText('with')
 
+  // Zoe is on SFS today, and that survives a reload.
   await page.getByRole('button', { name: 'SFS team' }).click()
   await page.getByRole('checkbox', { name: 'Zoe' }).click()
   await page.getByRole('button', { name: /^Save/ }).click()
   await expect(person(page, 'Zoe')).toContainText('SFS')
+  await page.goto('/team?day=2031-07-15')
+  await expect(person(page, 'Zoe')).toContainText('SFS')
+
+  // The next day starts with nobody on SFS, though it is the same Zoe.
+  await importDay('2031-07-16')
+  await expect(person(page, 'Zoe')).not.toContainText('SFS')
+  await page.getByRole('button', { name: 'SFS team' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Zoe' })).toHaveAttribute('aria-checked', 'false')
+  await page.getByRole('button', { name: 'Close' }).click()
+
+  // And the first day still has her.
   await page.goto('/team?day=2031-07-15')
   await expect(person(page, 'Zoe')).toContainText('SFS')
 })

@@ -195,7 +195,7 @@ export function MemberSheet({
           autoCapitalize="characters"
         />
         <Switch label="Team lead" checked={form.isTl} onChange={(v) => set('isTl', v)} />
-        <Switch label="SFS team" checked={form.sfs} onChange={(v) => set('sfs', v)} />
+        <Switch label="On the SFS team today" checked={form.sfs} onChange={(v) => set('sfs', v)} />
         <Switch
           label="In Workday training today"
           checked={form.training}

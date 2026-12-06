@@ -136,7 +136,7 @@ export function TeamScreen() {
         <SfsSheet
           members={members}
           onClose={() => setPicking(false)}
-          onSave={(personId, on) => void setSfs([personId], on)}
+          onSave={(shiftId, on) => void setSfs([shiftId], on)}
         />
       ) : null}
 

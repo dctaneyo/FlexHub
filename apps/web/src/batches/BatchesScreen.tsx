@@ -130,7 +130,6 @@ export function BatchesScreen() {
     gridName: string
     preferredName?: string
     employeeId?: string
-    sfs?: boolean
     personId?: string
   }) => {
     setAdding(false)
@@ -148,7 +147,7 @@ export function BatchesScreen() {
         badges: '',
         isTl: false,
         callOut: false,
-        sfs: who.sfs ?? false,
+        sfs: false,
         training: false,
         partnerId: null,
       },
@@ -332,7 +331,6 @@ export function BatchesScreen() {
                     gridName: same.gridName,
                     preferredName: same.preferredName ?? '',
                     employeeId: same.employeeId ?? '',
-                    sfs: same.sfs,
                     personId: same.id,
                   }
                 : { gridName: name },
@@ -343,7 +341,6 @@ export function BatchesScreen() {
               gridName: p.gridName,
               preferredName: p.preferredName ?? '',
               employeeId: p.employeeId ?? '',
-              sfs: p.sfs,
               personId: p.id,
             })
           }

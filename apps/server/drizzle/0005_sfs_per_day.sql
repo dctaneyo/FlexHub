@@ -1,0 +1,1 @@
+ALTER TABLE "day_tms" ADD COLUMN "sfs" boolean DEFAULT false NOT NULL;

@@ -38,6 +38,15 @@ describe('rosterFor', () => {
     ])
     expect(roster[1]?.isTl).toBe(true)
   })
+  it('takes SFS from the day, so the same person can be on SFS one day and not the next', () => {
+    const tia = [person('p9', 'Cole, Tia')]
+    const monday = rosterFor(DAY, tia, [shift('m', 'p9', 360, { sfs: true })])
+    const tuesday = rosterFor('day-2', tia, [
+      row('dayTms', 't', { dayId: 'day-2', personId: 'p9', startMin: 360, endMin: 870 }),
+    ])
+    expect(monday[0]?.sfs).toBe(true)
+    expect(tuesday[0]?.sfs).toBe(false)
+  })
   it('is empty before the day exists', () => {
     expect(rosterFor(null, people, [shift('t1', 'p1', 360)])).toEqual([])
   })

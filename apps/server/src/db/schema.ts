@@ -83,7 +83,7 @@ export const people = pgTable(
     preferredName: text('preferred_name'),
     /** The name as last seen on the grid, "Last, First Middle". */
     gridName: text('grid_name').notNull(),
-    /** On the SFS team. Their breaks and meals may overlap the floor team's, but not each other's. */
+    /** No longer used. SFS is chosen per day, on the day's shift (`day_tms.sfs`). Left in place so no data is dropped. */
     sfs: boolean('sfs').notNull().default(false),
   },
   (t) => [
@@ -123,6 +123,8 @@ export const dayTms = pgTable(
     badges: jsonb('badges').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     isTl: boolean('is_tl').notNull().default(false),
     callOut: boolean('call_out').notNull().default(false),
+    /** On the SFS team today. Their breaks and meals may overlap the floor team's, but not each other's. */
+    sfs: boolean('sfs').notNull().default(false),
     /** In Workday training today, so not on the floor: overlaps and spikes do not matter for them. */
     training: boolean('training').notNull().default(false),
     /** The other team member (a day shift row) to take breaks and meals with, such as a trainer. */

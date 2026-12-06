@@ -33,7 +33,6 @@ export async function saveMember(args: {
     gridName: form.gridName.trim(),
     preferredName: form.preferredName.trim() || null,
     employeeId: employeeId || null,
-    sfs: form.sfs,
     deletedAt: null,
   })
   const shiftId = memberId ?? uuidv7()
@@ -44,6 +43,7 @@ export async function saveMember(args: {
     badges: parseBadges(form.badges),
     isTl: form.isTl,
     callOut: form.callOut,
+    sfs: form.sfs,
     training: form.training,
   }
   if (memberId) await engine.update('dayTms', memberId, shift)
@@ -66,11 +66,11 @@ export async function saveMember(args: {
   }
 }
 
-/** Marks people as on the SFS team, or not. It stays with the person from day to day. */
-export async function setSfs(personIds: readonly string[], sfs: boolean): Promise<void> {
+/** Marks team members as on the SFS team for their day, or not. Each day is chosen on its own. */
+export async function setSfs(shiftIds: readonly string[], sfs: boolean): Promise<void> {
   const engine = await openEngine()
   if (!engine) throw new Error('This browser cannot store data on the device.')
-  for (const id of personIds) await engine.update('people', id, { sfs })
+  for (const id of shiftIds) await engine.update('dayTms', id, { sfs })
 }
 
 export async function removeMember(id: string): Promise<void> {

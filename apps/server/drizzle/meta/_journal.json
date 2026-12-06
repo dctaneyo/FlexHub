@@ -36,6 +36,13 @@
       "when": 1796573499743,
       "tag": "0004_sfs_training_partner",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796599155992,
+      "tag": "0005_sfs_per_day",
+      "breakpoints": true
     }
   ]
 }
