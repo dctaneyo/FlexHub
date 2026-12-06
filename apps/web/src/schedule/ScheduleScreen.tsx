@@ -7,13 +7,24 @@ import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
+import { buildPlan } from '../plan/data'
+import { PlanView } from '../plan/PlanView'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useRows } from '../sync/useRows'
 import { DayBar } from '../team/DayBar'
 import type { Member } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
-import { buildDay, removeEntry, removeSpike, restoreEntry, saveEntry, saveSpike } from './actions'
+import '../plan/plan.css'
+import {
+  buildDay,
+  removeEntry,
+  removeSpike,
+  restoreEntry,
+  saveEntry,
+  saveForecast,
+  saveSpike,
+} from './actions'
 import { EntrySheet, type EntryTarget } from './EntrySheet'
 import {
   defaultStart,
@@ -28,7 +39,7 @@ import {
 import { SpikeSheet } from './SpikeSheet'
 import './schedule.css'
 
-type View = 'time' | 'person'
+type View = 'time' | 'person' | 'plan'
 const SKIPPED = {
   'team-lead': 'Team lead, no schedule needed',
   'called-out': 'Called out',
@@ -43,6 +54,7 @@ export function ScheduleScreen() {
   const { date, setDate, dayId, members, ready } = useDayRoster()
   const entryRows = useRows('scheduleEntries')
   const spikeRows = useRows('spikes')
+  const dayRows = useRows('days')
   const [view, setView] = useState<View>('time')
   const [target, setTarget] = useState<EntryTarget | null>(null)
   const [spikeEdit, setSpikeEdit] = useState<SpikeRow | 'new' | null>(null)
@@ -56,6 +68,19 @@ export function ScheduleScreen() {
   const missing = missingEntries(members, shown)
   const planned = members.filter((m) => !needs(m).reason).length
   const most = peaks(shown)
+  const day = dayRows.rows.find((r) => r.id === dayId)
+  const plan = useMemo(
+    () =>
+      buildPlan({
+        date,
+        forecastOpu: String(day?.fields.forecastOpu ?? ''),
+        forecastSfs: String(day?.fields.forecastSfs ?? ''),
+        members,
+        entries: shown,
+        spikes,
+      }),
+    [date, day, members, shown, spikes],
+  )
 
   const build = async () => {
     setBusy(true)
@@ -148,9 +173,15 @@ export function ScheduleScreen() {
                   options={[
                     { value: 'time', label: 'By time' },
                     { value: 'person', label: 'By person' },
+                    { value: 'plan', label: 'Plan' },
                   ]}
                 />
-                {view === 'time' ? (
+                {view === 'plan' ? (
+                  <PlanView
+                    data={plan}
+                    onForecast={(opu, sfs) => void saveForecast({ date, opu, sfs })}
+                  />
+                ) : view === 'time' ? (
                   <ByTime entries={shown} byId={byId} onOpen={open} />
                 ) : (
                   <ByPerson

@@ -102,6 +102,20 @@ export async function saveSpike(args: {
     ...(args.id ? {} : { dayId, deletedAt: null }),
   })
 }
+/** The typed-in forecast numbers for the day, shown on the plan. */
+export async function saveForecast(args: {
+  date: string
+  opu: string
+  sfs: string
+}): Promise<void> {
+  const e = await engine()
+  const dayId = await ensureDay(args.date)
+  await e.update('days', dayId, {
+    forecastOpu: args.opu || null,
+    forecastSfs: args.sfs || null,
+  })
+}
+
 export async function removeSpike(id: string): Promise<void> {
   await (await engine()).remove('spikes', id)
 }

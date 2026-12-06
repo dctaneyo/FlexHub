@@ -1,0 +1,38 @@
+@layer components {
+  .fx-plan__forecast {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+  .fx-plan__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .fx-plan__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-label);
+  }
+  .fx-plan__caption {
+    padding-bottom: var(--space-2);
+    color: var(--graphite);
+    text-align: left;
+  }
+  .fx-plan__table th,
+  .fx-plan__table td {
+    padding: var(--space-2) var(--space-2) var(--space-2) 0;
+    border-bottom: var(--hairline) solid var(--rule);
+    text-align: left;
+    font-weight: var(--weight-regular);
+    font-family: var(--font-data);
+  }
+  .fx-plan__table thead th {
+    color: var(--graphite);
+    font-weight: var(--weight-label);
+  }
+  .fx-plan__table tbody th {
+    font-family: var(--font-ui);
+    font-weight: var(--weight-label);
+  }
+}

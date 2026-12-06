@@ -93,13 +93,35 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await expect(page.getByText(/Heads up: Too late/)).toBeVisible()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Kept')).toHaveCount(1)
-  const kept = await rowsOf(page, 'Kept').innerText()
+  const kept = await rowsOf(page, 'Kept').textContent()
   await page.getByRole('button', { name: 'Rebuild' }).click()
   await expect(page.getByText('Schedule built.')).toBeVisible()
-  expect(await rowsOf(page, 'Kept').innerText()).toBe(kept)
+  expect(await rowsOf(page, 'Kept').textContent()).toBe(kept)
+
+  // The plan: type the forecast, see the table, and download a real PDF.
+  await page.getByRole('radio', { name: 'Plan' }).click()
+  await page.getByLabel('Forecast OPU').fill('1240')
+  await page.getByLabel('Forecast SFS').fill('312')
+  await page.getByLabel('Forecast SFS').blur()
+  const table = page.getByRole('table')
+  await expect(table.getByRole('row')).toHaveCount(4) // header and the 3 team members, no lead
+  await expect(table.getByRole('rowheader', { name: 'Dunn' })).toHaveCount(0)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe(`Target-2410-Daily-Plan-${DAY}.pdf`)
+  const path = await file.path()
+  const { readFileSync } = await import('node:fs')
+  const pdf = readFileSync(path)
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(pdf.length).toBeGreaterThan(20_000)
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // Everything is on the device: it is all still there after a reload.
   await page.goto(`/schedule?day=${DAY}`)
   await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(3)
   await expect(rowsOf(page, 'Kept')).toHaveCount(1)
+  await page.getByRole('radio', { name: 'Plan' }).click()
+  await expect(page.getByLabel('Forecast OPU')).toHaveValue('1240')
 })
