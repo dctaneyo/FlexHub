@@ -1,0 +1,33 @@
+import { Button } from '../design/Button'
+import { Icon } from '../design/Icon'
+import type { IconName } from '../design/icons'
+import { Text } from '../design/Text'
+import './shell.css'
+
+export interface EmptyStateProps {
+  icon: IconName
+  title: string
+  /** One sentence that says what to do next, not what is missing. */
+  message: string
+  action?: { label: string; onClick: () => void }
+}
+
+/** An empty screen is an invitation to act. */
+export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
+  return (
+    <section className="fx-empty">
+      <Icon name={icon} size="lg" />
+      <div className="fx-empty__text">
+        <Text as="h2" variant="title3">
+          {title}
+        </Text>
+        <Text tone="graphite">{message}</Text>
+      </div>
+      {action ? (
+        <Button variant="primary" onClick={action.onClick}>
+          {action.label}
+        </Button>
+      ) : null}
+    </section>
+  )
+}

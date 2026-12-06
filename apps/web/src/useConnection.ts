@@ -11,10 +11,13 @@ export function useConnection(): ConnectionState {
     const retryWhenVisible = () => {
       if (document.visibilityState === 'visible') monitor.retryNow()
     }
+    const drop = () => monitor.goOffline()
     window.addEventListener('online', retry)
+    window.addEventListener('offline', drop)
     document.addEventListener('visibilitychange', retryWhenVisible)
     return () => {
       window.removeEventListener('online', retry)
+      window.removeEventListener('offline', drop)
       document.removeEventListener('visibilitychange', retryWhenVisible)
       monitor.stop()
     }

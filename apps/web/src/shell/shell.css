@@ -1,0 +1,194 @@
+@layer components {
+  /* Toasts sit above the tab bar on a phone and at the screen edge beside the rail on a tablet. */
+  :root {
+    --toast-offset: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  }
+
+  @media (min-width: 48rem) {
+    :root {
+      --toast-offset: 0px;
+    }
+  }
+
+  .fx-skip {
+    position: absolute;
+    top: calc(var(--space-16) * -1);
+    left: var(--space-2);
+    z-index: 300;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: var(--weight-label);
+  }
+
+  .fx-skip:focus-visible {
+    top: var(--space-2);
+  }
+
+  /* Phone: header on top, the tab bar at the bottom within thumb reach */
+  .fx-shell {
+    display: grid;
+    grid-template-areas:
+      "header"
+      "main"
+      "nav";
+    grid-template-rows: auto 1fr auto;
+    min-height: 100dvh;
+  }
+
+  .fx-shell__header {
+    grid-area: header;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--header-h);
+    padding: env(safe-area-inset-top) calc(var(--space-2) + env(safe-area-inset-right)) 0
+      calc(var(--space-4) + env(safe-area-inset-left));
+    border-bottom: var(--hairline) solid var(--rule);
+    background: var(--paper);
+  }
+
+  .fx-shell__tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .fx-shell__main {
+    grid-area: main;
+    min-width: 0;
+    padding: var(--space-6) calc(var(--space-4) + env(safe-area-inset-right)) var(--space-8)
+      calc(var(--space-4) + env(safe-area-inset-left));
+    outline: none;
+  }
+
+  .fx-shell__content {
+    width: 100%;
+    max-width: 44rem;
+    margin: 0 auto;
+  }
+
+  .fx-tabs {
+    grid-area: nav;
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: var(--hairline) solid var(--rule);
+    background: var(--sheet);
+  }
+
+  .fx-tab {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: var(--tabbar-h);
+    color: var(--graphite);
+    font-size: var(--text-label);
+    font-weight: var(--weight-label);
+    text-decoration: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .fx-tab:active {
+    background: var(--press);
+  }
+
+  .fx-tab[aria-current="page"] {
+    color: var(--spruce);
+    font-weight: var(--weight-title);
+  }
+
+  /* The current tab carries a single ruler tick, not a stripe down the side. */
+  .fx-tab[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 2rem;
+    height: 3px;
+    margin-left: -1rem;
+    background: var(--spruce);
+  }
+
+  .fx-tab:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+
+  /* Tablet and desktop: navigation becomes a rail on the left */
+  @media (min-width: 48rem) {
+    .fx-shell {
+      grid-template-areas:
+        "nav header"
+        "nav main";
+      grid-template-columns: var(--rail-w) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+
+    .fx-tabs {
+      position: sticky;
+      top: 0;
+      bottom: auto;
+      flex-direction: column;
+      align-self: start;
+      height: 100dvh;
+      padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
+      border-top: 0;
+      border-right: var(--hairline) solid var(--rule);
+    }
+
+    .fx-tab {
+      flex: none;
+      min-height: 5rem;
+    }
+
+    .fx-shell__content {
+      max-width: 52rem;
+    }
+  }
+
+  /* Sync status: always words, with an icon only when something needs attention */
+  .fx-sync {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--graphite);
+    font-size: var(--text-label);
+  }
+
+  .fx-sync[data-state="offline"] {
+    color: var(--ink);
+    font-weight: var(--weight-label);
+  }
+
+  /* Empty states: whitespace, an icon, one sentence, one action */
+  .fx-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-6);
+    padding: var(--space-12) 0;
+    color: var(--graphite);
+  }
+
+  .fx-empty__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 30rem;
+  }
+}

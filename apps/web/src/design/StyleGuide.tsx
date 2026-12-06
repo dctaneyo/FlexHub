@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { Link } from '../shell/router'
 import { ControlsDemo } from './ControlsDemo'
 import { Icon } from './Icon'
 import { iconNames } from './icons'
@@ -73,6 +74,11 @@ export function StyleGuide() {
     <main className="fx-guide">
       <header className="fx-guide__header">
         <Stack gap="2" className="fx-guide__intro">
+          <Link href="/schedule" className="fx-guide__back">
+            <Text as="span" variant="label" tone="accent">
+              Back to FlexHub
+            </Text>
+          </Link>
           <Text as="h1" variant="title1">
             Quarter
           </Text>

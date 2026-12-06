@@ -84,6 +84,11 @@
     --target-min: 3rem;
     --target-primary: 3.5rem;
 
+    /* App frame */
+    --header-h: 3.5rem;
+    --tabbar-h: 4rem;
+    --rail-w: 5rem;
+
     /* Icons */
     --icon-sm: 1.25rem;
     --icon-md: 1.5rem;

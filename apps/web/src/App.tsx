@@ -1,34 +1,40 @@
-import { APP_NAME } from '@flexhub/shared'
-import type { ConnectionState } from './connection'
-import { Stack } from './design/Stack'
-import { Text } from './design/Text'
+import { useEffect } from 'react'
+import { StyleGuide } from './design/StyleGuide'
+import { AppShell } from './shell/AppShell'
+import { normalizePath, tabFor, useRouter } from './shell/router'
+import {
+  BatchesScreen,
+  NotesScreen,
+  NotFoundScreen,
+  ScheduleScreen,
+  TeamScreen,
+} from './shell/screens'
 import { useConnection } from './useConnection'
-import './app.css'
 
-const labels: Record<ConnectionState, string> = {
-  connecting: 'Connecting',
-  connected: 'Connected',
-  offline: 'Offline, retrying',
+const screens: Record<string, () => React.ReactElement> = {
+  '/schedule': ScheduleScreen,
+  '/batches': BatchesScreen,
+  '/notes': NotesScreen,
+  '/team': TeamScreen,
 }
 
-// Placeholder home. Task 5 replaces this with the four-tab app shell.
 export function App() {
-  const state = useConnection()
+  const { path, navigate } = useRouter()
+  const status = useConnection()
+
+  // The bare address opens the first screen.
+  useEffect(() => {
+    if (normalizePath(path) === '/') navigate('/schedule', { replace: true })
+  }, [path, navigate])
+
+  if (path === '/system') return <StyleGuide />
+
+  const tab = tabFor(path)
+  const Screen = tab ? screens[tab.path] : undefined
+
   return (
-    <main className="fx-home">
-      <Stack gap="2" align="center">
-        <Text as="h1" variant="title1">
-          {APP_NAME}
-        </Text>
-        <Text tone="graphite" role="status" aria-live="polite">
-          {labels[state]}
-        </Text>
-      </Stack>
-      <a href="/system">
-        <Text as="span" variant="label" tone="accent">
-          Design system
-        </Text>
-      </a>
-    </main>
+    <AppShell status={status}>
+      {Screen ? <Screen /> : path === '/' ? null : <NotFoundScreen />}
+    </AppShell>
   )
 }

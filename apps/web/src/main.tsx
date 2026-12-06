@@ -3,25 +3,36 @@
 import './design/index.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css'
-import { StrictMode } from 'react'
+import { registerSW } from 'virtual:pwa-register'
+import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
-import { StyleGuide } from './design/StyleGuide'
-import { ToastProvider } from './design/Toast'
+import { ToastProvider, useToast } from './design/Toast'
 import { initTheme } from './design/useTheme'
+import { setupPwa } from './pwa'
+import { RouterProvider } from './shell/router'
 
 initTheme()
+
+/** Registers the service worker in production builds, where there is one. */
+function Pwa() {
+  const { toast } = useToast()
+  useEffect(() => {
+    if (import.meta.env.PROD) setupPwa({ register: registerSW, toast })
+  }, [toast])
+  return null
+}
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 
-// Temporary routing until the app shell arrives in Task 5.
-const Page = window.location.pathname.replace(/\/$/, '') === '/system' ? StyleGuide : App
-
 createRoot(root).render(
   <StrictMode>
-    <ToastProvider>
-      <Page />
-    </ToastProvider>
+    <RouterProvider>
+      <ToastProvider>
+        <Pwa />
+        <App />
+      </ToastProvider>
+    </RouterProvider>
   </StrictMode>,
 )

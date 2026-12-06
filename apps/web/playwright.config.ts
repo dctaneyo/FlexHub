@@ -12,6 +12,10 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${port}`,
     channel: 'chrome',
     trace: 'retain-on-failure',
+    // Most specs test the app itself, not the offline layer. The service worker shows a one-time
+    // "works without a connection" toast on first install, which would land on top of whatever
+    // those specs measure. pwa.spec.ts turns the service worker back on.
+    serviceWorkers: 'block',
   },
   projects: [
     {
@@ -41,6 +45,15 @@ export default defineConfig({
         deviceScaleFactor: 2,
         isMobile: true,
         hasTouch: true,
+        colorScheme: 'light',
+      },
+    },
+    {
+      // A desktop browser with a mouse. The touch-only specs are left out.
+      name: 'desktop-light',
+      testMatch: /(shell|pwa)\.spec\.ts/,
+      use: {
+        viewport: { width: 1280, height: 800 },
         colorScheme: 'light',
       },
     },

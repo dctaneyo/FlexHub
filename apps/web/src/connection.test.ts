@@ -131,6 +131,25 @@ describe('ConnectionMonitor', () => {
     expect(otherSockets[0]?.closed).toBe(true)
   })
 
+  it('goOffline marks offline at once, drops the socket, and still reconnects later', () => {
+    const { monitor, sockets } = setup()
+    monitor.start()
+    sockets[0]?.greet()
+    expect(monitor.getState()).toBe('connected')
+    monitor.goOffline()
+    expect(monitor.getState()).toBe('offline')
+    expect(sockets[0]?.closed).toBe(true)
+    vi.advanceTimersByTime(1000)
+    expect(sockets).toHaveLength(2)
+  })
+
+  it('goOffline before start does nothing', () => {
+    const { monitor, sockets } = setup()
+    monitor.goOffline()
+    expect(monitor.getState()).toBe('connecting')
+    expect(sockets).toHaveLength(0)
+  })
+
   it('ignores events from a socket that has been replaced', () => {
     const { monitor, sockets } = setup()
     monitor.start()

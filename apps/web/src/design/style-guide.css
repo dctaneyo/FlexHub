@@ -169,6 +169,13 @@
     border-bottom: var(--hairline) solid var(--rule);
   }
 
+  .fx-guide__back {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    min-height: var(--target-min);
+  }
+
   .fx-guide__intro {
     flex: 1 1 18rem;
   }

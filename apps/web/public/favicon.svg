@@ -2,10 +2,15 @@
   <title>FlexHub</title>
   <rect width="64" height="64" fill="#0f6a5b"/>
   <g fill="#ffffff">
-    <rect x="14" y="10" width="36" height="5"/>
-    <rect x="14" y="21" width="20" height="4"/>
-    <rect x="14" y="30" width="28" height="4"/>
-    <rect x="14" y="39" width="20" height="4"/>
-    <rect x="14" y="49" width="36" height="5"/>
+    <rect x="14" y="10" width="4" height="46"/>
+    <rect x="14" y="10" width="36" height="3"/>
+    <rect x="14" y="15.5" width="16" height="3"/>
+    <rect x="14" y="21" width="26" height="3"/>
+    <rect x="14" y="26.5" width="16" height="3"/>
+    <rect x="14" y="32" width="36" height="3"/>
+    <rect x="14" y="37.5" width="16" height="3"/>
+    <rect x="14" y="43" width="26" height="3"/>
+    <rect x="14" y="48.5" width="16" height="3"/>
+    <rect x="14" y="54" width="36" height="3"/>
   </g>
 </svg>

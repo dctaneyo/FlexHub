@@ -18,6 +18,8 @@ export interface ToastOptions {
   onAction?: () => void
   /** Milliseconds before it disappears. Defaults to 4000, or 5000 with an action. */
   duration?: number
+  /** Stays until dismissed or its action is used. For notices that need an answer. */
+  persistent?: boolean
 }
 
 interface ActiveToast extends ToastOptions {
@@ -57,8 +59,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (timer.current) clearTimeout(timer.current)
       nextId.current += 1
       setCurrent({ ...options, id: nextId.current })
-      const duration = options.duration ?? (options.actionLabel ? 5000 : 4000)
-      timer.current = setTimeout(dismiss, duration)
+      if (!options.persistent) {
+        const duration = options.duration ?? (options.actionLabel ? 5000 : 4000)
+        timer.current = setTimeout(dismiss, duration)
+      }
     },
     [dismiss],
   )

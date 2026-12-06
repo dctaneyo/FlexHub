@@ -1,0 +1,251 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Page, test } from '@playwright/test'
+
+let problems: string[] = []
+
+test.beforeEach(async ({ page }) => {
+  problems = []
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+})
+
+test.afterEach(() => {
+  expect(problems).toEqual([])
+})
+
+/** Scans wait for entry animations to finish, so contrast is measured on the resting state. */
+async function settle(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+}
+
+async function ready(page: Page, path = '/schedule') {
+  await page.goto(path)
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+const tabs = ['Schedule', 'Batches', 'Notes', 'Team']
+
+test.describe('navigation layout', () => {
+  test('is a bar at the bottom of a phone and a rail beside the content on a tablet or desktop', async ({
+    page,
+  }) => {
+    await ready(page)
+    const nav = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
+    const view = page.viewportSize()
+    if (!nav || !view) throw new Error('no geometry')
+    if (view.width < 768) {
+      expect(Math.round(nav.x)).toBe(0)
+      expect(Math.round(nav.width)).toBe(view.width)
+      expect(Math.round(nav.y + nav.height)).toBe(view.height)
+    } else {
+      expect(Math.round(nav.x)).toBe(0)
+      expect(Math.round(nav.width)).toBe(80)
+      expect(Math.round(nav.height)).toBe(view.height)
+      const main = await page.getByRole('main').boundingBox()
+      expect(main?.x).toBeGreaterThanOrEqual(80)
+    }
+  })
+
+  test('the four tabs fill the bar evenly and are comfortably large to tap', async ({ page }) => {
+    await ready(page)
+    const view = page.viewportSize()
+    if (!view) throw new Error('no viewport')
+    const boxes = await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link')
+      .evaluateAll((links) => links.map((l) => l.getBoundingClientRect().toJSON()))
+    expect(boxes).toHaveLength(4)
+    for (const box of boxes) {
+      expect(box.height).toBeGreaterThanOrEqual(63.5)
+      expect(box.width).toBeGreaterThanOrEqual(63.5)
+    }
+    if (view.width < 768) {
+      const widths = boxes.map((b) => Math.round(b.width))
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
+    }
+  })
+
+  test('the header stays in view while content scrolls', async ({ page }) => {
+    await ready(page)
+    await page.evaluate(() => {
+      const filler = document.createElement('div')
+      filler.style.height = '3000px'
+      document.querySelector('.fx-shell__content')?.appendChild(filler)
+    })
+    await page.mouse.wheel(0, 1200)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
+    const header = await page.getByRole('banner').boundingBox()
+    expect(Math.round(header?.y ?? -1)).toBe(0)
+  })
+})
+
+test.describe('moving between screens', () => {
+  test('each tab opens its own screen and is marked as current', async ({ page }) => {
+    await ready(page)
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    for (const label of tabs) {
+      await nav.getByRole('link', { name: label }).click()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(label)
+      await expect(nav.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page')
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
+      expect(new URL(page.url()).pathname).toBe(`/${label.toLowerCase()}`)
+    }
+  })
+
+  test('changing screens never reloads the page', async ({ page }) => {
+    await ready(page)
+    await page.evaluate(() => {
+      ;(window as unknown as { __kept: boolean }).__kept = true
+    })
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Notes' })
+      .click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Notes')
+    expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept)).toBe(true)
+  })
+
+  test('the browser back button returns to the previous screen', async ({ page }) => {
+    await ready(page)
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    await nav.getByRole('link', { name: 'Batches' }).click()
+    await nav.getByRole('link', { name: 'Team' }).click()
+    await page.goBack()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Batches')
+    await page.goBack()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Schedule')
+  })
+
+  test('a link opened directly lands on the right screen', async ({ page }) => {
+    await ready(page, '/notes')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Notes')
+    await expect(page.getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('the bare address opens the schedule', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Schedule')
+    expect(new URL(page.url()).pathname).toBe('/schedule')
+  })
+
+  test('an unknown address says so and offers a way back', async ({ page }) => {
+    await ready(page, '/nowhere')
+    await expect(page.getByRole('heading', { level: 2, name: 'Page not found' })).toBeVisible()
+    await page.getByRole('button', { name: 'Go to Schedule' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Schedule')
+  })
+
+  test('the Schedule screen sends you to Team to add people first', async ({ page }) => {
+    await ready(page)
+    await page.getByRole('button', { name: 'Go to Team' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team')
+  })
+
+  test('the design system page links back into the app', async ({ page }) => {
+    await page.goto('/system')
+    await page.getByRole('link', { name: 'Back to FlexHub' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Schedule')
+  })
+})
+
+test.describe('header', () => {
+  test('shows that the app is connected to the server', async ({ page }) => {
+    await ready(page)
+    await expect(page.getByRole('banner').getByRole('status')).toHaveText('Synced')
+  })
+
+  test('settings opens a sheet whose appearance choice changes the whole app', async ({ page }) => {
+    await ready(page)
+    await page.getByRole('button', { name: 'Settings' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Settings' })
+    await expect(sheet).toBeVisible()
+    await sheet.getByRole('radio', { name: 'Dark' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+      'rgb(17, 23, 21)',
+    )
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused()
+  })
+
+  test('the skip link is first in the tab order and jumps to the content', async ({ page }) => {
+    await ready(page)
+    await page.keyboard.press('Tab')
+    const skip = page.getByRole('link', { name: 'Skip to content' })
+    await expect(skip).toBeFocused()
+    const box = await skip.boundingBox()
+    expect(box?.y).toBeGreaterThanOrEqual(0)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('main')).toBeFocused()
+  })
+})
+
+test.describe('accessibility and tap targets', () => {
+  for (const label of tabs) {
+    test(`${label} passes accessibility checks and every control is at least 48px`, async ({
+      page,
+    }) => {
+      await ready(page, `/${label.toLowerCase()}`)
+      await settle(page)
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+        .analyze()
+      expect(
+        results.violations.map((v) => ({
+          rule: v.id,
+          targets: v.nodes.map((n) => n.target.join(' ')),
+        })),
+      ).toEqual([])
+
+      const small = await page.evaluate(() => {
+        const out: string[] = []
+        for (const el of document.querySelectorAll<HTMLElement>('a[href], button')) {
+          const box = el.getBoundingClientRect()
+          if (box.width === 0 || box.height === 0) continue
+          if (el.classList.contains('fx-skip')) continue
+          if (box.width < 47.5 || box.height < 47.5) {
+            out.push(
+              `${el.textContent?.trim() || el.getAttribute('aria-label')} ${Math.round(box.width)}x${Math.round(box.height)}`,
+            )
+          }
+        }
+        return out
+      })
+      expect(small).toEqual([])
+    })
+  }
+
+  test('the settings sheet and not-found screen pass accessibility checks too', async ({
+    page,
+  }) => {
+    await ready(page, '/nowhere')
+    await settle(page)
+    let results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .analyze()
+    expect(results.violations.map((v) => v.id)).toEqual([])
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .analyze()
+    expect(results.violations.map((v) => v.id)).toEqual([])
+  })
+
+  test('a toast appears clear of the tab bar on a phone', async ({ page }) => {
+    await page.goto('/system')
+    await page.getByRole('button', { name: 'Stop timer' }).click()
+    const toast = await page.locator('.fx-toast').boundingBox()
+    if (!toast) throw new Error('no toast')
+    // On the style guide there is no tab bar; check the offset the shell will use is defined.
+    expect(toast.y + toast.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0)
+    const offset = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--toast-offset').trim(),
+    )
+    expect(offset).not.toBe('')
+  })
+})

@@ -60,6 +60,15 @@ export class ConnectionMonitor {
     this.detachSocket()
   }
 
+  /** The browser says the device lost its connection. Show it now instead of waiting for a timeout. */
+  goOffline() {
+    if (!this.running) return
+    this.clearTimer()
+    this.detachSocket()
+    this.setState('offline')
+    this.scheduleRetry()
+  }
+
   /** Reconnect immediately, e.g. when the browser reports it is back online. */
   retryNow() {
     if (!this.running || this.current === 'connected') return
