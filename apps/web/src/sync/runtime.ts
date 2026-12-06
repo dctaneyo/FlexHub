@@ -23,6 +23,11 @@ export function openEngine(): Promise<SyncEngine | null> {
   return opening
 }
 
+/** Clears this device's copy of the data. For signing out. */
+export async function wipeLocalData(): Promise<void> {
+  await (await openEngine())?.wipe()
+}
+
 /**
  * Opens the local data, then connects. Connecting waits for the data so that nothing the server
  * sends arrives before there is somewhere to put it.

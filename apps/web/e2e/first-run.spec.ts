@@ -216,6 +216,68 @@ test.describe('signing out and back in', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Schedule' })).toBeVisible()
   })
 
+  test('signing out clears this device, warns about unsent changes, and signing in brings the data back', async ({
+    shared: page,
+  }) => {
+    const note = async (text: string) => {
+      await page.getByRole('button', { name: 'New note' }).click()
+      await page.getByLabel('Note', { exact: true }).fill(text)
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(page.getByText(text)).toBeVisible()
+    }
+    const openSignOut = async () => {
+      await page.getByRole('button', { name: 'Settings' }).click()
+      await page
+        .getByRole('dialog', { name: 'Settings' })
+        .getByRole('button', { name: 'Sign out' })
+        .click()
+    }
+    await page.goto('/notes?day=2031-09-09')
+    await expect(page.locator('.fx-sync')).toHaveText('Synced')
+    await note('Saved on the server')
+    await expect(page.locator('.fx-sync')).toHaveText('Synced')
+
+    // With a change that has not been sent, signing out asks first, and Cancel keeps everything.
+    await page.context().setOffline(true)
+    await note('Not sent yet')
+    await expect(page.locator('.fx-sync')).toContainText('waiting')
+    await openSignOut()
+    await expect(page.getByRole('alertdialog')).toContainText('1 change has not reached the server')
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByText('Not sent yet')).toBeVisible()
+    await page.context().setOffline(false)
+    await expect(page.locator('.fx-sync')).toHaveText('Synced')
+
+    // Signing out empties this device's copy.
+    await openSignOut()
+    await expect(page.getByRole('group', { name: 'Enter your PIN' })).toBeVisible()
+    const stored = await page.evaluate(
+      () =>
+        new Promise<number>((resolve, reject) => {
+          const open = indexedDB.open('flexhub')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const tx = open.result.transaction(['rows', 'outbox'], 'readonly')
+            let total = 0
+            for (const name of ['rows', 'outbox']) {
+              const count = tx.objectStore(name).count()
+              count.onsuccess = () => {
+                total += count.result
+              }
+            }
+            tx.oncomplete = () => resolve(total)
+          }
+        }),
+    )
+    expect(stored).toBe(0)
+
+    // Signing back in fetches it again from the server.
+    await page.keyboard.type(E2E_PIN)
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+    await page.goto('/notes?day=2031-09-09')
+    await expect(page.getByText('Saved on the server')).toBeVisible()
+    await expect(page.getByText('Not sent yet')).toBeVisible()
+  })
   test('five wrong tries lock the keypad, and say for how long', async ({ shared: page }) => {
     await page
       .getByRole('button', { name: 'Settings' })

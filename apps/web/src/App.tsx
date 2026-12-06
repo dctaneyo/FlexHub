@@ -1,13 +1,14 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSignOut } from './auth/AuthGate'
 import { BatchesScreen } from './batches/BatchesScreen'
+import { ConfirmDialog } from './design/ConfirmDialog'
 import { StyleGuide } from './design/StyleGuide'
 import { NotesScreen } from './notes/NotesScreen'
 import { ScheduleScreen } from './schedule/ScheduleScreen'
 import { AppShell } from './shell/AppShell'
 import { normalizePath, tabFor, useRouter } from './shell/router'
 import { NotFoundScreen } from './shell/screens'
-import { useSync } from './sync/runtime'
+import { useSync, wipeLocalData } from './sync/runtime'
 import { TeamScreen } from './team/TeamScreen'
 
 const screens: Record<string, () => React.ReactElement> = {
@@ -21,6 +22,13 @@ export function App() {
   const { path, navigate } = useRouter()
   const { state, pending } = useSync()
   const signOut = useSignOut()
+  const [asking, setAsking] = useState(false)
+  const leave = async () => {
+    await wipeLocalData()
+    signOut()
+  }
+  // Signing out clears the device, so anything not yet sent would be lost: say so first.
+  const requestSignOut = () => (pending > 0 ? setAsking(true) : void leave())
 
   // The bare address opens the first screen.
   useEffect(() => {
@@ -33,8 +41,22 @@ export function App() {
   const Screen = tab ? screens[tab.path] : undefined
 
   return (
-    <AppShell status={state} pending={pending} onSignOut={signOut}>
-      {Screen ? <Screen /> : path === '/' ? null : <NotFoundScreen />}
-    </AppShell>
+    <>
+      <AppShell status={state} pending={pending} onSignOut={requestSignOut}>
+        {Screen ? <Screen /> : path === '/' ? null : <NotFoundScreen />}
+      </AppShell>
+      <ConfirmDialog
+        open={asking}
+        title="Sign out with unsent changes?"
+        message={`${pending} ${pending === 1 ? 'change has' : 'changes have'} not reached the server yet. Signing out clears this device, so ${pending === 1 ? 'it' : 'they'} would be lost.`}
+        confirmLabel="Sign out anyway"
+        destructive
+        onConfirm={() => {
+          setAsking(false)
+          void leave()
+        }}
+        onCancel={() => setAsking(false)}
+      />
+    </>
   )
 }

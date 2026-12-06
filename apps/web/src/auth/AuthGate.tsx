@@ -56,6 +56,19 @@ export function AuthGate({ children, client = defaultClient }: AuthGateProps) {
   useEffect(() => {
     void check()
   }, [check])
+  // A session can end while the app sits open (a long sleep, or signed out elsewhere). Look again
+  // whenever the app comes back into view or the connection returns. Offline answers change nothing.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    window.addEventListener('online', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('online', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [check])
 
   const signOut = useCallback(() => {
     void client.logout().then(() => setPhase('login'))

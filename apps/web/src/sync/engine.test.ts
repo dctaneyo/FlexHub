@@ -205,6 +205,25 @@ describe('SyncEngine', () => {
     expect(rowA?.fields).toEqual(server.rows.get(`people:${id}`)?.state.fields)
   })
 
+  it('wipe empties the device but keeps the clock moving forward', async () => {
+    await a.connect()
+    await a.engine.create('people', { gridName: 'Doe' })
+    await settle()
+    a.disconnect()
+    await a.engine.create('people', { gridName: 'Unsent' })
+    expect(a.engine.getPending()).toBe(1)
+    const seen: string[] = []
+    a.engine.subscribe((t) => seen.push([...t].join()))
+    await a.engine.wipe()
+    expect(await a.engine.rows('people')).toEqual([])
+    expect(a.engine.getPending()).toBe(0)
+    expect(seen).toHaveLength(1)
+    // After signing back in, the device catches up from the start.
+    await a.connect()
+    await settle()
+    expect(await names(a)).toEqual(['Doe'])
+  })
+
   it('tells listeners which tables changed', async () => {
     const seen: string[] = []
     a.engine.subscribe((tables) => seen.push([...tables].join(',')))

@@ -12,6 +12,7 @@ import {
   type RowState,
   type ServerMessage,
   stateOf,
+  TABLE_NAMES,
   type TableName,
   uuidv7,
 } from '@flexhub/shared'
@@ -103,6 +104,26 @@ export class SyncEngine {
   /** Marks a row deleted. Other devices drop it too. */
   async remove(table: TableName, id: string): Promise<void> {
     await this.write(table, id, (clock) => ({ deletedAt: clock }))
+  }
+
+  /**
+   * Removes everything stored on this device: rows, unsent writes and the catch-up position. Used
+   * when signing out, so the next person to sign in does not see this account's data. The device's
+   * own id and clock are kept so its timestamps never go backwards.
+   */
+  wipe(): Promise<void> {
+    return this.enqueue(async () => {
+      await this.db.transaction('rw', this.db.rows, this.db.outbox, this.db.meta, async () => {
+        await this.db.rows.clear()
+        await this.db.outbox.clear()
+        await this.db.meta.delete('cursor')
+      })
+      this.cursor = 0
+      this.pendingCount = 0
+      this.catchingUp = false
+      this.inFlight.clear()
+      this.notify(new Set(TABLE_NAMES))
+    })
   }
 
   private write(
