@@ -1,0 +1,95 @@
+@layer components {
+  .fx-time {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+
+  .fx-time__readout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    min-height: 3.5rem;
+  }
+
+  .fx-time__nudges {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3);
+  }
+
+  /* Whole-word labels ("Forward 15 minutes") must fit on one line in half the sheet. */
+  .fx-time__nudges .fx-button {
+    padding: 0 var(--space-2);
+    font-size: var(--text-label);
+  }
+
+  /* The scrubber: a ruler that scrolls under a fixed center line */
+  .fx-scrubber {
+    position: relative;
+    margin: 0 calc(var(--space-4) * -1);
+    border-top: var(--hairline) solid var(--rule);
+    border-bottom: var(--hairline) solid var(--rule);
+    background: var(--paper);
+  }
+
+  .fx-scrubber__scroller {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .fx-scrubber__scroller::-webkit-scrollbar {
+    display: none;
+  }
+
+  .fx-scrubber__scroller:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+
+  /* Half the scroller's width of padding on each side lets every time reach the center. */
+  .fx-scrubber__track {
+    position: relative;
+    display: flex;
+    width: max-content;
+    padding: var(--space-4) 50%;
+  }
+
+  /* The ruler's own box: snap points are measured from its left edge, so tick 0 sits at 0. */
+  .fx-scrubber__ruler {
+    position: relative;
+    flex: none;
+  }
+
+  .fx-scrubber__snaps {
+    position: absolute;
+    inset: 0;
+  }
+
+  .fx-scrubber__snap {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--i) * var(--quarter));
+    width: var(--quarter);
+    margin-left: calc(var(--quarter) / -2);
+    scroll-snap-align: center;
+  }
+
+  /* Starts below the hour labels so the current hour's label stays readable. */
+  .fx-scrubber__center {
+    position: absolute;
+    top: 3rem;
+    bottom: 0;
+    left: 50%;
+    width: var(--stroke);
+    margin-left: calc(var(--stroke) / -2);
+    background: var(--spruce);
+    pointer-events: none;
+  }
+}

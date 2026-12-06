@@ -1,0 +1,138 @@
+@layer components {
+  /*
+    The Ruler. --quarter is the distance between ticks; --from and --span are counted in
+    quarter-hours from the start. Horizontal by default; vertical swaps the axes.
+  */
+  .fx-ruler {
+    position: relative;
+    flex: none;
+    color: var(--graphite);
+  }
+
+  .fx-ruler[data-orientation="horizontal"] {
+    width: calc(var(--count) * var(--quarter));
+    height: 3.5rem;
+  }
+
+  .fx-ruler[data-orientation="vertical"] {
+    width: 3.5rem;
+    height: calc(var(--count) * var(--quarter));
+  }
+
+  .fx-ruler__ticks {
+    position: absolute;
+    inset: 0;
+  }
+
+  .fx-ruler__tick {
+    position: absolute;
+    background: var(--edge);
+  }
+
+  .fx-ruler__tick[data-tick="hour"] {
+    background: var(--graphite);
+  }
+
+  /* Horizontal: ticks stand up from the bottom edge, labels sit above the hour ticks */
+  .fx-ruler[data-orientation="horizontal"] .fx-ruler__tick {
+    bottom: 0;
+    left: calc(var(--from) * var(--quarter));
+    width: var(--hairline);
+    height: 0.625rem;
+  }
+
+  .fx-ruler[data-orientation="horizontal"] .fx-ruler__tick[data-tick="half"] {
+    height: 1rem;
+  }
+
+  .fx-ruler[data-orientation="horizontal"] .fx-ruler__tick[data-tick="hour"] {
+    height: 1.5rem;
+    width: var(--stroke);
+    margin-left: calc(var(--stroke) / -2);
+  }
+
+  .fx-ruler[data-orientation="horizontal"] .fx-ruler__label {
+    position: absolute;
+    bottom: 1.75rem;
+    left: 0;
+    transform: translateX(-50%);
+  }
+
+  /* Vertical: ticks reach in from the left edge, labels sit to the right */
+  .fx-ruler[data-orientation="vertical"] .fx-ruler__tick {
+    left: 0;
+    top: calc(var(--from) * var(--quarter));
+    height: var(--hairline);
+    width: 0.625rem;
+  }
+
+  .fx-ruler[data-orientation="vertical"] .fx-ruler__tick[data-tick="half"] {
+    width: 1rem;
+  }
+
+  .fx-ruler[data-orientation="vertical"] .fx-ruler__tick[data-tick="hour"] {
+    width: 1.5rem;
+    height: var(--stroke);
+    margin-top: calc(var(--stroke) / -2);
+  }
+
+  .fx-ruler[data-orientation="vertical"] .fx-ruler__label {
+    position: absolute;
+    top: 0;
+    left: 2rem;
+    transform: translateY(-50%);
+  }
+
+  .fx-ruler__label {
+    font-family: var(--font-data);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-data);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  /* Bands and markers stay in the tick zone, so hour labels are never struck through. */
+
+  /* A shaded stretch of time, such as a spike */
+  .fx-ruler__band {
+    position: absolute;
+    background: var(--watch-tint);
+    border: var(--hairline) solid var(--watch);
+  }
+
+  .fx-ruler[data-orientation="horizontal"] .fx-ruler__band {
+    top: 2rem;
+    bottom: 0;
+    left: calc(var(--from) * var(--quarter));
+    width: calc(var(--span) * var(--quarter));
+  }
+
+  .fx-ruler[data-orientation="vertical"] .fx-ruler__band {
+    left: 0;
+    width: 1.75rem;
+    top: calc(var(--from) * var(--quarter));
+    height: calc(var(--span) * var(--quarter));
+  }
+
+  /* A single time, such as now */
+  .fx-ruler__marker {
+    position: absolute;
+    background: var(--spruce);
+  }
+
+  .fx-ruler[data-orientation="horizontal"] .fx-ruler__marker {
+    top: 2rem;
+    bottom: 0;
+    left: calc(var(--from) * var(--quarter));
+    width: var(--stroke);
+    margin-left: calc(var(--stroke) / -2);
+  }
+
+  .fx-ruler[data-orientation="vertical"] .fx-ruler__marker {
+    left: 0;
+    width: 1.75rem;
+    top: calc(var(--from) * var(--quarter));
+    height: var(--stroke);
+    margin-top: calc(var(--stroke) / -2);
+  }
+}

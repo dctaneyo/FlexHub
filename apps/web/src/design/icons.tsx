@@ -58,6 +58,8 @@ export const icons = {
     </>
   ),
 
+  more: <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3" />,
+
   // Direction
   'chevron-up': <path d="M6 15l6-6 6 6" />,
   'chevron-down': <path d="M6 9l6 6 6-6" />,

@@ -1,0 +1,140 @@
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Icon } from './Icon'
+import { IconButton } from './IconButton'
+import type { IconName } from './icons'
+import { placePopover } from './placePopover'
+import './popover.css'
+
+export interface MenuItem {
+  label: string
+  icon?: IconName
+  destructive?: boolean
+  onSelect: () => void
+}
+
+export interface MenuProps {
+  /** Names the trigger for screen readers, for example "Actions for Niah". */
+  label: string
+  items: readonly MenuItem[]
+}
+
+/** A short list of actions behind a "more" button. Anything reversible should offer Undo. */
+export function Menu({ label, items }: MenuProps) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+
+  const close = () => {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  return (
+    <>
+      <IconButton
+        ref={trigger}
+        icon="more"
+        label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      />
+      {open ? <MenuPopover label={label} items={items} anchor={trigger} onClose={close} /> : null}
+    </>
+  )
+}
+
+function MenuPopover({
+  label,
+  items,
+  anchor,
+  onClose,
+}: {
+  label: string
+  items: readonly MenuItem[]
+  anchor: React.RefObject<HTMLButtonElement | null>
+  onClose: () => void
+}) {
+  const menu = useRef<HTMLDivElement | null>(null)
+  const [style, setStyle] = useState<React.CSSProperties>({ top: 0, left: 0, opacity: 0 })
+
+  useLayoutEffect(() => {
+    const trigger = anchor.current
+    const el = menu.current
+    if (!trigger || !el) return
+    const a = trigger.getBoundingClientRect()
+    const size = { width: el.offsetWidth, height: el.scrollHeight }
+    const placed = placePopover({
+      anchor: a,
+      size,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    })
+    // Hidden with opacity (not visibility) while measuring, so it can already take focus.
+    setStyle({ top: placed.top, left: placed.left, maxHeight: placed.maxHeight, opacity: 1 })
+  }, [anchor])
+
+  useEffect(() => {
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  }, [])
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const nodes = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const index = nodes.indexOf(document.activeElement as HTMLElement)
+    let next: number | null = null
+    if (event.key === 'ArrowDown') next = (index + 1) % nodes.length
+    else if (event.key === 'ArrowUp') next = (index - 1 + nodes.length) % nodes.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = nodes.length - 1
+    else if (event.key === 'Escape') {
+      event.preventDefault()
+      onClose()
+      return
+    } else if (event.key === 'Tab') {
+      event.preventDefault()
+      onClose()
+      return
+    }
+    if (next === null) return
+    event.preventDefault()
+    nodes[next]?.focus()
+  }
+
+  return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: tap-away backdrop; keyboard users close the menu with Escape
+    <div
+      role="presentation"
+      className="fx-popover-scrim"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        ref={menu}
+        role="menu"
+        aria-label={label}
+        className="fx-menu"
+        style={style}
+        onKeyDown={onKeyDown}
+      >
+        {items.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            data-destructive={item.destructive ? 'true' : undefined}
+            className="fx-menu__item"
+            onClick={() => {
+              item.onSelect()
+              onClose()
+            }}
+          >
+            {item.icon ? <Icon name={item.icon} size="sm" /> : null}
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </div>,
+    document.body,
+  )
+}

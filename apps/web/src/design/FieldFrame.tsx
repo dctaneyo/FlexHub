@@ -7,19 +7,28 @@ export interface FieldFrameProps {
   label: string
   hint?: string
   error?: string
+  /** Set false when the control is a button: the label then names it through aria-labelledby. */
+  labelFor?: boolean
   children: ReactNode
 }
 
 export const hintId = (id: string) => `${id}-hint`
 export const errorId = (id: string) => `${id}-error`
+export const labelId = (id: string) => `${id}-label`
 
 /** The label, hint and error message shared by every text-entry control. */
-export function FieldFrame({ id, label, hint, error, children }: FieldFrameProps) {
+export function FieldFrame({ id, label, hint, error, labelFor = true, children }: FieldFrameProps) {
   return (
     <div className="fx-field" data-invalid={error ? 'true' : undefined}>
-      <label htmlFor={id} className="fx-field__label">
-        {label}
-      </label>
+      {labelFor ? (
+        <label id={labelId(id)} htmlFor={id} className="fx-field__label">
+          {label}
+        </label>
+      ) : (
+        <span id={labelId(id)} className="fx-field__label">
+          {label}
+        </span>
+      )}
       {children}
       {error ? (
         <p id={errorId(id)} role="alert" className="fx-field__message" data-kind="error">

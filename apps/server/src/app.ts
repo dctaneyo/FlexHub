@@ -49,6 +49,8 @@ export function createApp(deps: AppDeps) {
 
   if (deps.webRoot) {
     const root = deps.webRoot
+    // Browsers ask for /favicon.ico on their own. Answer with the SVG mark instead of a 404.
+    app.get('/favicon.ico', (c) => c.redirect('/favicon.svg', 301))
     app.use(
       '*',
       serveStatic({

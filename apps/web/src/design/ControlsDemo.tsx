@@ -63,7 +63,7 @@ export function ControlsDemo() {
         <div className="fx-demo__wrap">
           <Button icon="plus">Add team member</Button>
           <Button variant="quiet">Cancel</Button>
-          <Button variant="destructive">Remove from roster</Button>
+          <Button variant="destructive">Delete note</Button>
           <Button disabled>Download plan</Button>
         </div>
         <div className="fx-demo__wrap">

@@ -1,0 +1,194 @@
+@layer components {
+  /* The layer behind every modal: dims the app and catches taps outside the panel. */
+  .fx-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    background: var(--scrim);
+    animation: fx-fade var(--dur-base) var(--ease-out);
+  }
+
+  .fx-scrim[data-variant="sheet"] {
+    align-items: flex-end;
+    justify-content: stretch;
+  }
+
+  .fx-scrim[data-variant="dialog"] {
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+  }
+
+  .fx-panel {
+    display: flex;
+    flex-direction: column;
+    background: var(--sheet);
+    color: var(--ink);
+    outline: none;
+  }
+
+  /* Sheet: rises from the bottom on a phone */
+  .fx-panel[data-variant="sheet"] {
+    width: 100%;
+    max-height: 90dvh;
+    border-top: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    animation: fx-rise var(--dur-base) var(--ease-out);
+  }
+
+  .fx-sheet__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border-bottom: var(--hairline) solid var(--rule);
+  }
+
+  .fx-sheet__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-4);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .fx-sheet__footer {
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-top: var(--hairline) solid var(--rule);
+  }
+
+  .fx-sheet__footer > * {
+    flex: 1;
+  }
+
+  /* Tablet and desktop: a panel on the right instead */
+  @media (min-width: 48rem) {
+    .fx-scrim[data-variant="sheet"] {
+      align-items: stretch;
+      justify-content: flex-end;
+    }
+
+    .fx-panel[data-variant="sheet"] {
+      width: 28rem;
+      max-height: none;
+      border-top: 0;
+      border-left: var(--hairline) solid var(--edge);
+      border-radius: 0;
+      animation: fx-slide var(--dur-base) var(--ease-out);
+    }
+  }
+
+  /* Confirm dialog */
+  .fx-panel[data-variant="dialog"] {
+    width: 100%;
+    max-width: 24rem;
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-sheet);
+    animation: fx-fade var(--dur-base) var(--ease-out);
+  }
+
+  .fx-dialog__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-6) var(--space-6) var(--space-4);
+  }
+
+  .fx-dialog__actions {
+    display: flex;
+    gap: var(--space-3);
+    padding: 0 var(--space-6) var(--space-6);
+  }
+
+  .fx-dialog__actions > * {
+    flex: 1;
+  }
+
+  /* Toast: inverted so it reads as separate from the page in either theme */
+  .fx-toast-region {
+    position: fixed;
+    right: var(--space-4);
+    bottom: calc(var(--toast-offset, 0px) + var(--space-4) + env(safe-area-inset-bottom));
+    left: var(--space-4);
+    z-index: 200;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .fx-toast {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: 28rem;
+    min-height: var(--target-min);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--ink);
+    color: var(--paper);
+    pointer-events: auto;
+    animation: fx-rise-small var(--dur-base) var(--ease-out);
+  }
+
+  .fx-toast__message {
+    flex: 1;
+    padding: var(--space-2) 0;
+    font-size: var(--text-label);
+    line-height: var(--leading-body);
+  }
+
+  .fx-toast__action {
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0 var(--space-4);
+    border: var(--hairline) solid var(--paper);
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--paper);
+    font-family: var(--font-ui);
+    font-size: var(--text-label);
+    font-weight: var(--weight-title);
+  }
+
+  .fx-toast__action:active {
+    background: var(--graphite);
+  }
+
+  .fx-toast__action:focus-visible {
+    outline-color: var(--paper);
+  }
+
+  @keyframes fx-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes fx-rise {
+    from {
+      transform: translateY(2rem);
+      opacity: 0;
+    }
+  }
+
+  @keyframes fx-rise-small {
+    from {
+      transform: translateY(0.5rem);
+      opacity: 0;
+    }
+  }
+
+  @keyframes fx-slide {
+    from {
+      transform: translateX(2rem);
+      opacity: 0;
+    }
+  }
+}

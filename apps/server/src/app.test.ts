@@ -124,6 +124,13 @@ describe('static web app', () => {
     expect((await app.request('/api/nope')).status).toBe(404)
   })
 
+  it('redirects the legacy /favicon.ico to the SVG mark instead of a 404', async () => {
+    const { app } = createApp({ checkDb: async () => true, webRoot: root })
+    const res = await app.request('/favicon.ico')
+    expect(res.status).toBe(301)
+    expect(res.headers.get('location')).toBe('/favicon.svg')
+  })
+
   it('does not let /health or /ws fall through to the web app', async () => {
     const { app } = createApp({ checkDb: async () => true, webRoot: root })
     const res = await app.request('/health')

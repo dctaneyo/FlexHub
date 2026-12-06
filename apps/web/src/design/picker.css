@@ -1,0 +1,114 @@
+@layer components {
+  /* The button that opens a picker. It looks like a text field. */
+  .fx-picker__trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: var(--space-3);
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-control);
+    background: var(--sheet);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    text-align: left;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .fx-picker__trigger:active {
+    background: var(--press);
+  }
+
+  .fx-picker__trigger[data-empty="true"] .fx-picker__value {
+    color: var(--graphite);
+  }
+
+  .fx-picker__trigger[aria-invalid="true"] {
+    border-color: var(--over);
+  }
+
+  .fx-picker__trigger:disabled {
+    border-color: var(--rule);
+    background: var(--press);
+    color: var(--graphite);
+  }
+
+  /* The list of choices inside a sheet */
+  .fx-options {
+    display: flex;
+    flex-direction: column;
+    margin: 0 calc(var(--space-4) * -1);
+  }
+
+  .fx-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--target-primary);
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-bottom: var(--hairline) solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    text-align: left;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .fx-option:active {
+    background: var(--press);
+  }
+
+  .fx-option:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+
+  .fx-option__text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .fx-option__description {
+    color: var(--graphite);
+    font-size: var(--text-label);
+  }
+
+  .fx-option[aria-selected="true"] {
+    color: var(--spruce);
+  }
+
+  .fx-option[aria-selected="true"] .fx-option__label {
+    font-weight: var(--weight-title);
+  }
+
+  .fx-option[aria-selected="true"] .fx-option__description {
+    color: var(--graphite);
+  }
+
+  .fx-combobox {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .fx-combobox__empty {
+    margin: 0;
+    padding: var(--space-6) 0;
+    color: var(--graphite);
+    text-align: center;
+  }
+}

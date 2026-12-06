@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>FlexHub</title>
+  <rect width="64" height="64" fill="#0f6a5b"/>
+  <g fill="#ffffff">
+    <rect x="14" y="10" width="36" height="5"/>
+    <rect x="14" y="21" width="20" height="4"/>
+    <rect x="14" y="30" width="28" height="4"/>
+    <rect x="14" y="39" width="20" height="4"/>
+    <rect x="14" y="49" width="36" height="5"/>
+  </g>
+</svg>

@@ -1,11 +1,11 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentPropsWithRef } from 'react'
 import { cx } from './cx'
 import { Icon } from './Icon'
 import type { IconName } from './icons'
 import './button.css'
 
 export interface IconButtonProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'children' | 'aria-label'> {
+  extends Omit<ComponentPropsWithRef<'button'>, 'type' | 'children' | 'aria-label'> {
   icon: IconName
   /** Required: an icon alone has no name for screen readers. */
   label: string

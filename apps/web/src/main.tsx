@@ -7,6 +7,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { StyleGuide } from './design/StyleGuide'
+import { ToastProvider } from './design/Toast'
 import { initTheme } from './design/useTheme'
 
 initTheme()
@@ -19,6 +20,8 @@ const Page = window.location.pathname.replace(/\/$/, '') === '/system' ? StyleGu
 
 createRoot(root).render(
   <StrictMode>
-    <Page />
+    <ToastProvider>
+      <Page />
+    </ToastProvider>
   </StrictMode>,
 )

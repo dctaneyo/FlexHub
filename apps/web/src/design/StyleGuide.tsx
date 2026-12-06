@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { ControlsDemo } from './ControlsDemo'
 import { Icon } from './Icon'
 import { iconNames } from './icons'
+import { OverlaysDemo } from './OverlaysDemo'
 import { Rule } from './Rule'
 import { Stack } from './Stack'
 import { Text } from './Text'
@@ -228,6 +229,15 @@ export function StyleGuide() {
         note="Every control is built for FlexHub. Try them: none uses a browser widget."
       >
         <ControlsDemo />
+      </Section>
+
+      <Rule />
+
+      <Section
+        title="Overlays and pickers"
+        note="Sheets, dialogs, menus, pickers and toasts. Nothing here is a browser popup."
+      >
+        <OverlaysDemo />
       </Section>
 
       <Rule />

@@ -1,0 +1,104 @@
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { createPortal } from 'react-dom'
+import './overlay.css'
+
+export interface ToastOptions {
+  message: string
+  /** An action such as "Undo". Toasts with an action stay a little longer. */
+  actionLabel?: string
+  onAction?: () => void
+  /** Milliseconds before it disappears. Defaults to 4000, or 5000 with an action. */
+  duration?: number
+}
+
+interface ActiveToast extends ToastOptions {
+  id: number
+}
+
+interface ToastApi {
+  toast: (options: ToastOptions) => void
+  dismiss: () => void
+}
+
+const ToastContext = createContext<ToastApi | null>(null)
+
+export function useToast(): ToastApi {
+  const api = useContext(ToastContext)
+  if (!api) throw new Error('useToast must be used inside <ToastProvider>')
+  return api
+}
+
+/**
+ * One message at a time, announced politely and never taking focus. Undo beats a confirm
+ * dialog for anything reversible, so toasts carry the action.
+ */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [current, setCurrent] = useState<ActiveToast | null>(null)
+  const nextId = useRef(0)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const dismiss = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    setCurrent(null)
+  }, [])
+
+  const toast = useCallback(
+    (options: ToastOptions) => {
+      if (timer.current) clearTimeout(timer.current)
+      nextId.current += 1
+      setCurrent({ ...options, id: nextId.current })
+      const duration = options.duration ?? (options.actionLabel ? 5000 : 4000)
+      timer.current = setTimeout(dismiss, duration)
+    },
+    [dismiss],
+  )
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
+
+  const api = useMemo(() => ({ toast, dismiss }), [toast, dismiss])
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      {createPortal(
+        <div className="fx-toast-region" role="status" aria-live="polite" aria-atomic="true">
+          {current ? (
+            <div key={current.id} className="fx-toast">
+              <span className="fx-toast__message">{current.message}</span>
+              {current.actionLabel ? (
+                <button
+                  type="button"
+                  className="fx-toast__action"
+                  onClick={() => {
+                    // Dismiss first: the action may show its own toast, which must not be erased.
+                    const action = current.onAction
+                    dismiss()
+                    action?.()
+                  }}
+                >
+                  {current.actionLabel}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>,
+        document.body,
+      )}
+    </ToastContext.Provider>
+  )
+}

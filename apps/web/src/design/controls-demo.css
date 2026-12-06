@@ -5,4 +5,12 @@
     align-items: center;
     gap: var(--space-3);
   }
+
+  /* A ruler wider than the screen scrolls sideways inside its own box. */
+  .fx-demo__scroll {
+    overflow-x: auto;
+    padding: var(--space-3) var(--space-4) var(--space-1);
+    border-top: var(--hairline) solid var(--rule);
+    border-bottom: var(--hairline) solid var(--rule);
+  }
 }

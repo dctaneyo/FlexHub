@@ -1,0 +1,57 @@
+@layer components {
+  /* Transparent layer that catches a tap outside a menu */
+  .fx-popover-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+  }
+
+  .fx-menu {
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    min-width: 12rem;
+    max-width: calc(100vw - var(--space-4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-control);
+    background: var(--sheet);
+  }
+
+  .fx-menu__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-bottom: var(--hairline) solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    text-align: left;
+    white-space: nowrap;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .fx-menu__item:last-child {
+    border-bottom: 0;
+  }
+
+  .fx-menu__item:active {
+    background: var(--press);
+  }
+
+  .fx-menu__item:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+
+  .fx-menu__item[data-destructive="true"] {
+    color: var(--over);
+  }
+}
