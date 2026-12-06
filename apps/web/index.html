@@ -3,7 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f5f4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111715" />
     <title>FlexHub</title>
+    <script>
+      // Applies a saved Light or Dark choice before first paint so the page never flashes.
+      try {
+        const saved = localStorage.getItem('flexhub.theme')
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved)
+        }
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

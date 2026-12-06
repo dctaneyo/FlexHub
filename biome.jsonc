@@ -14,6 +14,13 @@
   },
   "linter": {
     "enabled": true,
-    "rules": { "preset": "recommended" }
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        // FlexHub never uses native form widgets (see packages/design-lint), so custom controls
+        // use ARIA roles on buttons and divs on purpose. This rule would push us back to <input>.
+        "useSemanticElements": "off"
+      }
+    }
   }
 }

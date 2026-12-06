@@ -1,0 +1,59 @@
+@layer components {
+  .fx-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap, var(--space-4));
+    min-width: 0;
+  }
+
+  ul.fx-stack,
+  ol.fx-stack {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fx-stack[data-direction="row"] {
+    flex-direction: row;
+  }
+
+  .fx-stack[data-wrap="true"] {
+    flex-wrap: wrap;
+  }
+
+  .fx-stack[data-align="start"] {
+    align-items: flex-start;
+  }
+
+  .fx-stack[data-align="center"] {
+    align-items: center;
+  }
+
+  .fx-stack[data-align="end"] {
+    align-items: flex-end;
+  }
+
+  .fx-stack[data-align="stretch"] {
+    align-items: stretch;
+  }
+
+  .fx-stack[data-align="baseline"] {
+    align-items: baseline;
+  }
+
+  .fx-stack[data-justify="start"] {
+    justify-content: flex-start;
+  }
+
+  .fx-stack[data-justify="center"] {
+    justify-content: center;
+  }
+
+  .fx-stack[data-justify="end"] {
+    justify-content: flex-end;
+  }
+
+  .fx-stack[data-justify="between"] {
+    justify-content: space-between;
+  }
+}

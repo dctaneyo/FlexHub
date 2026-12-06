@@ -1,0 +1,93 @@
+import type { ReactNode } from 'react'
+
+/**
+ * The FlexHub icon set. Drawn on a 24px grid with square caps and mitered joins so the
+ * strokes read like ruler marks. Stroke width comes from --icon-stroke (see icon.css).
+ * Add icons here only when a screen needs them.
+ */
+export const icons = {
+  // Navigation
+  schedule: (
+    <>
+      <path d="M7 3v18" />
+      <path d="M7 4h10M7 12h10M7 20h10" />
+      <path d="M7 8h6M7 16h6" />
+    </>
+  ),
+  batches: (
+    <>
+      <circle cx="12" cy="13.5" r="7.5" />
+      <path d="M9.5 3h5M12 3v3M12 13.5V9" />
+    </>
+  ),
+  notes: (
+    <>
+      <path d="M5 3.5h14v17H5z" />
+      <path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4" />
+    </>
+  ),
+  team: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20.5v-1a5.5 5.5 0 0 1 5.5-5.5h2a5.5 5.5 0 0 1 5.5 5.5v1" />
+      <path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 13.6a5.5 5.5 0 0 1 3.5 5.9v1" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M3 7h18M3 17h18" />
+      <path d="M8 4v6M16 14v6" />
+    </>
+  ),
+
+  // Actions
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L21 21" />
+    </>
+  ),
+  undo: (
+    <>
+      <path d="M9 5L4 10l5 5" />
+      <path d="M4 10h9.5a5.5 5.5 0 0 1 0 11H9" />
+    </>
+  ),
+
+  // Direction
+  'chevron-up': <path d="M6 15l6-6 6 6" />,
+  'chevron-down': <path d="M6 9l6 6 6-6" />,
+  'chevron-left': <path d="M15 6l-6 6 6 6" />,
+  'chevron-right': <path d="M9 6l6 6-6 6" />,
+
+  // Theme
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="3.8" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+    </>
+  ),
+  moon: <path d="M20 14.2A8.5 8.5 0 0 1 9.8 4a8.5 8.5 0 1 0 10.2 10.2z" />,
+  contrast: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" />
+    </>
+  ),
+
+  // Status
+  offline: (
+    <>
+      <path d="M5 19v-3M10 19v-6M15 19V9M20 19V5" />
+      <path d="M3 3l18 18" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>
+
+export type IconName = keyof typeof icons
+
+export const iconNames = Object.keys(icons) as IconName[]

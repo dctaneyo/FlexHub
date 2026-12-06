@@ -1,0 +1,114 @@
+/*
+  Quarter design tokens: the only file that may contain raw color values.
+  Colors are written as light-dark(<light>, <dark>) so one definition serves both themes;
+  the theme override works by changing `color-scheme` on the root element.
+*/
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* Surfaces */
+    --paper: light-dark(#f2f5f4, #111715); /* page background */
+    --sheet: light-dark(#fbfcfc, #19211f); /* overlays and raised surfaces */
+    --press: light-dark(#e3e9e7, #222c29); /* a pressed row or control */
+
+    /* Text */
+    --ink: light-dark(#131c1a, #e6ecea); /* primary text */
+    --graphite: light-dark(#55635f, #9aa9a5); /* secondary text */
+
+    /* Lines */
+    --rule: light-dark(#d5ddda, #2b3633); /* hairline dividers (decorative) */
+    --edge: light-dark(#7d8e89, #6b7c77); /* control borders (must reach 3:1) */
+
+    /* Action and focus */
+    --spruce: light-dark(#0f6a5b, #4db8a0);
+    --on-spruce: light-dark(#ffffff, #0a1210);
+    --spruce-press: light-dark(#0a5145, #6fcab5);
+
+    /* Batch timer states. Marks use --watch / --over; cell fills use the tints. */
+    --watch: light-dark(#a86a00, #e3a73b);
+    --watch-tint: light-dark(#f4e4bf, #3b2f12);
+    --over: light-dark(#c23b2e, #f0766a);
+    --over-tint: light-dark(#f6d8d3, #44211d);
+
+    /* Layer behind sheets and dialogs */
+    --scrim: light-dark(rgb(19 28 26 / 0.45), rgb(0 0 0 / 0.6));
+
+    /* Type families. Atkinson Hyperlegible: made for hard-to-read conditions such as glare. */
+    --font-ui: "Atkinson Hyperlegible Next Variable", sans-serif;
+    --font-data: "Atkinson Hyperlegible Mono Variable", monospace;
+
+    /* Type scale (rem, ratio about 1.2) */
+    --text-caption: 0.75rem;
+    --text-label: 0.875rem;
+    --text-body: 1rem;
+    --text-lead: 1.1875rem;
+    --text-title-3: 1.4375rem;
+    --text-title-2: 1.75rem;
+    --text-title-1: 2.125rem;
+    --text-numeral: 3rem;
+
+    --leading-body: 1.5;
+    --leading-title: 1.2;
+    --leading-numeral: 1;
+
+    --weight-regular: 400;
+    --weight-label: 560;
+    --weight-title: 680;
+    --weight-data: 500;
+
+    --tracking-title: -0.01em;
+    --tracking-numeral: -0.02em;
+
+    /* Spacing: 4px steps. The number is the step (space-3 is 12px). */
+    --space-0: 0;
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-12: 3rem;
+    --space-16: 4rem;
+
+    /* Shape: no pills except the switch, no shadows */
+    --radius-control: 6px;
+    --radius-sheet: 14px;
+    --radius-switch: 9999px;
+    --hairline: 1px;
+
+    /* Touch targets */
+    --target-min: 3rem;
+    --target-primary: 3.5rem;
+
+    /* Icons */
+    --icon-sm: 1.25rem;
+    --icon-md: 1.5rem;
+    --icon-lg: 2rem;
+    --icon-stroke: 1.75;
+
+    /* Focus */
+    --focus-width: 2px;
+    --focus-offset: 2px;
+
+    /* Motion: state changes only */
+    --dur-quick: 120ms;
+    --dur-base: 200ms;
+    --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --dur-quick: 0ms;
+      --dur-base: 0ms;
+    }
+  }
+}

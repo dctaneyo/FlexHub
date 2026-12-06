@@ -1,0 +1,70 @@
+@layer components {
+  .fx-text {
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    font-weight: var(--weight-regular);
+    line-height: var(--leading-body);
+    color: var(--ink);
+    text-wrap: pretty;
+  }
+
+  .fx-text[data-variant="caption"] {
+    font-size: var(--text-caption);
+    letter-spacing: 0.01em;
+  }
+
+  .fx-text[data-variant="label"] {
+    font-size: var(--text-label);
+    font-weight: var(--weight-label);
+  }
+
+  .fx-text[data-variant="lead"] {
+    font-size: var(--text-lead);
+  }
+
+  .fx-text[data-variant="title3"],
+  .fx-text[data-variant="title2"],
+  .fx-text[data-variant="title1"] {
+    font-weight: var(--weight-title);
+    line-height: var(--leading-title);
+    letter-spacing: var(--tracking-title);
+    text-wrap: balance;
+  }
+
+  .fx-text[data-variant="title3"] {
+    font-size: var(--text-title-3);
+  }
+
+  .fx-text[data-variant="title2"] {
+    font-size: var(--text-title-2);
+  }
+
+  .fx-text[data-variant="title1"] {
+    font-size: var(--text-title-1);
+  }
+
+  .fx-text[data-variant="numeral"] {
+    font-family: var(--font-data);
+    font-size: var(--text-numeral);
+    font-weight: var(--weight-data);
+    line-height: var(--leading-numeral);
+    letter-spacing: var(--tracking-numeral);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Times, timers and IDs: the monospaced face keeps digits from shifting as they change. */
+  .fx-text[data-data="true"] {
+    font-family: var(--font-data);
+    font-weight: var(--weight-data);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fx-text[data-tone="graphite"] {
+    color: var(--graphite);
+  }
+
+  .fx-text[data-tone="accent"] {
+    color: var(--spruce);
+  }
+}

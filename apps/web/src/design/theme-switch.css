@@ -1,0 +1,42 @@
+@layer components {
+  .fx-theme-switch {
+    display: inline-flex;
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+  }
+
+  .fx-theme-switch__option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    min-width: var(--target-min);
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: var(--text-label);
+    font-weight: var(--weight-label);
+    transition: background-color var(--dur-quick) var(--ease-out);
+  }
+
+  .fx-theme-switch__option + .fx-theme-switch__option {
+    border-left: var(--hairline) solid var(--edge);
+  }
+
+  .fx-theme-switch__option:active {
+    background: var(--press);
+  }
+
+  .fx-theme-switch__option[aria-checked="true"] {
+    background: var(--spruce);
+    color: var(--on-spruce);
+  }
+
+  .fx-theme-switch__option:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+}

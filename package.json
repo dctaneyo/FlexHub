@@ -13,7 +13,7 @@
     "start": "pnpm --filter @flexhub/server start",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "lint": "biome check .",
+    "lint": "biome check . && node packages/design-lint/src/cli.ts",
     "format": "biome format --write .",
     "db:generate": "pnpm --filter @flexhub/server db:generate"
   },
