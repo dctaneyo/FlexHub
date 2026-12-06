@@ -373,3 +373,55 @@ test('typing the name of someone known adds them, not a second copy', async ({ p
   // Added under the name already on record (Alva, Ren), not as a second "alva, ren".
   await expect(page.getByText('Added Alva, Ren to the day')).toBeVisible()
 })
+
+test('the batch log shows every batch per person with its length and times, and lets you fix or delete one', async ({
+  page,
+}) => {
+  const day = '2031-05-27'
+  await addTheTeam(page, day)
+  await page.getByRole('link', { name: 'Batches' }).click()
+  await expect(page.getByRole('heading', { name: 'Batch log' })).toHaveCount(0)
+
+  await page.clock.install()
+  const ren = () => page.getByRole('button', { name: /Start timer for Ren|Stop timer for Ren/ })
+  // First batch: 27 minutes. Second: 31 minutes.
+  await ren().click()
+  await page.clock.runFor('27:00')
+  await ren().click()
+  await page.getByRole('button', { name: 'Start timer for Ren' }).click()
+  await page.clock.runFor('31:00')
+  await page.getByRole('button', { name: 'Stop timer for Ren' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Batch log' })).toBeVisible()
+  await expect(page.getByText(/2 batches finished, average 29:\d\d, 1 over 30/)).toBeVisible()
+  await expect(page.getByText(/2 done, average 29:\d\d/)).toBeVisible()
+  const block = (text: RegExp) => page.locator('.fx-log__block').filter({ hasText: text })
+  const first = block(/^27:/)
+  const second = block(/^31:/)
+  await expect(first).toBeVisible()
+  await expect(first).not.toContainText('Over 30')
+  // Each block says when it began and ended, and the long one says so in words.
+  await expect(first).toContainText(/\d+:\d\d[ap]-\d+:\d\d[ap]/)
+  await expect(second).toContainText('Over 30')
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+
+  // Stop was late on the second: fix its length.
+  await second.click()
+  const sheet = page.getByRole('dialog', { name: 'Ren, batch 2' })
+  for (let i = 0; i < 5; i++) await sheet.getByRole('button', { name: 'Decrease Minutes' }).click()
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(block(/^26:00/)).toBeVisible()
+  await expect(page.getByText(/1 over 30/)).toHaveCount(0)
+
+  // Delete one, and take it back.
+  await first.click()
+  await page
+    .getByRole('dialog', { name: 'Ren, batch 1' })
+    .getByRole('button', { name: 'Delete batch' })
+    .click()
+  await expect(page.getByText('Deleted a batch for Ren')).toBeVisible()
+  await expect(page.getByText(/1 batch finished/)).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText(/2 batches finished/)).toBeVisible()
+})

@@ -18,11 +18,14 @@ import {
   discardBatch,
   restoreBatch,
   resumeBatches,
+  setBatchMinutes,
   shiftStart,
   startBatch,
   stopBatches,
 } from './actions'
+import { BatchLog } from './BatchLog'
 import { GridView, type RunningInfo } from './GridView'
+import { buildLog } from './log'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
 import {
@@ -114,6 +117,7 @@ export function BatchesScreen() {
   )
   const gridTiles = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
   const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
+  const log = buildLog(crew, byMember, now)
   const onDayIds = useMemo(() => new Set(members.map((m) => m.personId)), [members])
 
   const stop = async (member: Member, ids: string[], ms: number) => {
@@ -316,6 +320,23 @@ export function BatchesScreen() {
           )}
         </>
       )}
+
+      {ready && crew.length > 0 ? (
+        <BatchLog
+          log={log}
+          onSetMinutes={(entry, minutes) =>
+            void setBatchMinutes(entry.id, entry.startedAt, minutes)
+          }
+          onDelete={(entry, who) => {
+            void discardBatch(entry.id)
+            toast({
+              message: `Deleted a batch for ${who}`,
+              actionLabel: 'Undo',
+              onAction: () => void restoreBatch(entry.id),
+            })
+          }}
+        />
+      ) : null}
 
       {adding ? (
         <QuickAddSheet

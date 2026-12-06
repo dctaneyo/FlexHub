@@ -144,4 +144,83 @@
   .fx-tile[data-running] .fx-tile__name {
     color: var(--ink);
   }
+  /* The log: a row per person, a small block per batch. */
+  .fx-log__list,
+  .fx-log__blocks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fx-log__row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+    border-bottom: var(--hairline) solid var(--rule);
+  }
+  .fx-log__who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-3);
+  }
+  .fx-log__blocks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+    gap: var(--space-2);
+  }
+  .fx-log__block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: var(--space-2);
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-control);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .fx-log__block:active {
+    background: var(--press);
+  }
+  .fx-log__block:disabled {
+    cursor: default;
+    border-style: dashed;
+    color: var(--graphite);
+  }
+  .fx-log__length {
+    font-family: var(--font-data);
+    font-size: var(--text-lead);
+    font-weight: var(--weight-data);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-numeral);
+  }
+  .fx-log__when {
+    font-family: var(--font-data);
+    font-size: var(--text-caption);
+    color: var(--graphite);
+    white-space: nowrap;
+  }
+  .fx-log__word {
+    font-size: var(--text-caption);
+    font-weight: var(--weight-label);
+  }
+  .fx-log__block[data-status="watch"] {
+    border-color: var(--watch);
+    background: var(--watch-tint);
+  }
+  .fx-log__block[data-status="over"] {
+    border-color: var(--over);
+    background: var(--over-tint);
+  }
+  .fx-log__block[data-status="watch"] .fx-log__when,
+  .fx-log__block[data-status="over"] .fx-log__when {
+    color: var(--ink);
+  }
 }

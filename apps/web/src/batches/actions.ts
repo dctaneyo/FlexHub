@@ -42,3 +42,11 @@ export async function discardBatch(id: string): Promise<void> {
 export async function restoreBatch(id: string): Promise<void> {
   await (await engine()).update('batchEvents', id, { deletedAt: null })
 }
+/** Corrects how long a finished batch took, for example when Stop was forgotten. The start stays. */
+export async function setBatchMinutes(
+  id: string,
+  startedAt: number,
+  minutes: number,
+): Promise<void> {
+  await (await engine()).update('batchEvents', id, { stoppedAt: startedAt + minutes * 60_000 })
+}
