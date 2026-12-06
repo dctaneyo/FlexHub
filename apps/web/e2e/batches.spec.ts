@@ -148,10 +148,16 @@ test('today, shows who is on shift now, keeps the rest one tap away, and adds a 
 
   // Support from another work center, or a pickup shift, is added on the spot, starting now.
   await page.getByRole('button', { name: 'Add team member' }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Pickup, Jo')
-  await expect(page.getByRole('button', { name: 'Starts' })).toContainText('7:00a')
-  await page.getByRole('button', { name: 'Add to day' }).click()
+  // A name is all it asks for.
+  const sheet = page.getByRole('dialog', { name: 'Add team member' })
+  await expect(sheet.getByRole('textbox')).toHaveCount(1)
+  await expect(sheet.getByRole('button', { name: 'Starts' })).toHaveCount(0)
+  await expect(sheet.getByRole('switch')).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: 'Add', exact: true })).toBeDisabled()
+  await sheet.getByLabel('Name').fill('Pickup, Jo')
+  await sheet.getByRole('button', { name: 'Add Pickup, Jo' }).click()
   await expect(page.getByText('Added Pickup, Jo to the day')).toBeVisible()
+  // Their shift starts now, and they can be timed straight away.
   await expect(page.getByRole('button', { name: 'Start timer for Jo' })).toBeVisible()
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
@@ -266,4 +272,104 @@ test('grid view: names only until timed, three across, stable places, colors at 
   // The choice sticks when the screen is opened again.
   await page.goto(`/batches?day=${today}`)
   await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
+})
+
+test('adding by name offers people you have added before, and keeps their record', async ({
+  page,
+}) => {
+  const dayA = '2031-05-20'
+  const dayB = '2031-05-21'
+  const rowsFor = (day: string) =>
+    day === dayA
+      ? [
+          row({
+            gridName: 'Kahale, Noelani',
+            preferredName: null,
+            employeeId: '9401',
+            startMin: 360,
+            endMin: 870,
+          }),
+          row({ gridName: 'Kealoha, Mo', employeeId: '9402', startMin: 360, endMin: 870 }),
+        ]
+      : [row({ gridName: 'Alva, Ren', employeeId: '9403', startMin: 360, endMin: 870 })]
+  let current = dayA
+  await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
+  await page.route('**/api/import/grid', (route) =>
+    route.fulfill({
+      json: { gridDate: current, notes: [], rows: rowsFor(current), model: 'test' },
+    }),
+  )
+  const jpeg = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 20
+    c.height = 20
+    c.getContext('2d')?.fillRect(0, 0, 10, 10)
+    return c.toDataURL('image/jpeg').split(',')[1] as string
+  })
+  for (const day of [dayA, dayB]) {
+    current = day
+    await page.goto(`/team?day=${day}`)
+    await page.getByRole('button', { name: 'Import from photos' }).click()
+    await page
+      .getByLabel('Photos of the daily grid')
+      .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+    await page.getByRole('button', { name: 'Read the grid' }).click()
+    await page.getByRole('button', { name: /^Add \d+ to / }).click()
+    await expect(
+      page
+        .getByRole('button')
+        .filter({ hasText: /^(Noelani|Ren)/ })
+        .first(),
+    ).toBeVisible()
+  }
+
+  // On the second day, Mo is a regular who is not on today's grid.
+  await page.getByRole('link', { name: 'Batches' }).click()
+  await page.getByRole('button', { name: 'Add team member' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Add team member' })
+  await sheet.getByLabel('Name').fill('keal')
+  await sheet.getByRole('button', { name: 'Kealoha, Mo' }).click()
+  await expect(page.getByText('Added Kealoha, Mo to the day')).toBeVisible()
+  await page.getByRole('link', { name: 'Team' }).click()
+  // The same person, not a copy: the Team screen shows one Mo on this day with the shift from now on.
+  await expect(page.getByRole('button').filter({ hasText: /^Mo/ })).toHaveCount(1)
+})
+
+test('typing the name of someone known adds them, not a second copy', async ({ page }) => {
+  const today = '2031-05-22'
+  await page.clock.install({ time: new Date(2031, 4, 22, 9, 0, 0) })
+  const jpeg = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 20
+    c.height = 20
+    c.getContext('2d')?.fillRect(0, 0, 10, 10)
+    return c.toDataURL('image/jpeg').split(',')[1] as string
+  })
+  const days: Record<string, ReturnType<typeof row>[]> = {
+    '2031-05-22': [row({ gridName: 'Alva, Ren', employeeId: '9411' })],
+    '2031-05-23': [row({ gridName: 'Nakoa, Lani', employeeId: '9412' })],
+  }
+  let current = today
+  await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
+  await page.route('**/api/import/grid', (route) =>
+    route.fulfill({ json: { gridDate: current, notes: [], rows: days[current], model: 'test' } }),
+  )
+  for (const day of Object.keys(days)) {
+    current = day
+    await page.goto(`/team?day=${day}`)
+    await page.getByRole('button', { name: 'Import from photos' }).click()
+    await page
+      .getByLabel('Photos of the daily grid')
+      .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+    await page.getByRole('button', { name: 'Read the grid' }).click()
+    await page.getByRole('button', { name: /^Add 1 to / }).click()
+    await expect(page.getByRole('button').filter({ hasText: /^(Ren|Lani)/ })).toBeVisible()
+  }
+  // Ren is on the first day. On the second, type Ren's grid name exactly.
+  await page.getByRole('link', { name: 'Batches' }).click()
+  await page.getByRole('button', { name: 'Add team member' }).click()
+  await page.getByRole('dialog', { name: 'Add team member' }).getByLabel('Name').fill('alva, ren')
+  await page.getByRole('button', { name: 'Add alva, ren' }).click()
+  // Added under the name already on record (Alva, Ren), not as a second "alva, ren".
+  await expect(page.getByText('Added Alva, Ren to the day')).toBeVisible()
 })

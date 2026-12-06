@@ -12,7 +12,6 @@ import { useRouter } from '../shell/router'
 import { useRows } from '../sync/useRows'
 import { saveMember } from '../team/actions'
 import { DayBar } from '../team/DayBar'
-import { MemberSheet } from '../team/MemberSheet'
 import type { Member } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
 import {
@@ -24,6 +23,8 @@ import {
   stopBatches,
 } from './actions'
 import { GridView, type RunningInfo } from './GridView'
+import { QuickAddSheet } from './QuickAddSheet'
+import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
 import {
   type Batch,
   batchesFor,
@@ -124,6 +125,36 @@ export function BatchesScreen() {
     })
   }
 
+  /** A name is all that is needed: the shift starts now, and Team can change anything else. */
+  const quickAdd = async (who: {
+    gridName: string
+    preferredName?: string
+    employeeId?: string
+    sfs?: boolean
+    personId?: string
+  }) => {
+    setAdding(false)
+    await saveMember({
+      date,
+      personId: who.personId,
+      knownPeople: known,
+      members,
+      form: {
+        gridName: who.gridName,
+        preferredName: who.preferredName ?? '',
+        employeeId: who.employeeId ?? '',
+        startMin: startingMinute,
+        endMin: startingMinute + QUICK_SHIFT_MIN,
+        badges: '',
+        isTl: false,
+        callOut: false,
+        sfs: who.sfs ?? false,
+        training: false,
+        partnerId: null,
+      },
+    })
+    toast({ message: `Added ${who.gridName} to the day` })
+  }
   const start = async (member: Member) => {
     const id = await startBatch(date, member.id)
     toast({
@@ -288,19 +319,34 @@ export function BatchesScreen() {
       )}
 
       {adding ? (
-        <MemberSheet
-          member={null}
+        <QuickAddSheet
           people={known}
           onDay={onDayIds}
-          initialStart={dutyMode ? startingMinute : undefined}
           onClose={() => setAdding(false)}
-          onRemove={() => {}}
-          onSave={(form, personId) => {
-            setAdding(false)
-            void saveMember({ date, form, personId, knownPeople: known }).then(() =>
-              toast({ message: `Added ${form.gridName.trim()} to the day` }),
+          onAddNew={(name) => {
+            // Typing the name of someone already known adds that person, not a second copy.
+            const same = sameName(name, known, onDayIds)
+            void quickAdd(
+              same
+                ? {
+                    gridName: same.gridName,
+                    preferredName: same.preferredName ?? '',
+                    employeeId: same.employeeId ?? '',
+                    sfs: same.sfs,
+                    personId: same.id,
+                  }
+                : { gridName: name },
             )
           }}
+          onAddKnown={(p) =>
+            void quickAdd({
+              gridName: p.gridName,
+              preferredName: p.preferredName ?? '',
+              employeeId: p.employeeId ?? '',
+              sfs: p.sfs,
+              personId: p.id,
+            })
+          }
         />
       ) : null}
     </div>

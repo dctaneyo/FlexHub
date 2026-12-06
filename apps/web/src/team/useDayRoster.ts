@@ -31,6 +31,7 @@ export function useDayRoster() {
         gridName: String(p.fields.gridName ?? ''),
         preferredName: (p.fields.preferredName as string | null) ?? null,
         employeeId: (p.fields.employeeId as string | null) ?? null,
+        sfs: p.fields.sfs === true,
       })),
     [people.rows],
   )
