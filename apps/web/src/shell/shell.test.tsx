@@ -202,6 +202,40 @@ function Trigger() {
   )
 }
 
+describe('AppShell sign out', () => {
+  it('offers sign out in Settings when the app can sign out', async () => {
+    const user = userEvent.setup()
+    const onSignOut = vi.fn()
+    mount(
+      <AppShell status="connected" onSignOut={onSignOut}>
+        <p>content</p>
+      </AppShell>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('button', {
+        name: 'Sign out',
+      }),
+    )
+    expect(onSignOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no sign out when nothing can sign out', async () => {
+    const user = userEvent.setup()
+    mount(
+      <AppShell status="connected">
+        <p>content</p>
+      </AppShell>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(
+      within(screen.getByRole('dialog', { name: 'Settings' })).queryByRole('button', {
+        name: 'Sign out',
+      }),
+    ).toBeNull()
+  })
+})
+
 describe('Toast persistence', () => {
   it('a persistent toast stays until its action is used', async () => {
     vi.useFakeTimers()

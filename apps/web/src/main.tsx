@@ -7,6 +7,7 @@ import { registerSW } from 'virtual:pwa-register'
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { AuthGate } from './auth/AuthGate'
 import { ToastProvider, useToast } from './design/Toast'
 import { initTheme } from './design/useTheme'
 import { setupPwa } from './pwa'
@@ -31,7 +32,9 @@ createRoot(root).render(
     <RouterProvider>
       <ToastProvider>
         <Pwa />
-        <App />
+        <AuthGate>
+          <App />
+        </AuthGate>
       </ToastProvider>
     </RouterProvider>
   </StrictMode>,

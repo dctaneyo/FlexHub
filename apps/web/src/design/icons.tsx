@@ -51,6 +51,12 @@ export const icons = {
       <path d="M15.5 15.5L21 21" />
     </>
   ),
+  backspace: (
+    <>
+      <path d="M9 5h12v14H9l-6-7z" />
+      <path d="M12.5 9.5l5 5M17.5 9.5l-5 5" />
+    </>
+  ),
   undo: (
     <>
       <path d="M9 5L4 10l5 5" />

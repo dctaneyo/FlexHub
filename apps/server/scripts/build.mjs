@@ -10,7 +10,16 @@ await build({
   format: 'esm',
   sourcemap: true,
   // Optional native add-ons that pg and ws probe for with try/catch.
-  external: ['pg-native', 'bufferutil', 'utf-8-validate'],
+  // PGlite is the in-memory dev database. It is only imported when DATABASE_URL is unset, which
+  // production never allows, so it stays out of the bundle.
+  external: [
+    'pg-native',
+    'bufferutil',
+    'utf-8-validate',
+    '@electric-sql/pglite',
+    'drizzle-orm/pglite',
+    'drizzle-orm/pglite/migrator',
+  ],
   // CommonJS dependencies (pg, ws) call require(); give the ESM bundle one.
   banner: {
     js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",

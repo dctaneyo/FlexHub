@@ -24,6 +24,13 @@ describe('loadEnv', () => {
     ).toBe('postgres://u:p@h/db')
   })
 
+  it('reads an optional setup code and insists it is long enough', () => {
+    expect(loadEnv({}).SETUP_CODE).toBeUndefined()
+    expect(loadEnv({ SETUP_CODE: '' }).SETUP_CODE).toBeUndefined()
+    expect(loadEnv({ SETUP_CODE: 'a-long-enough-code' }).SETUP_CODE).toBe('a-long-enough-code')
+    expect(() => loadEnv({ SETUP_CODE: 'short' })).toThrow(/SETUP_CODE/)
+  })
+
   it('rejects an invalid port', () => {
     expect(() => loadEnv({ PORT: 'abc' })).toThrow()
   })

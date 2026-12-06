@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import type { ConnectionState } from '../connection'
+import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'
 import { Sheet } from '../design/Sheet'
@@ -15,6 +16,8 @@ export interface AppShellProps {
   status: ConnectionState
   /** Changes waiting to be sent to the server. */
   pending?: number
+  /** When given, Settings offers to sign this device out. */
+  onSignOut?: () => void
   children: ReactNode
 }
 
@@ -23,7 +26,7 @@ export interface AppShellProps {
  * navigation. It is a bar at the bottom of a phone, within thumb reach, and a rail on the left
  * of a tablet or desktop.
  */
-export function AppShell({ status, pending = 0, children }: AppShellProps) {
+export function AppShell({ status, pending = 0, onSignOut, children }: AppShellProps) {
   const { path } = useRouter()
   const tab = tabFor(path)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -69,6 +72,22 @@ export function AppShell({ status, pending = 0, children }: AppShellProps) {
               Auto follows your device. This choice is saved on this device only.
             </Text>
           </Stack>
+          {onSignOut ? (
+            <Stack gap="2">
+              <Text as="h3" variant="label">
+                This device
+              </Text>
+              <Button
+                icon="close"
+                onClick={() => {
+                  setSettingsOpen(false)
+                  onSignOut()
+                }}
+              >
+                Sign out
+              </Button>
+            </Stack>
+          ) : null}
         </Stack>
       </Sheet>
     </div>

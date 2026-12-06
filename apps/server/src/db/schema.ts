@@ -1,11 +1,215 @@
-import { pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
 
-/**
- * Placeholder table that proves migrations run end to end.
- * Task 6 replaces this with the real user-scoped schema.
- */
-export const appInfo = pgTable('app_info', {
-  key: text('key').primaryKey(),
-  value: text('value').notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+/*
+  Two kinds of table live here.
+
+  1. Account tables (users, sessions): handled only by the server.
+  2. Synced tables: copied to every device and edited offline. Each carries the same four
+     columns (see `sync`) so one generic engine can sync them all:
+       id         chosen by the device that creates the row (UUIDv7), so no round trip is needed
+       user_id    who owns the row, so accounts can be added later
+       clocks     the logical clock of the latest write to each field, for last-write-wins merging
+       deleted_at the clock of the delete, or null while the row is alive (a tombstone)
+
+  Synced tables point at each other by id only, with no foreign keys. A change that arrives
+  before the row it refers to (for example after a long offline stretch) must be accepted, not
+  rejected. Readers treat a missing target as "not here yet".
+
+  Times of day are minutes from midnight of the schedule date, and may pass 1440 for shifts that
+  run into the next day. Timer instants are epoch milliseconds.
+*/
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  pinHash: text('pin_hash').notNull(),
+  failedAttempts: integer('failed_attempts').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    /** SHA-256 of the cookie value. The cookie value itself is never stored. */
+    tokenHash: text('token_hash').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId)],
+)
+
+const sync = {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  clocks: jsonb('clocks').$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+  deletedAt: text('deleted_at'),
+}
+
+/** A team member. Keyed by employee ID so a preferred name sticks across days. */
+export const people = pgTable(
+  'people',
+  {
+    ...sync,
+    /** The 4-digit ID on the grid. Null for support team members added by name only. */
+    employeeId: text('employee_id'),
+    /** The nickname, set once. Empty means "use the first name from the grid". */
+    preferredName: text('preferred_name'),
+    /** The name as last seen on the grid, "Last, First Middle". */
+    gridName: text('grid_name').notNull(),
+  },
+  (t) => [
+    index('people_user_idx').on(t.userId),
+    // Postgres treats NULLs as distinct, so several people without an ID are allowed.
+    uniqueIndex('people_user_employee_idx').on(t.userId, t.employeeId),
+  ],
+)
+
+/** One schedule day, with the numbers that are typed in rather than read from the grid. */
+export const days = pgTable(
+  'days',
+  {
+    ...sync,
+    /** YYYY-MM-DD */
+    date: text('date').notNull(),
+    forecastOpu: text('forecast_opu'),
+    forecastSfs: text('forecast_sfs'),
+  },
+  (t) => [uniqueIndex('days_user_date_idx').on(t.userId, t.date)],
+)
+
+/** A team member's shift on a day. */
+export const dayTms = pgTable(
+  'day_tms',
+  {
+    ...sync,
+    dayId: uuid('day_id').notNull(),
+    personId: uuid('person_id').notNull(),
+    startMin: integer('start_min').notNull(),
+    endMin: integer('end_min').notNull(),
+    /** TL, ODTM, SE, m and any other badge text from the grid. */
+    badges: jsonb('badges').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    isTl: boolean('is_tl').notNull().default(false),
+    callOut: boolean('call_out').notNull().default(false),
+    source: text('source', { enum: ['import', 'manual'] }).notNull(),
+  },
+  (t) => [
+    index('day_tms_day_idx').on(t.userId, t.dayId),
+    check('day_tms_source_check', sql`${t.source} in ('import', 'manual')`),
+  ],
+)
+
+/** A stretch of extra demand. Its window ends after an hour or at the next spike. */
+export const spikes = pgTable(
+  'spikes',
+  {
+    ...sync,
+    dayId: uuid('day_id').notNull(),
+    startMin: integer('start_min').notNull(),
+    /** How many more team members are needed than are scheduled. */
+    delta: integer('delta').notNull(),
+  },
+  (t) => [index('spikes_day_idx').on(t.userId, t.dayId)],
+)
+
+/** A planned break or meal. Locked entries are never moved by regenerating. */
+export const scheduleEntries = pgTable(
+  'schedule_entries',
+  {
+    ...sync,
+    dayId: uuid('day_id').notNull(),
+    dayTmId: uuid('day_tm_id').notNull(),
+    kind: text('kind', { enum: ['break', 'meal'] }).notNull(),
+    startMin: integer('start_min').notNull(),
+    lengthMin: integer('length_min').notNull(),
+    locked: boolean('locked').notNull().default(false),
+    /** Why it landed here, for example "during spike, no other slot". */
+    reason: text('reason'),
+  },
+  (t) => [
+    index('schedule_entries_day_idx').on(t.userId, t.dayId),
+    // The enum above is only a TypeScript type; this makes the database enforce it too.
+    check('schedule_entries_kind_check', sql`${t.kind} in ('break', 'meal')`),
+  ],
+)
+
+/** One timed batch: started at one instant, stopped at another (or still running). */
+export const batchEvents = pgTable(
+  'batch_events',
+  {
+    ...sync,
+    dayId: uuid('day_id').notNull(),
+    dayTmId: uuid('day_tm_id').notNull(),
+    startedAt: bigint('started_at', { mode: 'number' }).notNull(),
+    stoppedAt: bigint('stopped_at', { mode: 'number' }),
+  },
+  (t) => [index('batch_events_day_idx').on(t.userId, t.dayId)],
+)
+
+/** A note. Tasks carry over to later days until done; pinned notes stay in view. */
+export const notes = pgTable(
+  'notes',
+  {
+    ...sync,
+    /** The day it was written. */
+    dayId: uuid('day_id').notNull(),
+    body: text('body').notNull(),
+    kind: text('kind', { enum: ['recognition', 'coaching', 'training'] }),
+    personId: uuid('person_id'),
+    pinned: boolean('pinned').notNull().default(false),
+    isTask: boolean('is_task').notNull().default(false),
+    doneAt: bigint('done_at', { mode: 'number' }),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    index('notes_user_idx').on(t.userId, t.dayId),
+    index('notes_open_idx').on(t.userId, t.isTask, t.doneAt),
+    check(
+      'notes_kind_check',
+      sql`${t.kind} is null or ${t.kind} in ('recognition', 'coaching', 'training')`,
+    ),
+  ],
+)
+
+/** Per-account settings such as the self-scheduling cutoffs and timer thresholds. */
+export const settings = pgTable(
+  'settings',
+  {
+    ...sync,
+    key: text('key').notNull(),
+    value: jsonb('value').$type<unknown>().notNull(),
+  },
+  (t) => [uniqueIndex('settings_user_key_idx').on(t.userId, t.key)],
+)
+
+/** Every table the sync engine copies to devices. */
+export const syncedTables = {
+  people,
+  days,
+  dayTms,
+  spikes,
+  scheduleEntries,
+  batchEvents,
+  notes,
+  settings,
+} as const
+
+export type SyncedTableName = keyof typeof syncedTables

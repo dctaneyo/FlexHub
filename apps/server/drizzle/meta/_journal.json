@@ -8,6 +8,20 @@
       "when": 1796557492731,
       "tag": "0000_gorgeous_moira_mactaggert",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796562810436,
+      "tag": "0001_drop_placeholder",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796562818625,
+      "tag": "0002_foundation",
+      "breakpoints": true
     }
   ]
 }

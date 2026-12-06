@@ -1,0 +1,104 @@
+@layer components {
+  .fx-auth {
+    display: flex;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: calc(var(--space-8) + env(safe-area-inset-top))
+      calc(var(--space-4) + env(safe-area-inset-right))
+      calc(var(--space-6) + env(safe-area-inset-bottom))
+      calc(var(--space-4) + env(safe-area-inset-left));
+  }
+
+  .fx-auth__panel,
+  .fx-auth__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    width: 100%;
+    max-width: 22rem;
+  }
+
+  .fx-auth__mark {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  /* PIN entry: six marks, a status line, and a flat keypad separated by hairlines */
+  .fx-pin {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .fx-pin__marks {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+
+  .fx-pin__mark {
+    height: 0.75rem;
+    border: var(--stroke) solid var(--edge);
+    background: transparent;
+  }
+
+  .fx-pin__mark[data-filled="true"] {
+    border-color: var(--ink);
+    background: var(--ink);
+  }
+
+  .fx-pin__count {
+    margin: 0;
+    color: var(--graphite);
+    font-size: var(--text-label);
+  }
+
+  .fx-pin__error {
+    min-height: 3rem;
+    margin: 0;
+    color: var(--over);
+    font-size: var(--text-label);
+    font-weight: var(--weight-label);
+    line-height: var(--leading-body);
+  }
+
+  .fx-pin__keys {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: var(--hairline) solid var(--rule);
+    border-left: var(--hairline) solid var(--rule);
+  }
+
+  .fx-pin__key {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 4.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-right: var(--hairline) solid var(--rule);
+    border-bottom: var(--hairline) solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-data);
+    font-size: var(--text-title-1);
+    font-weight: var(--weight-data);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .fx-pin__key:active:not(:disabled) {
+    background: var(--press);
+  }
+
+  .fx-pin__key:disabled {
+    color: var(--graphite);
+  }
+
+  .fx-pin__key:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+}

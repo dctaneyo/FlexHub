@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useSignOut } from './auth/AuthGate'
 import { StyleGuide } from './design/StyleGuide'
 import { AppShell } from './shell/AppShell'
 import { normalizePath, tabFor, useRouter } from './shell/router'
@@ -21,6 +22,7 @@ const screens: Record<string, () => React.ReactElement> = {
 export function App() {
   const { path, navigate } = useRouter()
   const status = useConnection()
+  const signOut = useSignOut()
 
   // The bare address opens the first screen.
   useEffect(() => {
@@ -33,7 +35,7 @@ export function App() {
   const Screen = tab ? screens[tab.path] : undefined
 
   return (
-    <AppShell status={status}>
+    <AppShell status={status} onSignOut={signOut}>
       {Screen ? <Screen /> : path === '/' ? null : <NotFoundScreen />}
     </AppShell>
   )
