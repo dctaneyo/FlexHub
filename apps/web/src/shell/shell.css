@@ -189,4 +189,36 @@
     gap: var(--space-2);
     max-width: 30rem;
   }
+
+  /* The browser tints its bar from a fixed element at the screen edge, falling back to the page
+     background. Keep both the same color as the tab bar so the bar below it is never grey. */
+  html:has(.fx-shell) {
+    background: var(--sheet);
+  }
+
+  .fx-shell {
+    background: var(--paper);
+  }
+
+  /* Phone: the tab bar is fixed to the bottom edge, and the content leaves room for it. */
+  @media (max-width: 47.99rem) {
+    .fx-shell {
+      grid-template-areas:
+        "header"
+        "main";
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .fx-tabs {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 10;
+    }
+
+    .fx-shell__main {
+      padding-bottom: calc(var(--space-8) + var(--tabbar-h) + env(safe-area-inset-bottom));
+    }
+  }
 }

@@ -79,6 +79,19 @@ test.describe('navigation layout', () => {
     }
   })
 
+  test('the color behind the browser bar matches the tab bar, never grey', async ({ page }) => {
+    await ready(page)
+    const colors = await page.evaluate(() => ({
+      page: getComputedStyle(document.documentElement).backgroundColor,
+      nav: getComputedStyle(document.querySelector('.fx-tabs') as Element).backgroundColor,
+      position: getComputedStyle(document.querySelector('.fx-tabs') as Element).position,
+    }))
+    expect(colors.page).toBe(colors.nav)
+    expect(colors.page).not.toBe('rgba(0, 0, 0, 0)')
+    // On a phone the bar is fixed to the bottom edge, which is what the browser samples.
+    if ((page.viewportSize()?.width ?? 0) < 768) expect(colors.position).toBe('fixed')
+  })
+
   test('the four tabs fill the bar evenly and are comfortably large to tap', async ({ page }) => {
     await ready(page)
     const view = page.viewportSize()
