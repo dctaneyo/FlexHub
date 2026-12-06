@@ -79,6 +79,22 @@ test.describe('/system style guide', () => {
     expect(found).toEqual([])
   })
 
+  test('segmented controls never leave dead space inside their border', async ({ page }) => {
+    const gaps = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.fx-segmented')].map((group) => {
+        const inner = group.clientWidth
+        const used = [...group.children].reduce(
+          (sum, el) => sum + (el as HTMLElement).offsetWidth,
+          0,
+        )
+        return { label: group.getAttribute('aria-label'), gap: Math.round(inner - used) }
+      }),
+    )
+    expect(gaps.length).toBeGreaterThan(0)
+    for (const { label, gap } of gaps)
+      expect(Math.abs(gap), `${label} has ${gap}px of empty space`).toBeLessThanOrEqual(1)
+  })
+
   test('uses the Atkinson fonts, not a fallback', async ({ page }) => {
     const loaded = await page.evaluate(() => ({
       ui: document.fonts.check('16px "Atkinson Hyperlegible Next Variable"'),

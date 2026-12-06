@@ -67,7 +67,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
             <Text as="h3" variant="label">
               Appearance
             </Text>
-            <ThemeSwitch value={preference} onChange={setPreference} />
+            <ThemeSwitch value={preference} onChange={setPreference} fullWidth />
             <Text variant="caption" tone="graphite">
               Auto follows your device. This choice is saved on this device only.
             </Text>

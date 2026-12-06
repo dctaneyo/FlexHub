@@ -10,9 +10,19 @@ const options = [
 export interface ThemeSwitchProps {
   value: ThemePreference
   onChange: (next: ThemePreference) => void
+  /** Fill the available width in three equal parts. */
+  fullWidth?: boolean
 }
 
 /** The three-way appearance choice: follow the device, or force light or dark. */
-export function ThemeSwitch({ value, onChange }: ThemeSwitchProps) {
-  return <Segmented label="Appearance" options={options} value={value} onChange={onChange} />
+export function ThemeSwitch({ value, onChange, fullWidth }: ThemeSwitchProps) {
+  return (
+    <Segmented
+      label="Appearance"
+      options={options}
+      value={value}
+      onChange={onChange}
+      fullWidth={fullWidth}
+    />
+  )
 }

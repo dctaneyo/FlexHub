@@ -1,12 +1,16 @@
 @layer components {
   .fx-segmented {
     display: inline-flex;
+    /* Inside a column, stay as wide as the options. Only fullWidth stretches, and then the
+       options share the width equally, so there is never empty space inside the border. */
+    align-self: flex-start;
     border: var(--hairline) solid var(--edge);
     border-radius: var(--radius-control);
     overflow: hidden;
   }
 
   .fx-segmented[data-full="true"] {
+    align-self: stretch;
     display: flex;
     width: 100%;
   }

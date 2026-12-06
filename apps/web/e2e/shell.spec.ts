@@ -171,6 +171,30 @@ test.describe('header', () => {
     await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused()
   })
 
+  test('the appearance choice in Settings splits the width into three equal parts', async ({
+    page,
+  }) => {
+    await ready(page)
+    await page.getByRole('button', { name: 'Settings' }).click()
+    const group = page
+      .getByRole('dialog', { name: 'Settings' })
+      .getByRole('radiogroup', { name: 'Appearance' })
+    await expect(group).toBeVisible()
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    const widths = await group
+      .getByRole('radio')
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width))
+    expect(widths).toHaveLength(3)
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
+    const box = await group.boundingBox()
+    const sheet = await page
+      .getByRole('dialog', { name: 'Settings' })
+      .locator('.fx-sheet__body')
+      .boundingBox()
+    // It fills the sheet's content width, edge to edge.
+    expect(Math.abs((box?.width ?? 0) - ((sheet?.width ?? 0) - 32))).toBeLessThanOrEqual(1)
+  })
+
   test('the skip link is first in the tab order and jumps to the content', async ({ page }) => {
     await ready(page)
     await page.keyboard.press('Tab')

@@ -26,6 +26,11 @@ describe('ThemeSwitch', () => {
     expect(auto?.getAttribute('tabindex')).toBe('-1')
   })
 
+  it('can fill the width it is given, in equal parts', () => {
+    render(<ThemeSwitch value="auto" onChange={() => {}} fullWidth />)
+    expect(screen.getByRole('radiogroup', { name: 'Appearance' }).dataset.full).toBe('true')
+  })
+
   it('reports a tap on an option', () => {
     const onChange = vi.fn()
     render(<ThemeSwitch value="auto" onChange={onChange} />)
