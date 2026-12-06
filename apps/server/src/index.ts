@@ -47,6 +47,9 @@ if (!env.SETUP_CODE) {
 const { app, injectWebSocket } = createApp({
   db,
   setupCode: env.SETUP_CODE,
+  gridReader: env.OPENAI_API_KEY
+    ? { apiKey: env.OPENAI_API_KEY, model: env.GRID_MODEL }
+    : undefined,
   secureCookies: env.NODE_ENV === 'production',
   webRoot: existsSync(webRoot) ? webRoot : undefined,
 })

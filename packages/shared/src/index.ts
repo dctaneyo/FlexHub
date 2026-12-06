@@ -8,6 +8,7 @@ export interface HealthResponse {
   db: 'up' | 'down'
 }
 
+export * from './gridImport'
 export * from './names'
 export * from './sync/connection'
 export * from './sync/hlc'

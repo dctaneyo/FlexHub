@@ -59,6 +59,22 @@ export async function currentUser(c: Context, deps: AuthDeps): Promise<string | 
   return session.userId
 }
 
+/** Browsers send Origin on every POST. One from another site means a forged request. */
+export const sameOrigin: MiddlewareHandler = async (c, next) => {
+  const origin = c.req.header('origin')
+  if (origin) {
+    const host = c.req.header('x-forwarded-host') ?? c.req.header('host')
+    let originHost: string | null = null
+    try {
+      originHost = new URL(origin).host
+    } catch {
+      // falls through to the refusal below
+    }
+    if (originHost !== host) return c.json({ error: 'bad-origin' }, 403)
+  }
+  await next()
+}
+
 /** Rejects requests that are not from a signed-in device. */
 export function requireSession(deps: AuthDeps): MiddlewareHandler {
   return async (c, next) => {
@@ -73,19 +89,8 @@ export function authRoutes(deps: AuthDeps) {
   const routes = new Hono()
   const attempts = new RateLimiter({ limit: 20, windowMs: 10 * 60_000, now: deps.now })
 
-  // Browsers send Origin on every POST. One from another site means a forged request.
+  routes.use('*', sameOrigin)
   routes.use('*', async (c, next) => {
-    const origin = c.req.header('origin')
-    if (origin) {
-      const host = c.req.header('x-forwarded-host') ?? c.req.header('host')
-      let originHost: string | null = null
-      try {
-        originHost = new URL(origin).host
-      } catch {
-        // falls through to the refusal below
-      }
-      if (originHost !== host) return c.json({ error: 'bad-origin' }, 403)
-    }
     c.header('Cache-Control', 'no-store')
     await next()
   })

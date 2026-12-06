@@ -6,6 +6,7 @@ import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'
 import { authRoutes, requireSession } from './auth/routes'
 import type { Db } from './db/types'
+import { importRoutes } from './import/routes'
 import { Hub } from './sync/hub'
 import { syncSession } from './sync/socket'
 
@@ -13,6 +14,8 @@ export interface AppConfig {
   db: Db
   /** One-time code that allows the first PIN to be set. Without it, setup is switched off. */
   setupCode?: string
+  /** Reads grid photos with a vision model. When omitted, photo import reports that it is off. */
+  gridReader?: { apiKey: string; model: string; fetchImpl?: typeof fetch }
   /** Mark the session cookie Secure. True whenever the app is served over HTTPS. */
   secureCookies?: boolean
   now?: () => number
@@ -56,6 +59,7 @@ export function createApp(config: AppConfig) {
   })
 
   app.route('/api/auth', authRoutes(auth))
+  app.route('/api/import', importRoutes({ ...auth, reader: config.gridReader }))
   // Anything else under /api is not built yet. Say so in JSON, not with the app's HTML page.
   app.all('/api/*', (c) => c.json({ error: 'not-found' }, 404))
 

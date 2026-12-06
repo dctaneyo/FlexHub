@@ -1,4 +1,4 @@
-import { stableUuid, uuidv7 } from '@flexhub/shared'
+import { type ImportRow, stableUuid, uuidv7 } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
 import { type MemberForm, parseBadges } from './roster'
 
@@ -56,4 +56,48 @@ export async function removeMember(id: string): Promise<void> {
 /** Undo for a removal: clears the delete mark with a newer write, so it wins on every device. */
 export async function restoreMember(id: string): Promise<void> {
   await (await openEngine())?.update('dayTms', id, { deletedAt: null })
+}
+
+/** Adds or updates the ticked rows of a grid on a day. Works offline once the grid has been read. */
+export async function applyImport(
+  date: string,
+  items: ReadonlyArray<{
+    row: ImportRow
+    personId: string | null
+    memberId: string | null
+    status: 'new' | 'update' | 'same'
+  }>,
+): Promise<void> {
+  const engine = await openEngine()
+  if (!engine) throw new Error('This browser cannot store data on the device.')
+  const dayId = await dayIdFor(date)
+  if (!(await engine.row('days', dayId))) {
+    await engine.update('days', dayId, { date, deletedAt: null })
+  }
+  for (const { row, personId: known, memberId, status } of items) {
+    if (status === 'same') continue
+    const personId = known ?? (await stableUuid(`person:${row.employeeId}`))
+    // The grid owns the name and ID. A nickname you set is never touched.
+    await engine.update('people', personId, {
+      gridName: row.gridName,
+      employeeId: row.employeeId,
+      deletedAt: null,
+    })
+    const shift = {
+      personId,
+      startMin: row.startMin,
+      endMin: row.endMin,
+      badges: row.badges,
+      isTl: row.isTl,
+    }
+    if (memberId) await engine.update('dayTms', memberId, shift)
+    else
+      await engine.update('dayTms', uuidv7(), {
+        ...shift,
+        dayId,
+        callOut: false,
+        source: 'import',
+        deletedAt: null,
+      })
+  }
 }
