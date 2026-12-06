@@ -30,3 +30,19 @@ export function deviceId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(8))
   return [...bytes].map((x) => (x % 36).toString(36)).join('')
 }
+
+/**
+ * The same id for the same text, on every device. Used where two devices could otherwise create
+ * the same thing at once while offline: the schedule day for a date, a person with an employee ID.
+ * Both devices then write to one row and the merge settles it.
+ */
+export async function stableUuid(text: string): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)),
+  )
+  const b = digest.slice(0, 16)
+  b[6] = ((b[6] as number) & 0x0f) | 0x80
+  b[8] = ((b[8] as number) & 0x3f) | 0x80
+  const hex = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}

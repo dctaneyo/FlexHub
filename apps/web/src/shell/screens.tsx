@@ -35,16 +35,6 @@ export function NotesScreen() {
   )
 }
 
-export function TeamScreen() {
-  return (
-    <EmptyState
-      icon="team"
-      title="No team added yet"
-      message="Import today's grid from photos, or add team members one at a time."
-    />
-  )
-}
-
 export function NotFoundScreen() {
   const { navigate } = useRouter()
   return (

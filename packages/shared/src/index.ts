@@ -8,6 +8,7 @@ export interface HealthResponse {
   db: 'up' | 'down'
 }
 
+export * from './names'
 export * from './sync/connection'
 export * from './sync/hlc'
 export * from './sync/merge'

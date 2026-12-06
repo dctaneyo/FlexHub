@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import type { StoredRow } from '../sync/db'
+import { type MemberForm, parseBadges, rosterFor, summary, validateMember } from './roster'
+
+const DAY = 'day-1'
+const row = (
+  table: StoredRow['table'],
+  id: string,
+  fields: Record<string, unknown>,
+): StoredRow => ({
+  table,
+  id,
+  fields,
+  clocks: {},
+})
+const person = (id: string, gridName: string, preferredName: string | null = null) =>
+  row('people', id, { gridName, preferredName, employeeId: null })
+const shift = (id: string, personId: string, startMin: number, extra = {}) =>
+  row('dayTms', id, { dayId: DAY, personId, startMin, endMin: startMin + 510, ...extra })
+
+describe('rosterFor', () => {
+  const people = [
+    person('p1', 'Doe, Jay'),
+    person('p2', 'Nakamura, Jay'),
+    person('p3', 'Lee, Kim', 'Kimmy'),
+  ]
+  it('lists the day’s team by start time, with schedule names', () => {
+    const roster = rosterFor(DAY, people, [
+      shift('t1', 'p2', 480),
+      shift('t2', 'p3', 360),
+      shift('t3', 'p1', 480, { isTl: true }),
+      row('dayTms', 'other', { dayId: 'day-2', personId: 'p1', startMin: 0, endMin: 60 }),
+    ])
+    expect(roster.map((m) => [m.name, m.startMin])).toEqual([
+      ['Kimmy', 360],
+      ['Jay D.', 480],
+      ['Jay N.', 480],
+    ])
+    expect(roster[1]?.isTl).toBe(true)
+  })
+  it('is empty before the day exists', () => {
+    expect(rosterFor(null, people, [shift('t1', 'p1', 360)])).toEqual([])
+  })
+  it('does not break when the person has not arrived yet', () => {
+    const [member] = rosterFor(DAY, [], [shift('t1', 'missing', 360)])
+    expect(member?.name).toBe('Unnamed')
+  })
+})
+
+describe('summary', () => {
+  it('counts working and called-out team members', () => {
+    const base = { callOut: false } as never
+    expect(summary([base, base])).toBe('2 working')
+    expect(summary([base, { callOut: true } as never])).toBe('1 working, 1 called out')
+    expect(summary([])).toBe('0 working')
+  })
+})
+
+describe('parseBadges', () => {
+  it('splits, upper-cases, trims and removes repeats', () => {
+    expect(parseBadges('odtm, SE ,, odtm\ntl')).toEqual(['ODTM', 'SE', 'TL'])
+    expect(parseBadges('')).toEqual([])
+  })
+})
+
+describe('validateMember', () => {
+  const form: MemberForm = {
+    gridName: 'Doe, Jane',
+    preferredName: '',
+    employeeId: '',
+    startMin: 360,
+    endMin: 870,
+    badges: '',
+    isTl: false,
+    callOut: false,
+  }
+  it('accepts a complete form, with or without an ID', () => {
+    expect(validateMember(form, [])).toEqual({})
+    expect(validateMember({ ...form, employeeId: '1234' }, [])).toEqual({})
+  })
+  it('names each problem', () => {
+    const errors = validateMember(
+      { ...form, gridName: ' ', employeeId: '12', startMin: null, endMin: null },
+      [],
+    )
+    expect(Object.keys(errors).sort()).toEqual(['employeeId', 'endMin', 'gridName', 'startMin'])
+  })
+  it('needs the shift to end after it starts', () => {
+    expect(validateMember({ ...form, endMin: 360 }, []).endMin).toBeDefined()
+  })
+  it('catches an ID that belongs to someone else', () => {
+    const others = [{ id: 'x', gridName: 'Roe', employeeId: '1234' }]
+    expect(validateMember({ ...form, employeeId: '1234' }, others).employeeId).toMatch(/already/)
+  })
+})

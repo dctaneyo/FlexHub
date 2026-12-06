@@ -3,14 +3,9 @@ import { useSignOut } from './auth/AuthGate'
 import { StyleGuide } from './design/StyleGuide'
 import { AppShell } from './shell/AppShell'
 import { normalizePath, tabFor, useRouter } from './shell/router'
-import {
-  BatchesScreen,
-  NotesScreen,
-  NotFoundScreen,
-  ScheduleScreen,
-  TeamScreen,
-} from './shell/screens'
+import { BatchesScreen, NotesScreen, NotFoundScreen, ScheduleScreen } from './shell/screens'
 import { useSync } from './sync/runtime'
+import { TeamScreen } from './team/TeamScreen'
 
 const screens: Record<string, () => React.ReactElement> = {
   '/schedule': ScheduleScreen,

@@ -13,7 +13,9 @@ export function useRows(table: TableName): { rows: StoredRow[]; ready: boolean }
     let active = true
     let off = () => {}
     void openEngine().then((engine) => {
-      if (!active || !engine) return
+      if (!active) return
+      // No local storage in this browser: nothing will ever load, so stop waiting.
+      if (!engine) return setState({ rows: [], ready: true })
       const load = async () => {
         const rows = await engine.rows(table)
         if (active) setState({ rows, ready: true })
