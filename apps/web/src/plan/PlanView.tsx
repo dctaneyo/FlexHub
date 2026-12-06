@@ -125,6 +125,8 @@ export function PlanView({ data, onForecast }: PlanViewProps) {
         <Text data>Spikes: {data.spikes.map((s) => `${s.time} ${s.delta}`).join(', ')}</Text>
       ) : null}
       {data.callOuts.length > 0 ? <Text>Call-outs: {data.callOuts.join(', ')}</Text> : null}
+      {data.sfs.length > 0 ? <Text>SFS team: {data.sfs.join(', ')}</Text> : null}
+      {data.training.length > 0 ? <Text>Workday training: {data.training.join(', ')}</Text> : null}
       {data.selfScheduled > 0 ? (
         <Text tone="graphite" variant="label">
           Not on the sheet: {data.selfScheduled} who schedule their own breaks and meals.

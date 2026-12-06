@@ -22,6 +22,10 @@ export interface PlanData {
   rows: PlanRow[]
   /** Team members who schedule their own breaks and meals. They are not on the sheet. */
   selfScheduled: number
+  /** Names for the SFS Team box. */
+  sfs: string[]
+  /** Names for the Workday Training box. */
+  training: string[]
   spikes: Array<{ time: string; delta: string }>
   callOuts: string[]
 }
@@ -87,6 +91,8 @@ export function buildPlan(args: {
     forecastSfs: args.forecastSfs,
     rows,
     selfScheduled,
+    sfs: args.members.filter((m) => m.sfs && !m.isTl && !m.callOut).map((m) => m.name),
+    training: args.members.filter((m) => m.training && !m.isTl && !m.callOut).map((m) => m.name),
     spikes: spikeWindows(args.spikes).map((w) => ({
       time: formatTime(w.from),
       delta: `+${w.delta}`,

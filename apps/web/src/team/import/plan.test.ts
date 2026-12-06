@@ -26,6 +26,9 @@ const member = (extra: Partial<Member> = {}): Member => ({
   badges: [],
   isTl: false,
   callOut: false,
+  sfs: false,
+  training: false,
+  partnerId: null,
   ...extra,
 })
 const people = [{ id: 'p1', employeeId: '1234' }]

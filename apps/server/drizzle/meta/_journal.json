@@ -29,6 +29,13 @@
       "when": 1796565760829,
       "tag": "0003_sync_seq",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796573499743,
+      "tag": "0004_sfs_training_partner",
+      "breakpoints": true
     }
   ]
 }

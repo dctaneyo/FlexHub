@@ -1,0 +1,166 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Page, test } from '@playwright/test'
+
+const DAY = '2031-07-14'
+test.beforeEach(({ browserName }, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'phone-light' || browserName !== 'chromium',
+    'phone-light only',
+  )
+})
+
+const row = (extra: Record<string, unknown>) => ({
+  group: 'FULFILLMENT',
+  badges: [],
+  isTl: false,
+  warnings: [],
+  startMin: 420,
+  endMin: 930,
+  ...extra,
+})
+const grid = {
+  gridDate: DAY,
+  notes: [],
+  rows: [
+    row({ gridName: 'Alva, Sam', employeeId: '9501' }),
+    row({ gridName: 'Bock, Ren', employeeId: '9502' }),
+    row({ gridName: 'Cole, Tia', employeeId: '9503' }),
+    row({ gridName: 'Dunn, Uma', employeeId: '9504' }),
+    row({ gridName: 'Eng, Wes', employeeId: '9505' }),
+    row({ gridName: 'Fox, Zoe', employeeId: '9506' }),
+    row({ gridName: 'Lead, Boss', employeeId: '9507', badges: ['TL'], isTl: true }),
+  ],
+}
+
+async function addTheTeam(page: Page) {
+  await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
+  await page.route('**/api/import/grid', (route) =>
+    route.fulfill({ json: { ...grid, model: 'test' } }),
+  )
+  await page.goto(`/team?day=${DAY}`)
+  await page.getByRole('button', { name: 'Import from photos' }).click()
+  const jpeg = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 20
+    c.height = 20
+    c.getContext('2d')?.fillRect(0, 0, 10, 10)
+    return c.toDataURL('image/jpeg').split(',')[1] as string
+  })
+  await page
+    .getByLabel('Photos of the daily grid')
+    .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+  await page.getByRole('button', { name: 'Read the grid' }).click()
+  await page.getByRole('button', { name: /^Add 7 to / }).click()
+  await expect(page.getByRole('button').filter({ hasText: 'Zoe' })).toBeVisible()
+}
+// Rows begin with the name, and another row can mention it ('with Sam'), so match the start.
+const person = (page: Page, name: string) =>
+  page.getByRole('button').filter({ hasText: new RegExp(`^${name}`) })
+const startOf = async (page: Page, who: string, kind: 'Break' | 'Meal') => {
+  const text = await page
+    .getByRole('listitem')
+    .filter({ hasText: new RegExp(`^\\d+:\\d\\d[ap]${who}`) })
+    .filter({ hasText: kind === 'Break' ? 'Break, 15 min' : 'Meal, 30 min' })
+    .first()
+    .textContent()
+  return /^\d+:\d\d[ap]/.exec(text ?? '')?.[0]
+}
+
+test('links a pair, marks the SFS team and Workday training, and the schedule follows', async ({
+  page,
+}) => {
+  await addTheTeam(page)
+
+  // Link Sam and Ren from Sam's side. Ren's row then shows the link too.
+  await person(page, 'Sam').click()
+  await page.getByRole('button', { name: /Takes breaks and meals with/ }).click()
+  await page.getByRole('option', { name: 'Ren' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(person(page, 'Sam')).toContainText('with Ren')
+  await expect(person(page, 'Ren')).toContainText('with Sam')
+
+  // Wes is in Workday training today.
+  await person(page, 'Wes').click()
+  await page.getByRole('switch', { name: 'In Workday training today' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(person(page, 'Wes')).toContainText('Training')
+
+  // The SFS team is picked from one list, and sticks to the person.
+  await page.getByRole('button', { name: 'SFS team' }).click()
+  await page.getByRole('checkbox', { name: 'Tia' }).click()
+  await page.getByRole('checkbox', { name: 'Uma' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Boss' })).toHaveCount(0)
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByRole('button', { name: /^Save/ }).click()
+  await expect(person(page, 'Tia')).toContainText('SFS')
+  await expect(person(page, 'Uma')).toContainText('SFS')
+  await expect(person(page, 'Sam')).not.toContainText('SFS')
+
+  // Build the schedule: the pair goes together, and the two on SFS do not go together.
+  await page.getByRole('link', { name: 'Schedule' }).click()
+  await page.getByRole('button', { name: 'Build schedule' }).click()
+  await expect(page.getByText('Schedule built.')).toBeVisible()
+  expect(await startOf(page, 'Sam', 'Break')).toBe(await startOf(page, 'Ren', 'Break'))
+  expect(await startOf(page, 'Sam', 'Meal')).toBe(await startOf(page, 'Ren', 'Meal'))
+  expect(await startOf(page, 'Tia', 'Break')).not.toBe(await startOf(page, 'Uma', 'Break'))
+  expect(await startOf(page, 'Tia', 'Meal')).not.toBe(await startOf(page, 'Uma', 'Meal'))
+  await expect(page.getByText(/Together with/).first()).toBeVisible()
+  // Every meal is on the hour or the half hour here: there is room, so nothing needs staggering.
+  const meals = await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Meal, 30 min' })
+    .allTextContents()
+  expect(meals.length).toBeGreaterThan(0)
+  for (const m of meals) expect(/^\d+:(00|30)[ap]/.test(m), m).toBe(true)
+
+  // The Plan names them for the sheet's own boxes.
+  await page.getByRole('radio', { name: 'Plan' }).click()
+  await expect(page.getByText('SFS team: Tia, Uma')).toBeVisible()
+  await expect(page.getByText('Workday training: Wes')).toBeVisible()
+})
+
+test('unlinking from one side frees both, and the SFS choice survives a reload', async ({
+  page,
+}) => {
+  // Its own day, so it does not meet the first test's people.
+  await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
+  const other = { ...grid, gridDate: '2031-07-15' }
+  await page.route('**/api/import/grid', (route) =>
+    route.fulfill({ json: { ...other, model: 'test' } }),
+  )
+  await page.goto('/team?day=2031-07-15')
+  await page.getByRole('button', { name: 'Import from photos' }).click()
+  const jpeg = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 20
+    c.height = 20
+    c.getContext('2d')?.fillRect(0, 0, 10, 10)
+    return c.toDataURL('image/jpeg').split(',')[1] as string
+  })
+  await page
+    .getByLabel('Photos of the daily grid')
+    .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+  await page.getByRole('button', { name: 'Read the grid' }).click()
+  await page.getByRole('button', { name: /^Add 7 to / }).click()
+  await expect(person(page, 'Zoe')).toBeVisible()
+
+  await person(page, 'Sam').click()
+  await page.getByRole('button', { name: /Takes breaks and meals with/ }).click()
+  await page.getByRole('option', { name: 'Ren' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(person(page, 'Ren')).toContainText('with Sam')
+
+  await person(page, 'Ren').click()
+  await page.getByRole('button', { name: 'Clear link' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(person(page, 'Ren')).not.toContainText('with')
+  await expect(person(page, 'Sam')).not.toContainText('with')
+
+  await page.getByRole('button', { name: 'SFS team' }).click()
+  await page.getByRole('checkbox', { name: 'Zoe' }).click()
+  await page.getByRole('button', { name: /^Save/ }).click()
+  await expect(person(page, 'Zoe')).toContainText('SFS')
+  await page.goto('/team?day=2031-07-15')
+  await expect(person(page, 'Zoe')).toContainText('SFS')
+})

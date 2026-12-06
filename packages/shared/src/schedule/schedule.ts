@@ -6,6 +6,14 @@ export interface ScheduleShift {
   endMin: number
   isTl: boolean
   callOut: boolean
+  /** On the SFS team. They may overlap anyone else's break or meal, but not each other's. */
+  sfs?: boolean
+  /** In Workday training: not on the floor, so overlaps and spikes do not matter for them. */
+  training?: boolean
+  /** The shift of someone to take breaks and meals with, such as a trainer and trainee. */
+  partnerId?: string | null
+  /** The name to use in reasons, such as "With Sam." */
+  label?: string
 }
 export interface Spike {
   startMin: number
@@ -36,23 +44,29 @@ export interface ScheduleResult {
   /** Entries that could not be placed inside the rules at all. */
   problems: Array<{ shiftId: string; kind: 'break' | 'meal'; message: string }>
   stats: {
+    /** The most on the floor team away at once. SFS and Workday training are not counted. */
     peakBreaks: number
     peakMeals: number
     /** Entries that overlap a spike, because nothing else fit. */
     inSpike: number
     /** Meals planned less than 2 hours after the break. */
     shortGaps: number
+    /** The most SFS team members away at once. They are counted apart from the floor. */
+    sfsPeakBreaks: number
+    sfsPeakMeals: number
   }
 }
 
 // How much each thing is worth avoiding. A spike beats overlapping someone else, which beats
-// drifting from the ideal time. Only the relative sizes matter.
+// drifting from the ideal time. A meal off the half hour costs less than one quarter-hour of
+// overlap, so staggering wins when it is needed and :00 and :30 win when it is not.
 const W = {
   spikeQuarter: 50,
   spikeDelta: 2,
   sameKind: 25,
   otherKind: 4,
   idealQuarter: 3,
+  offHalfHour: 12,
   gapBelowMinimum: 200,
 } as const
 
@@ -87,13 +101,26 @@ export function spikeWindows(
   })
 }
 
+/** Who counts against whom. The floor team and the SFS team are counted apart; training is not counted. */
+type Pool = 'floor' | 'sfs' | 'none'
+type Kind = 'break' | 'meal'
+
 interface Person {
   shift: ScheduleShift
-  breakWindow: number[] | null
-  mealWindow: number[] | null
+  pool: Pool
+  breakSlots: number[]
+  mealSlots: number[] | null
   breakIdeal: number
   fixedBreak: number | null
   fixedMeal: number | null
+  partner: Person | null
+}
+
+/** A break or meal decided once for one person, or once for two people who go together. */
+interface Group {
+  kind: Kind
+  people: Person[]
+  slots: number[]
 }
 
 /** Every quarter-hour a thing could start at, inside the window and back with an hour left. */
@@ -123,6 +150,11 @@ const nearest = (slots: readonly number[], target: number) =>
     slots[0] as number,
   )
 
+const clock = (m: number) => {
+  const h = Math.floor(m / 60) % 24
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')}${h >= 12 ? 'p' : 'a'}`
+}
+
 /** Builds the break and meal schedule for a day. Same input, same answer. */
 export function buildSchedule(input: ScheduleInput): ScheduleResult {
   const skipped: ScheduleResult['skipped'] = []
@@ -139,195 +171,233 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
     const length = shift.endMin - shift.startMin
     const lockedBreak = locked.find((l) => l.shiftId === shift.id && l.kind === 'break')
     const lockedMeal = locked.find((l) => l.shiftId === shift.id && l.kind === 'meal')
-    const breakWindow = candidates(shift, BREAK.earliest, BREAK.latest, BREAK.length)
-    const mealWindow =
+    const breakSlots = candidates(shift, BREAK.earliest, BREAK.latest, BREAK.length)
+    const mealSlots =
       length >= MEAL.minShift ? candidates(shift, MEAL.earliest, MEAL.latest, MEAL.length) : null
-    const person: Person = {
+    people.push({
       shift,
-      breakWindow: lockedBreak ? null : breakWindow,
-      mealWindow: lockedMeal ? null : mealWindow,
+      pool: shift.training ? 'none' : shift.sfs ? 'sfs' : 'floor',
+      breakSlots,
+      mealSlots,
       breakIdeal: breakIdeal(shift),
       fixedBreak: lockedBreak?.startMin ?? null,
       fixedMeal: lockedMeal?.startMin ?? null,
-    }
-    if (!lockedBreak && breakWindow.length === 0)
+      partner: null,
+    })
+    if (!lockedBreak && breakSlots.length === 0)
       problems.push({
         shiftId: shift.id,
         kind: 'break',
         message: 'No break time fits inside the rules.',
       })
-    if (!lockedMeal && mealWindow && mealWindow.length === 0)
+    if (!lockedMeal && mealSlots && mealSlots.length === 0)
       problems.push({
         shiftId: shift.id,
         kind: 'meal',
         message: 'No meal time fits inside the rules.',
       })
-    people.push(person)
+  }
+  people.sort((a, b) => a.shift.id.localeCompare(b.shift.id))
+
+  // Link people who go together. Either one naming the other is enough, and nobody has two partners.
+  const byId = new Map(people.map((p) => [p.shift.id, p]))
+  for (const p of people) {
+    if (p.partner) continue
+    const named = [
+      p.shift.partnerId,
+      ...people.filter((o) => o.shift.partnerId === p.shift.id).map((o) => o.shift.id),
+    ]
+    for (const id of named) {
+      const q = id ? byId.get(id) : undefined
+      if (q && q !== p && !q.partner) {
+        p.partner = q
+        q.partner = p
+        break
+      }
+    }
   }
 
-  // Who is off the floor in each quarter hour, and how heavy each spike is.
+  // Who is away in each quarter hour, by pool, and how heavy each spike is.
   const size = 200
-  const breakOn = new Array<number>(size).fill(0)
-  const mealOn = new Array<number>(size).fill(0)
-  const spikeAt = new Array<number>(size).fill(0)
+  const grid = () => new Array<number>(size).fill(0)
+  const on: Record<Exclude<Pool, 'none'>, Record<Kind, number[]>> = {
+    floor: { break: grid(), meal: grid() },
+    sfs: { break: grid(), meal: grid() },
+  }
+  const spikeAt = grid()
   for (const w of spikeWindows(input.spikes ?? []))
     for (let q = Math.floor(w.from / QUARTER); q < Math.ceil(w.to / QUARTER) && q < size; q++)
       spikeAt[q] = (spikeAt[q] ?? 0) + W.spikeQuarter + W.spikeDelta * w.delta
 
-  const mark = (on: number[], start: number, length: number, by: 1 | -1) => {
+  const lengthOf = (kind: Kind) => (kind === 'break' ? BREAK.length : MEAL.length)
+  const mark = (p: Person, kind: Kind, start: number, by: 1 | -1) => {
+    if (p.pool === 'none') return
+    const row = on[p.pool][kind]
     for (
       let q = Math.floor(start / QUARTER);
-      q < Math.floor(start / QUARTER) + quarters(length);
+      q < Math.floor(start / QUARTER) + quarters(lengthOf(kind));
       q++
     )
-      on[q] = (on[q] ?? 0) + by
-  }
-  const crowd = (same: number[], other: number[], start: number, length: number) => {
-    let cost = 0
-    for (
-      let q = Math.floor(start / QUARTER);
-      q < Math.floor(start / QUARTER) + quarters(length);
-      q++
-    )
-      cost += (same[q] ?? 0) * W.sameKind + (other[q] ?? 0) * W.otherKind + (spikeAt[q] ?? 0)
-    return cost
-  }
-  const breakCost = (p: Person, start: number) =>
-    crowd(breakOn, mealOn, start, BREAK.length) +
-    (W.idealQuarter * Math.abs(start - p.breakIdeal)) / QUARTER
-  const mealCost = (p: Person, start: number, breakStart: number | null) => {
-    let cost = crowd(mealOn, breakOn, start, MEAL.length)
-    if (breakStart !== null) {
-      const gap = start - breakStart
-      cost += (W.idealQuarter * Math.abs(gap - GAP.ideal)) / QUARTER
-      if (gap < GAP.minimum) cost += W.gapBelowMinimum
-    } else {
-      cost += (W.idealQuarter * Math.abs(start - (p.shift.startMin + MEAL.earliest))) / QUARTER
-    }
-    return cost
+      row[q] = (row[q] ?? 0) + by
   }
 
-  const chosenBreak = new Map<string, number>()
-  const chosenMeal = new Map<string, number>()
+  const chosen: Record<Kind, Map<string, number>> = { break: new Map(), meal: new Map() }
+  const gapCost = (breakStart: number, mealStart: number) => {
+    const gap = mealStart - breakStart
+    return (
+      (W.idealQuarter * Math.abs(gap - GAP.ideal)) / QUARTER +
+      (gap < GAP.minimum ? W.gapBelowMinimum : 0)
+    )
+  }
+  const cost = (p: Person, kind: Kind, start: number): number => {
+    let c = 0
+    if (p.pool !== 'none') {
+      const same = on[p.pool][kind]
+      const other = on[p.pool][kind === 'break' ? 'meal' : 'break']
+      for (
+        let q = Math.floor(start / QUARTER);
+        q < Math.floor(start / QUARTER) + quarters(lengthOf(kind));
+        q++
+      )
+        c += (same[q] ?? 0) * W.sameKind + (other[q] ?? 0) * W.otherKind + (spikeAt[q] ?? 0)
+    }
+    const id = p.shift.id
+    if (kind === 'break') {
+      c += (W.idealQuarter * Math.abs(start - p.breakIdeal)) / QUARTER
+      const m = chosen.meal.get(id)
+      if (m !== undefined) c += gapCost(start, m)
+    } else {
+      const b = chosen.break.get(id)
+      if (b !== undefined) c += gapCost(b, start)
+      else c += (W.idealQuarter * Math.abs(start - (p.shift.startMin + MEAL.earliest))) / QUARTER
+      if (start % 30 !== 0) c += W.offHalfHour
+    }
+    return c
+  }
+
+  // Locked entries are fixed first. They count against everyone else but are never moved.
   for (const p of people) {
     if (p.fixedBreak !== null) {
-      chosenBreak.set(p.shift.id, p.fixedBreak)
-      mark(breakOn, p.fixedBreak, BREAK.length, 1)
+      chosen.break.set(p.shift.id, p.fixedBreak)
+      mark(p, 'break', p.fixedBreak, 1)
     }
     if (p.fixedMeal !== null) {
-      chosenMeal.set(p.shift.id, p.fixedMeal)
-      mark(mealOn, p.fixedMeal, MEAL.length, 1)
+      chosen.meal.set(p.shift.id, p.fixedMeal)
+      mark(p, 'meal', p.fixedMeal, 1)
     }
   }
 
-  const byFewestChoices = (key: 'breakWindow' | 'mealWindow') =>
-    people
-      .filter((p) => p[key] && (p[key] as number[]).length > 0)
-      .sort(
-        (a, b) =>
-          (a[key] as number[]).length - (b[key] as number[]).length ||
-          a.shift.startMin - b.shift.startMin ||
-          a.shift.id.localeCompare(b.shift.id),
-      )
-
-  // 1. All the breaks first, the way you plan them by hand. The most hemmed-in shifts choose first.
-  for (const p of byFewestChoices('breakWindow')) {
-    const slots = p.breakWindow as number[]
-    let best = slots[0] as number
-    let bestCost = Number.POSITIVE_INFINITY
-    for (const s of slots) {
-      const cost = breakCost(p, s)
-      if (cost < bestCost) {
-        best = s
-        bestCost = cost
-      }
-    }
-    chosenBreak.set(p.shift.id, best)
-    mark(breakOn, best, BREAK.length, 1)
-  }
-  // 2. Then the meals, each one aiming for 2 hours after that person's break.
-  for (const p of byFewestChoices('mealWindow')) {
-    const slots = p.mealWindow as number[]
-    const b = chosenBreak.get(p.shift.id) ?? null
-    let best = slots[0] as number
-    let bestCost = Number.POSITIVE_INFINITY
-    for (const s of slots) {
-      const cost = mealCost(p, s, b)
-      if (cost < bestCost) {
-        best = s
-        bestCost = cost
-      }
-    }
-    chosenMeal.set(p.shift.id, best)
-    mark(mealOn, best, MEAL.length, 1)
-  }
-  // 3. Take each person out and put them back at their best break and meal together, a few times
-  // over, until nothing improves. This fixes early choices that later ones made worse.
-  const movable = people.filter(
-    (p) => (p.breakWindow?.length ?? 0) > 0 || (p.mealWindow?.length ?? 0) > 0,
-  )
-  for (let round = 0; round < 4; round++) {
-    let improved = false
-    for (const p of movable) {
-      const id = p.shift.id
-      const oldBreak = chosenBreak.get(id)
-      const oldMeal = chosenMeal.get(id)
-      const mutableBreak = p.breakWindow !== null && oldBreak !== undefined
-      const mutableMeal = p.mealWindow !== null && oldMeal !== undefined
-      if (!mutableBreak && !mutableMeal) continue
-      if (mutableBreak) mark(breakOn, oldBreak as number, BREAK.length, -1)
-      if (mutableMeal) mark(mealOn, oldMeal as number, MEAL.length, -1)
-      const breaks = mutableBreak ? (p.breakWindow as number[]) : [chosenBreak.get(id) ?? null]
-      const meals = mutableMeal ? (p.mealWindow as number[]) : [null]
-      const total = (b: number | null, m: number | null) =>
-        (mutableBreak && b !== null ? breakCost(p, b) : 0) +
-        (mutableMeal && m !== null ? mealCost(p, m, b ?? chosenBreak.get(id) ?? null) : 0)
-      let bestB = oldBreak ?? null
-      let bestM = oldMeal ?? null
-      let bestCost = total(bestB, bestM)
-      for (const b of breaks) {
-        for (const m of meals) {
-          const cost = total(b, m)
-          if (cost < bestCost - 1e-9) {
-            bestCost = cost
-            bestB = b
-            bestM = m
+  /** The decisions still to make for one kind: pairs share a time that suits both. */
+  const groupsFor = (kind: Kind): Group[] => {
+    const slotsOf = (p: Person) => (kind === 'break' ? p.breakSlots : p.mealSlots)
+    const fixedOf = (p: Person) => (kind === 'break' ? p.fixedBreak : p.fixedMeal)
+    const free = (p: Person) => fixedOf(p) === null && (slotsOf(p)?.length ?? 0) > 0
+    const groups: Group[] = []
+    const used = new Set<Person>()
+    for (const p of people) {
+      if (used.has(p) || !free(p)) continue
+      used.add(p)
+      const q = p.partner
+      if (q && !used.has(q) && slotsOf(q) !== null) {
+        const theirs = fixedOf(q)
+        if (theirs !== null) {
+          // The partner's time was set by hand: go with it if it is allowed for this person too.
+          if ((slotsOf(p) as number[]).includes(theirs)) {
+            groups.push({ kind, people: [p], slots: [theirs] })
+            continue
           }
+        } else if (free(q)) {
+          const shared = (slotsOf(p) as number[]).filter((s) =>
+            (slotsOf(q) as number[]).includes(s),
+          )
+          if (shared.length > 0) {
+            used.add(q)
+            groups.push({ kind, people: [p, q], slots: shared })
+            continue
+          }
+          problems.push({
+            shiftId: p.shift.id,
+            kind,
+            message: `No ${kind} time suits both ${p.shift.label ?? 'this person'} and ${q.shift.label ?? 'their partner'} inside the rules, so they are planned apart.`,
+          })
         }
       }
-      if (bestB !== oldBreak || bestM !== oldMeal) improved = true
-      if (mutableBreak && bestB !== null) chosenBreak.set(id, bestB)
-      if (mutableMeal && bestM !== null) chosenMeal.set(id, bestM)
-      if (mutableBreak) mark(breakOn, chosenBreak.get(id) as number, BREAK.length, 1)
-      if (mutableMeal) mark(mealOn, chosenMeal.get(id) as number, MEAL.length, 1)
+      groups.push({ kind, people: [p], slots: slotsOf(p) as number[] })
     }
-    if (!improved) break
+    return groups
+  }
+
+  const breakGroups = groupsFor('break')
+  const mealGroups = groupsFor('meal')
+  const fewestChoices = (a: Group, b: Group) =>
+    a.slots.length - b.slots.length ||
+    (a.people[0]?.shift.startMin ?? 0) - (b.people[0]?.shift.startMin ?? 0) ||
+    (a.people[0]?.shift.id ?? '').localeCompare(b.people[0]?.shift.id ?? '')
+
+  /** Puts a group at its cheapest time. An existing choice stays unless something is cheaper. */
+  const place = (g: Group) => {
+    for (const p of g.people) {
+      const old = chosen[g.kind].get(p.shift.id)
+      if (old !== undefined) mark(p, g.kind, old, -1)
+    }
+    const current = g.people[0] ? chosen[g.kind].get(g.people[0].shift.id) : undefined
+    const total = (s: number) => g.people.reduce((sum, p) => sum + cost(p, g.kind, s), 0)
+    let best = current !== undefined && g.slots.includes(current) ? current : (g.slots[0] as number)
+    let bestCost = total(best)
+    for (const s of g.slots) {
+      const c = total(s)
+      if (c < bestCost - 1e-9) {
+        best = s
+        bestCost = c
+      }
+    }
+    for (const p of g.people) {
+      chosen[g.kind].set(p.shift.id, best)
+      mark(p, g.kind, best, 1)
+    }
+  }
+
+  // 1. All the breaks first, the way you plan them by hand. The most hemmed-in choose first.
+  for (const g of [...breakGroups].sort(fewestChoices)) place(g)
+  // 2. Then the meals, each aiming for 2 hours after that person's break.
+  for (const g of [...mealGroups].sort(fewestChoices)) place(g)
+  // 3. Go back over each decision with everything else in place, until nothing improves.
+  const snapshot = () => JSON.stringify([...chosen.break, ...chosen.meal])
+  for (let round = 0; round < 4; round++) {
+    const before = snapshot()
+    for (const g of [...breakGroups, ...mealGroups]) place(g)
+    if (snapshot() === before) break
   }
 
   // Build the answer and say why anything is off its ideal time.
   const windows = spikeWindows(input.spikes ?? [])
   const overlaps = (start: number, length: number) =>
     windows.find((w) => start < w.to && start + length > w.from)
-  const time = (m: number) => {
-    const h = Math.floor(m / 60) % 24
-    return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')}${h >= 12 ? 'p' : 'a'}`
-  }
   const entries: PlannedEntry[] = []
   for (const p of people) {
     const id = p.shift.id
-    const b = chosenBreak.get(id)
-    const m = chosenMeal.get(id)
+    const b = chosen.break.get(id)
+    const m = chosen.meal.get(id)
+    const together = p.partner?.shift.label
+      ? `Together with ${p.partner.shift.label}.`
+      : 'Together with their partner.'
+    const paired = (kind: Kind, start: number) =>
+      p.partner !== null && chosen[kind].get(p.partner.shift.id) === start
     const idealMeal =
       b !== undefined ? Math.max(p.shift.startMin + MEAL.earliest, b + GAP.ideal) : null
     if (b !== undefined) {
       let reason: string | null = null
-      const spike = overlaps(b, BREAK.length)
-      if (spike) reason = `During the ${time(spike.from)} spike: no other time fits.`
-      else if (b !== p.breakIdeal) {
+      const spike = p.pool === 'none' ? undefined : overlaps(b, BREAK.length)
+      if (spike) reason = `During the ${clock(spike.from)} spike: no other time fits.`
+      else if (b !== p.breakIdeal && p.pool !== 'none') {
         const hit = overlaps(p.breakIdeal, BREAK.length)
-        reason = hit
-          ? `Moved to stay out of the ${time(hit.from)} spike.`
-          : 'Moved to keep other breaks apart.'
+        reason = paired('break', b)
+          ? together
+          : hit
+            ? `Moved to stay out of the ${clock(hit.from)} spike.`
+            : p.pool === 'sfs'
+              ? 'Moved to keep SFS breaks apart.'
+              : 'Moved to keep other breaks apart.'
       }
       entries.push({
         shiftId: id,
@@ -335,21 +405,25 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
         startMin: b,
         lengthMin: BREAK.length,
         locked: p.fixedBreak !== null,
-        reason: p.fixedBreak !== null ? null : reason,
+        // A pair always says so, even when they happen to be at their ideal time.
+        reason: p.fixedBreak !== null ? null : (reason ?? (paired('break', b) ? together : null)),
       })
     }
     if (m !== undefined) {
       let reason: string | null = null
-      const spike = overlaps(m, MEAL.length)
-      const target = idealMeal !== null ? nearest(p.mealWindow ?? [m], idealMeal) : m
-      if (spike) reason = `During the ${time(spike.from)} spike: no other time fits.`
-      else if (b !== undefined && m - b < GAP.ideal && m !== target)
-        reason = 'Closer to the break than the 2 hour ideal.'
-      else if (m !== target) {
+      const spike = p.pool === 'none' ? undefined : overlaps(m, MEAL.length)
+      const target = idealMeal !== null ? nearest(p.mealSlots ?? [m], idealMeal) : m
+      if (spike) reason = `During the ${clock(spike.from)} spike: no other time fits.`
+      else if (p.pool !== 'none' && m !== target) {
         const hit = overlaps(target, MEAL.length)
-        reason = hit
-          ? `Moved to stay out of the ${time(hit.from)} spike.`
-          : 'Moved to keep other meals apart.'
+        if (paired('meal', m)) reason = together
+        else if (hit) reason = `Moved to stay out of the ${clock(hit.from)} spike.`
+        else if (m % 30 !== 0) reason = 'Staggered off the half hour to avoid overlap.'
+        else if (b !== undefined && m - b < GAP.ideal)
+          reason = 'Closer to the break than the 2 hour ideal.'
+        else
+          reason =
+            p.pool === 'sfs' ? 'Moved to keep SFS meals apart.' : 'Moved to keep other meals apart.'
       }
       entries.push({
         shiftId: id,
@@ -357,7 +431,7 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
         startMin: m,
         lengthMin: MEAL.length,
         locked: p.fixedMeal !== null,
-        reason: p.fixedMeal !== null ? null : reason,
+        reason: p.fixedMeal !== null ? null : (reason ?? (paired('meal', m) ? together : null)),
       })
     }
   }
@@ -366,14 +440,22 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
       a.startMin - b.startMin || a.kind.localeCompare(b.kind) || a.shiftId.localeCompare(b.shiftId),
   )
 
-  const peak = (kind: 'break' | 'meal') => {
-    const on = new Array<number>(size).fill(0)
-    for (const e of entries) if (e.kind === kind) mark(on, e.startMin, e.lengthMin, 1)
-    return Math.max(0, ...on)
+  const poolOf = new Map(people.map((p) => [p.shift.id, p.pool]))
+  const peak = (kind: Kind, pool: Pool) => {
+    const row = grid()
+    for (const e of entries)
+      if (e.kind === kind && poolOf.get(e.shiftId) === pool)
+        for (
+          let q = Math.floor(e.startMin / QUARTER);
+          q < Math.floor(e.startMin / QUARTER) + quarters(e.lengthMin);
+          q++
+        )
+          row[q] = (row[q] ?? 0) + 1
+    return Math.max(0, ...row)
   }
   const gapOf = (id: string) => {
-    const b = chosenBreak.get(id)
-    const m = chosenMeal.get(id)
+    const b = chosen.break.get(id)
+    const m = chosen.meal.get(id)
     return b !== undefined && m !== undefined ? m - b : null
   }
   return {
@@ -381,9 +463,13 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
     skipped,
     problems,
     stats: {
-      peakBreaks: peak('break'),
-      peakMeals: peak('meal'),
-      inSpike: entries.filter((e) => overlaps(e.startMin, e.lengthMin)).length,
+      peakBreaks: peak('break', 'floor'),
+      peakMeals: peak('meal', 'floor'),
+      sfsPeakBreaks: peak('break', 'sfs'),
+      sfsPeakMeals: peak('meal', 'sfs'),
+      inSpike: entries.filter(
+        (e) => poolOf.get(e.shiftId) !== 'none' && overlaps(e.startMin, e.lengthMin),
+      ).length,
       shortGaps: people.filter((p) => (gapOf(p.shift.id) ?? GAP.ideal) < GAP.ideal).length,
     },
   }

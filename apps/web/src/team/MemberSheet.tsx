@@ -22,6 +22,8 @@ export interface MemberSheetProps {
   onSave: (form: MemberForm, personId: string | undefined) => void
   onRemove: () => void
   onClose: () => void
+  /** Others on the day, to take breaks and meals with. Leave out for no linking. */
+  partnerOptions?: ReadonlyArray<{ id: string; label: string }>
   /** Where a new team member's shift starts, when it is not the usual 6:00a. */
   initialStart?: number
 }
@@ -35,6 +37,9 @@ const blank: MemberForm = {
   badges: '',
   isTl: false,
   callOut: false,
+  sfs: false,
+  training: false,
+  partnerId: null,
 }
 
 /** Adds a team member to the day, or changes one. Opens over the roster; Save closes it. */
@@ -46,6 +51,7 @@ export function MemberSheet({
   onRemove,
   onClose,
   initialStart,
+  partnerOptions,
 }: MemberSheetProps) {
   const [form, setForm] = useState<MemberForm>(
     member
@@ -58,6 +64,9 @@ export function MemberSheet({
           badges: member.badges.join(', '),
           isTl: member.isTl,
           callOut: member.callOut,
+          sfs: member.sfs,
+          training: member.training,
+          partnerId: member.partnerId,
         }
       : {
           ...blank,
@@ -186,6 +195,29 @@ export function MemberSheet({
           autoCapitalize="characters"
         />
         <Switch label="Team lead" checked={form.isTl} onChange={(v) => set('isTl', v)} />
+        <Switch label="SFS team" checked={form.sfs} onChange={(v) => set('sfs', v)} />
+        <Switch
+          label="In Workday training today"
+          checked={form.training}
+          onChange={(v) => set('training', v)}
+        />
+        {partnerOptions && partnerOptions.length > 0 ? (
+          <>
+            <Combobox
+              label="Takes breaks and meals with (optional)"
+              options={partnerOptions.map((o) => ({ value: o.id, label: o.label }))}
+              value={form.partnerId}
+              onChange={(v) => set('partnerId', v)}
+              placeholder="Search by name"
+              hint="A trainer and trainee, for example. They go at the same time."
+            />
+            {form.partnerId ? (
+              <Button variant="quiet" onClick={() => set('partnerId', null)}>
+                Clear link
+              </Button>
+            ) : null}
+          </>
+        ) : null}
         <Switch label="Called out" checked={form.callOut} onChange={(v) => set('callOut', v)} />
       </Stack>
     </Sheet>

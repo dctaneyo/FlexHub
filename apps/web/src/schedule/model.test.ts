@@ -28,6 +28,9 @@ const member = (
   badges: [],
   isTl: false,
   callOut: false,
+  sfs: false,
+  training: false,
+  partnerId: null,
   ...extra,
 })
 const entry = (

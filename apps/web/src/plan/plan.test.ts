@@ -30,6 +30,9 @@ const member = (
   badges: [],
   isTl: false,
   callOut: false,
+  sfs: false,
+  training: false,
+  partnerId: null,
   ...extra,
 })
 const entry = (shiftId: string, kind: 'break' | 'meal', startMin: number): EntryRow => ({
@@ -111,6 +114,23 @@ describe('buildPlan', () => {
     expect(plan.rows[2]).toMatchObject({ break: '11:40', meal: '---' })
     expect(plan.rows[3]).toMatchObject({ break: '---', meal: '---' })
   })
+  it('names the SFS team and who is in Workday training, even leads and call-outs excluded', () => {
+    const marked = buildPlan({
+      date: '2026-12-01',
+      forecastOpu: '',
+      forecastSfs: '',
+      members: [
+        member('a', 'Alva', 360, 870, { sfs: true }),
+        member('b', 'Bock', 360, 870, { training: true }),
+        member('c', 'Cole', 360, 870, { sfs: true, callOut: true }),
+        member('d', 'Dunn', 360, 870, { sfs: true, isTl: true }),
+      ],
+      entries: [],
+      spikes: [],
+    })
+    expect(marked.sfs).toEqual(['Alva'])
+    expect(marked.training).toEqual(['Bock'])
+  })
   it('names the spikes and the call-outs', () => {
     expect(plan.spikes).toEqual([{ time: '10:00a', delta: '+15' }])
     expect(plan.callOuts).toEqual(['Out'])
@@ -143,6 +163,8 @@ describe('fillPlan', () => {
     forecastSfs: '300',
     rows: rows(n),
     selfScheduled: 0,
+    sfs: ['Sam', 'Pat'],
+    training: ['Ren'],
     spikes: [{ time: '10:00a', delta: '+15' }],
     callOuts: ['Out'],
   })
@@ -156,6 +178,9 @@ describe('fillPlan', () => {
     expect(form.getTextField('Break_1').getText()).toBe('8:00')
     expect(form.getTextField('Spike_Time_C2_R1').getText()).toBe('+15')
     expect(form.getTextField('CallOut_1').getText()).toBe('Out')
+    expect(form.getTextField('SFS_Team_C1_R1').getText()).toBe('Sam')
+    expect(form.getTextField('SFS_Team_C1_R2').getText()).toBe('Pat')
+    expect(form.getTextField('Workday_Training_1').getText()).toBe('Ren')
     expect(form.getTextField('TM_Name_4').getText() ?? '').toBe('')
   })
 
@@ -168,6 +193,22 @@ describe('fillPlan', () => {
   it('continues onto a second page after 60 rows, and a third after 120', async () => {
     expect((await PDFDocument.load(await fillPlan(template, data(61)))).getPageCount()).toBe(2)
     expect((await PDFDocument.load(await fillPlan(template, data(121)))).getPageCount()).toBe(3)
+  })
+
+  it('fills the SFS and training boxes across two columns, and says when there are more than fit', async () => {
+    const many: PlanData = {
+      ...data(1),
+      sfs: Array.from({ length: 30 }, (_, i) => `S${i + 1}`),
+      training: Array.from({ length: 10 }, (_, i) => `T${i + 1}`),
+    }
+    const form = (
+      await PDFDocument.load(await fillPlan(template, many, { keepEditable: true }))
+    ).getForm()
+    expect(form.getTextField('SFS_Team_C1_R13').getText()).toBe('S13')
+    expect(form.getTextField('SFS_Team_C2_R1').getText()).toBe('S14')
+    expect(form.getTextField('SFS_Team_C2_R13').getText()).toBe('+5 more')
+    expect(form.getTextField('Workday_Training_7').getText()).toBe('T7')
+    expect(form.getTextField('Workday_Training_8').getText()).toBe('+3 more')
   })
 
   it('handles an empty day, long names, and many call-outs and spikes', async () => {

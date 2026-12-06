@@ -53,6 +53,10 @@ export const toShift = (m: Member): ScheduleShift => ({
   endMin: m.endMin,
   isTl: m.isTl,
   callOut: m.callOut,
+  sfs: m.sfs,
+  training: m.training,
+  partnerId: m.partnerId,
+  label: m.name,
 })
 
 /** What a team member needs: nothing, or a break, or a break and a meal. */

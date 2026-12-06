@@ -73,6 +73,9 @@ describe('validateMember', () => {
     badges: '',
     isTl: false,
     callOut: false,
+    sfs: false,
+    training: false,
+    partnerId: null,
   }
   it('accepts a complete form, with or without an ID', () => {
     expect(validateMember(form, [])).toEqual({})

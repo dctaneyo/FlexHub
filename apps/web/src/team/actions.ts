@@ -1,6 +1,7 @@
 import { type ImportRow, stableUuid, uuidv7 } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
-import { type MemberForm, parseBadges } from './roster'
+import { relink } from './links'
+import { type Member, type MemberForm, parseBadges } from './roster'
 
 export const dayIdFor = (date: string) => stableUuid(`day:${date}`)
 
@@ -14,6 +15,8 @@ export async function saveMember(args: {
   personId?: string
   /** People already known, to reuse one when the typed ID matches. */
   knownPeople: ReadonlyArray<{ id: string; employeeId: string | null }>
+  /** Who is on the day, so a link to a partner can be kept the same from both sides. */
+  members?: readonly Pick<Member, 'id' | 'partnerId'>[]
 }): Promise<void> {
   const engine = await openEngine()
   if (!engine) throw new Error('This browser cannot store data on the device.')
@@ -30,8 +33,10 @@ export async function saveMember(args: {
     gridName: form.gridName.trim(),
     preferredName: form.preferredName.trim() || null,
     employeeId: employeeId || null,
+    sfs: form.sfs,
     deletedAt: null,
   })
+  const shiftId = memberId ?? uuidv7()
   const shift = {
     personId,
     startMin: form.startMin as number,
@@ -39,15 +44,33 @@ export async function saveMember(args: {
     badges: parseBadges(form.badges),
     isTl: form.isTl,
     callOut: form.callOut,
+    training: form.training,
   }
   if (memberId) await engine.update('dayTms', memberId, shift)
   else
-    await engine.update('dayTms', uuidv7(), {
+    await engine.update('dayTms', shiftId, {
       ...shift,
       dayId,
       source: 'manual',
+      partnerId: null,
       deletedAt: null,
     })
+  // The link is kept on both people, so it reads the same whichever one you open.
+  const current = new Map((args.members ?? []).map((m) => [m.id, m.partnerId]))
+  current.set(shiftId, current.get(shiftId) ?? null)
+  const changes = relink(shiftId, form.partnerId, current)
+  for (const [id, partnerId] of changes) {
+    // A shift made just now already says "no partner", so only a real change needs another write.
+    const was = id === shiftId && !memberId ? null : (current.get(id) ?? null)
+    if (was !== partnerId) await engine.update('dayTms', id, { partnerId })
+  }
+}
+
+/** Marks people as on the SFS team, or not. It stays with the person from day to day. */
+export async function setSfs(personIds: readonly string[], sfs: boolean): Promise<void> {
+  const engine = await openEngine()
+  if (!engine) throw new Error('This browser cannot store data on the device.')
+  for (const id of personIds) await engine.update('people', id, { sfs })
 }
 
 export async function removeMember(id: string): Promise<void> {

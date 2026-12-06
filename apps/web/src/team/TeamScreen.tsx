@@ -7,12 +7,13 @@ import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
 import { EmptyState } from '../shell/EmptyState'
-import { applyImport, removeMember, restoreMember, saveMember } from './actions'
+import { applyImport, removeMember, restoreMember, saveMember, setSfs } from './actions'
 import { DayBar } from './DayBar'
 import { importAvailable } from './import/api'
 import { ImportSheet } from './import/ImportSheet'
 import { MemberSheet } from './MemberSheet'
 import { type Member, summary } from './roster'
+import { SfsSheet } from './SfsSheet'
 import { useDayRoster } from './useDayRoster'
 import './team.css'
 
@@ -21,6 +22,7 @@ export function TeamScreen() {
   const { date, setDate, members, known, ready } = useDayRoster()
   const [editing, setEditing] = useState<Member | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [canImport, setCanImport] = useState<boolean | null>(null)
   const { toast } = useToast()
 
@@ -72,6 +74,7 @@ export function TeamScreen() {
               {canImport === false ? null : (
                 <Button onClick={() => setImporting(true)}>Import from photos</Button>
               )}
+              <Button onClick={() => setPicking(true)}>SFS team</Button>
             </div>
           </div>
           <ul className="fx-roster">
@@ -89,11 +92,16 @@ export function TeamScreen() {
                     </Text>
                     <Text as="span" variant="label" tone="graphite" data>
                       {formatTime(m.startMin)} to {formatTime(m.endMin)}
+                      {m.partnerId
+                        ? ` · with ${members.find((o) => o.id === m.partnerId)?.name ?? ''}`
+                        : ''}
                     </Text>
                   </span>
                   <span className="fx-roster__tags">
                     {m.callOut ? <Tag tone="over">Called out</Tag> : null}
                     {m.isTl ? <Tag tone="accent">TL</Tag> : null}
+                    {m.sfs ? <Tag tone="accent">SFS</Tag> : null}
+                    {m.training ? <Tag tone="watch">Training</Tag> : null}
                     {m.badges
                       .filter((b) => !(m.isTl && b === 'TL'))
                       .map((b) => (
@@ -124,18 +132,29 @@ export function TeamScreen() {
         />
       ) : null}
 
+      {picking ? (
+        <SfsSheet
+          members={members}
+          onClose={() => setPicking(false)}
+          onSave={(personId, on) => void setSfs([personId], on)}
+        />
+      ) : null}
+
       {editing ? (
         <MemberSheet
           key={editing === 'new' ? 'new' : editing.id}
           member={editing === 'new' ? null : editing}
           people={known}
           onDay={onDay}
+          partnerOptions={members
+            .filter((o) => (editing === 'new' || o.id !== editing.id) && !o.isTl && !o.callOut)
+            .map((o) => ({ id: o.id, label: o.name }))}
           onClose={() => setEditing(null)}
           onRemove={() => editing !== 'new' && void remove(editing)}
           onSave={(form, personId) => {
             const memberId = editing === 'new' ? undefined : editing.id
             setEditing(null)
-            void saveMember({ date, form, memberId, personId, knownPeople: known })
+            void saveMember({ date, form, memberId, personId, knownPeople: known, members })
           }}
         />
       ) : null}

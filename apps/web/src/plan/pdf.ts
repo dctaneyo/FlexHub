@@ -59,6 +59,16 @@ async function fillPage(
       put(`Spike_Time_C1_R${i + 1}`, s.time, 8)
       put(`Spike_Time_C2_R${i + 1}`, s.delta, 8)
     })
+    // Two columns of 13 for the SFS team, filled down the first column and then the second.
+    const sfs =
+      data.sfs.length > 26 ? [...data.sfs.slice(0, 25), `+${data.sfs.length - 25} more`] : data.sfs
+    for (const [i, name] of sfs.entries())
+      put(`SFS_Team_C${i < 13 ? 1 : 2}_R${(i % 13) + 1}`, name, 8)
+    const training =
+      data.training.length > 8
+        ? [...data.training.slice(0, 7), `+${data.training.length - 7} more`]
+        : data.training
+    for (const [i, name] of training.entries()) put(`Workday_Training_${i + 1}`, name, 8)
     const shown = data.callOuts.length > 8 ? data.callOuts.slice(0, 7) : data.callOuts
     for (const [i, name] of shown.entries()) put(`CallOut_${i + 1}`, name, 8)
     if (data.callOuts.length > 8) put('CallOut_8', `+${data.callOuts.length - 7} more`, 8)

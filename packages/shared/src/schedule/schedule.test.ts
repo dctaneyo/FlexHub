@@ -246,3 +246,175 @@ describe('buildSchedule: any day', () => {
     }
   })
 })
+
+const at = (r: ReturnType<typeof buildSchedule>, id: string, kind: 'break' | 'meal') =>
+  r.entries.find((e) => e.shiftId === id && e.kind === kind)
+
+describe('buildSchedule: meals on the half hour', () => {
+  it('starts a lone meal at :00 or :30 even when the break leaves the ideal gap on a quarter', () => {
+    const r = buildSchedule({
+      shifts: [shift('a', h(7), h(15, 30))],
+      locked: [{ shiftId: 'a', kind: 'break', startMin: h(9, 15), lengthMin: 15 }],
+    })
+    const meal = at(r, 'a', 'meal')?.startMin as number
+    expect(meal % 30).toBe(0)
+    // 2 hours after 9:15 is 11:15; the half hour either side is close enough.
+    expect(Math.abs(meal - h(11, 15))).toBeLessThanOrEqual(15)
+  })
+  it('puts every meal on the half hour on a normal day', () => {
+    const r = buildSchedule({ shifts: day })
+    const meals = r.entries.filter((e) => e.kind === 'meal')
+    expect(meals.every((m) => m.startMin % 30 === 0)).toBe(true)
+  })
+  it('still staggers off the half hour when that is the only way to avoid overlap', () => {
+    // A 6 hour shift from 7:15 can start its meal at 11:15, 11:30 or 11:45: only one is a half hour.
+    const three = Array.from({ length: 3 }, (_, i) => shift(`p${i}`, h(7, 15), h(13, 15)))
+    const r = buildSchedule({ shifts: three })
+    const starts = r.entries.filter((e) => e.kind === 'meal').map((e) => e.startMin)
+    expect(starts.some((m) => m % 30 !== 0)).toBe(true)
+    expect(r.stats.peakMeals).toBeLessThanOrEqual(2)
+    expect(
+      r.entries.filter((e) => e.kind === 'meal' && e.reason?.includes('Staggered')).length,
+    ).toBeGreaterThan(0)
+    expectRulesHold(three, r.entries)
+  })
+})
+
+describe('buildSchedule: linked pairs (a trainer and a trainee)', () => {
+  const pair = [
+    shift('trainer', h(7), h(15, 30), { partnerId: 'trainee', label: 'Sam' }),
+    shift('trainee', h(7, 30), h(16), { label: 'Ren' }),
+  ]
+  it('takes the break and the meal at the same time, inside both people’s rules', () => {
+    const r = buildSchedule({ shifts: pair })
+    for (const kind of ['break', 'meal'] as const)
+      expect(at(r, 'trainer', kind)?.startMin).toBe(at(r, 'trainee', kind)?.startMin)
+    expectRulesHold(pair, r.entries)
+    // Each says who they are with.
+    expect(at(r, 'trainer', 'break')?.reason).toBe('Together with Ren.')
+    expect(at(r, 'trainee', 'meal')?.reason).toBe('Together with Sam.')
+  })
+  it('works whichever of the two names the other', () => {
+    const swapped = [
+      shift('trainer', h(7), h(15, 30), { label: 'Sam' }),
+      shift('trainee', h(7, 30), h(16), { partnerId: 'trainer', label: 'Ren' }),
+    ]
+    const r = buildSchedule({ shifts: swapped })
+    expect(at(r, 'trainer', 'break')?.startMin).toBe(at(r, 'trainee', 'break')?.startMin)
+  })
+  it('says so when the time was chosen to keep them together', () => {
+    const crowd = [...Array.from({ length: 6 }, (_, i) => shift(`x${i}`, h(7), h(15, 30))), ...pair]
+    const r = buildSchedule({ shifts: crowd })
+    const reasons = [at(r, 'trainer', 'break')?.reason, at(r, 'trainee', 'break')?.reason]
+    expect(at(r, 'trainer', 'break')?.startMin).toBe(at(r, 'trainee', 'break')?.startMin)
+    expect(reasons.filter(Boolean).every((x) => /Together with|Moved/.test(x as string))).toBe(true)
+  })
+  it('plans them apart, validly, when no time suits both, and says why', () => {
+    const apart = [
+      shift('trainer', h(6), h(14, 30), { partnerId: 'trainee', label: 'Sam' }),
+      shift('trainee', h(10), h(18, 30), { label: 'Ren' }),
+    ]
+    const r = buildSchedule({ shifts: apart })
+    expectRulesHold(apart, r.entries)
+    expect(at(r, 'trainer', 'break')?.startMin).not.toBe(at(r, 'trainee', 'break')?.startMin)
+    expect(r.problems.some((p) => /suits both/.test(p.message))).toBe(true)
+  })
+  it('goes with a partner’s break that was set by hand, when that is allowed', () => {
+    const r = buildSchedule({
+      shifts: pair,
+      locked: [{ shiftId: 'trainer', kind: 'break', startMin: h(9, 30), lengthMin: 15 }],
+    })
+    expect(at(r, 'trainee', 'break')?.startMin).toBe(h(9, 30))
+  })
+  it('keeps pairs together on a full day without breaking any rule', () => {
+    const links: Array<[string, string]> = [
+      ['s9', 's10'],
+      ['s11', 's12'],
+      ['s14', 's16'],
+      ['s27', 's28'],
+    ]
+    const linked = day.map((s) => {
+      const link = links.find(([a]) => a === s.id)
+      return link ? { ...s, partnerId: link[1] } : s
+    })
+    const r = buildSchedule({ shifts: linked })
+    for (const [a, b] of links)
+      for (const kind of ['break', 'meal'] as const) {
+        const first = at(r, a, kind)
+        const second = at(r, b, kind)
+        // A 5.5 hour shift has no meal, so there is nothing for its partner's meal to line up with.
+        if (first && second) expect(first.startMin, `${a} and ${b} ${kind}`).toBe(second.startMin)
+      }
+    expect(at(r, 's14', 'break')?.startMin).toBe(at(r, 's16', 'break')?.startMin)
+    expectRulesHold(linked, r.entries)
+    expect(r.problems).toEqual([])
+  })
+})
+
+describe('buildSchedule: Workday training', () => {
+  const floor = Array.from({ length: 4 }, (_, i) => shift(`f${i}`, h(7), h(15, 30)))
+  const trainee = shift('t', h(7), h(15, 30), { training: true })
+  it('does not push anyone else around, however many are in training', () => {
+    const without = buildSchedule({ shifts: floor })
+    const withTrainees = buildSchedule({
+      shifts: [...floor, trainee, shift('t2', h(7), h(15, 30), { training: true })],
+    })
+    for (const e of without.entries)
+      expect(at(withTrainees, e.shiftId, e.kind)?.startMin).toBe(e.startMin)
+  })
+  it('is not counted as someone off the floor', () => {
+    const r = buildSchedule({ shifts: [trainee, shift('t2', h(7), h(15, 30), { training: true })] })
+    expect(r.stats.peakBreaks).toBe(0)
+    expect(r.stats.peakMeals).toBe(0)
+  })
+  it('goes at the ideal time even in a spike, since they are not on the floor', () => {
+    const r = buildSchedule({ shifts: [trainee], spikes: [{ startMin: h(9), delta: 15 }] })
+    expect(at(r, 't', 'break')).toMatchObject({ startMin: h(9), reason: null })
+    expect(r.stats.inSpike).toBe(0)
+  })
+  it('still follows every rule', () => {
+    const r = buildSchedule({ shifts: [trainee] })
+    expectRulesHold([trainee], r.entries)
+  })
+})
+
+describe('buildSchedule: the SFS team', () => {
+  const same = (id: string, extra: Partial<ScheduleShift> = {}) => shift(id, h(7), h(15, 30), extra)
+  it('lets SFS go at the same time as the floor team', () => {
+    const shifts = [same('f0'), same('f1'), same('f2'), same('s0', { sfs: true })]
+    const r = buildSchedule({ shifts })
+    // The SFS member takes the ideal 9:00 even though a floor team member is on break then too.
+    expect(at(r, 's0', 'break')?.startMin).toBe(h(9))
+    expect(
+      r.entries.filter(
+        (e) => e.kind === 'break' && e.shiftId.startsWith('f') && e.startMin === h(9),
+      ).length,
+    ).toBeGreaterThanOrEqual(1)
+  })
+  it('keeps SFS team members apart from each other', () => {
+    const shifts = [same('s0', { sfs: true }), same('s1', { sfs: true }), same('s2', { sfs: true })]
+    const r = buildSchedule({ shifts })
+    expect(r.stats.sfsPeakBreaks).toBe(1)
+    expect(r.stats.sfsPeakMeals).toBe(1)
+  })
+  it('lowers the floor’s crowding when part of the team is SFS', () => {
+    const everyone = Array.from({ length: 8 }, (_, i) => same(`p${i}`))
+    const mixed = everyone.map((s, i) => (i < 3 ? { ...s, sfs: true } : s))
+    const plain = buildSchedule({ shifts: everyone })
+    const withSfs = buildSchedule({ shifts: mixed })
+    expect(withSfs.stats.peakBreaks).toBeLessThanOrEqual(plain.stats.peakBreaks)
+    expect(withSfs.stats.peakMeals).toBeLessThanOrEqual(plain.stats.peakMeals)
+    // More of the breaks can sit at the ideal time when SFS is not competing for it.
+    const atIdeal = (r: ReturnType<typeof buildSchedule>) =>
+      r.entries.filter((e) => e.kind === 'break' && e.startMin === h(9)).length
+    expect(atIdeal(withSfs)).toBeGreaterThanOrEqual(atIdeal(plain))
+    expectRulesHold(mixed, withSfs.entries)
+  })
+  it('works on a full day and every rule still holds', () => {
+    const sfsDay = day.map((s, i) => (i % 5 === 0 ? { ...s, sfs: true } : s))
+    const r = buildSchedule({ shifts: sfsDay, spikes: [{ startMin: h(10), delta: 10 }] })
+    expectRulesHold(sfsDay, r.entries)
+    expect(r.problems).toEqual([])
+    expect(r.stats.sfsPeakBreaks).toBeLessThanOrEqual(2)
+  })
+})

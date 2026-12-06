@@ -15,6 +15,12 @@ export interface Member {
   badges: string[]
   isTl: boolean
   callOut: boolean
+  /** On the SFS team. A standing role of the person, so it carries from day to day. */
+  sfs: boolean
+  /** In Workday training today, so not on the floor. */
+  training: boolean
+  /** The day shift row of the team member they take breaks and meals with, if any. */
+  partnerId: string | null
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -40,6 +46,7 @@ export function rosterFor(
       return { row, named }
     })
   const roster = entries.map((e) => e.named)
+  const shiftIds = new Set(entries.map((e) => e.row.id))
   return entries
     .map(({ row, named }) => ({
       id: row.id,
@@ -53,6 +60,13 @@ export function rosterFor(
       badges: Array.isArray(row.fields.badges) ? (row.fields.badges as string[]) : [],
       isTl: row.fields.isTl === true,
       callOut: row.fields.callOut === true,
+      sfs: byId.get(named.id)?.fields.sfs === true,
+      training: row.fields.training === true,
+      // A link to someone who is no longer on the day is no link.
+      partnerId:
+        typeof row.fields.partnerId === 'string' && shiftIds.has(row.fields.partnerId)
+          ? row.fields.partnerId
+          : null,
     }))
     .sort((a, b) => a.startMin - b.startMin || a.name.localeCompare(b.name))
 }
@@ -83,6 +97,10 @@ export interface MemberForm {
   badges: string
   isTl: boolean
   callOut: boolean
+  sfs: boolean
+  training: boolean
+  /** The day shift row of the partner, or null. */
+  partnerId: string | null
 }
 export type MemberErrors = Partial<
   Record<'gridName' | 'employeeId' | 'startMin' | 'endMin', string>
