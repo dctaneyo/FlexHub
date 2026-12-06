@@ -1,0 +1,74 @@
+@layer components {
+  .fx-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    width: 100%;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    text-align: left;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .fx-switch__track {
+    position: relative;
+    flex: none;
+    width: 3.25rem;
+    height: 2rem;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--radius-round);
+    background: var(--press);
+    transition: background-color var(--dur-quick) var(--ease-out);
+  }
+
+  .fx-switch__knob {
+    position: absolute;
+    top: 50%;
+    left: 0.25rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: -0.625rem;
+    border-radius: var(--radius-round);
+    background: var(--graphite);
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      background-color var(--dur-quick) var(--ease-out);
+  }
+
+  .fx-switch[aria-checked="true"] .fx-switch__track {
+    border-color: var(--spruce);
+    background: var(--spruce);
+  }
+
+  .fx-switch[aria-checked="true"] .fx-switch__knob {
+    background: var(--on-spruce);
+    transform: translateX(1.25rem);
+  }
+
+  .fx-switch:disabled {
+    color: var(--graphite);
+  }
+
+  .fx-switch:disabled .fx-switch__track {
+    border-color: var(--rule);
+    background: var(--press);
+  }
+
+  .fx-switch:disabled .fx-switch__knob,
+  .fx-switch[aria-checked="true"]:disabled .fx-switch__knob {
+    background: var(--graphite);
+  }
+
+  .fx-switch[aria-checked="true"]:disabled .fx-switch__track {
+    border-color: var(--rule);
+    background: var(--press);
+  }
+}

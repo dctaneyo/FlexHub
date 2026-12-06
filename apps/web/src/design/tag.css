@@ -1,0 +1,29 @@
+@layer components {
+  .fx-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--space-1) var(--space-2);
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+    font-size: var(--text-label);
+    font-weight: var(--weight-label);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .fx-tag[data-tone="accent"] {
+    border-color: var(--spruce);
+    color: var(--spruce);
+  }
+
+  .fx-tag[data-tone="watch"] {
+    border-color: var(--watch);
+    background: var(--watch-tint);
+  }
+
+  .fx-tag[data-tone="over"] {
+    border-color: var(--over);
+    background: var(--over-tint);
+  }
+}

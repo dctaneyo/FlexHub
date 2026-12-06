@@ -20,6 +20,11 @@
         // FlexHub never uses native form widgets (see packages/design-lint), so custom controls
         // use ARIA roles on buttons and divs on purpose. This rule would push us back to <input>.
         "useSemanticElements": "off"
+      },
+      "style": {
+        // States are layered by attribute selector on purpose and @layer controls the cascade,
+        // so selector order warnings are noise here.
+        "noDescendingSpecificity": "off"
       }
     }
   }

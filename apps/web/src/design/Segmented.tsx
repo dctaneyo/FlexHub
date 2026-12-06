@@ -1,0 +1,66 @@
+import { cx } from './cx'
+import { Icon } from './Icon'
+import type { IconName } from './icons'
+import { useRadioKeys } from './useRadioKeys'
+import './segmented.css'
+
+export interface SegmentedOption<T extends string> {
+  value: T
+  label: string
+  icon?: IconName
+}
+
+export interface SegmentedProps<T extends string> {
+  /** Accessible name for the group, for example "Schedule view". */
+  label: string
+  options: ReadonlyArray<SegmentedOption<T>>
+  value: T
+  onChange: (next: T) => void
+  /** Stretch to the full width with equal-width options. */
+  fullWidth?: boolean
+  className?: string
+}
+
+/** Switch between a few views or modes. Use RadioGroup when options need descriptions. */
+export function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  fullWidth = false,
+  className,
+}: SegmentedProps<T>) {
+  const { register, onKeyDown } = useRadioKeys(options.length, (index) => {
+    const option = options[index]
+    if (option) onChange(option.value)
+  })
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cx('fx-segmented', className)}
+      data-full={fullWidth ? 'true' : undefined}
+    >
+      {options.map((option, index) => {
+        const selected = option.value === value
+        return (
+          <button
+            key={option.value}
+            ref={register(index)}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            tabIndex={selected ? 0 : -1}
+            className="fx-segmented__option"
+            onClick={() => onChange(option.value)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+          >
+            {option.icon ? <Icon name={option.icon} size="sm" /> : null}
+            {option.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

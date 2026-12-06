@@ -1,0 +1,71 @@
+@layer components {
+  .fx-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .fx-field__label {
+    font-size: var(--text-label);
+    font-weight: var(--weight-label);
+    color: var(--ink);
+  }
+
+  .fx-field__control {
+    display: block;
+    width: 100%;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: var(--space-3);
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-control);
+    background: var(--sheet);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  textarea.fx-field__control {
+    resize: none;
+  }
+
+  .fx-field__control::placeholder {
+    color: var(--graphite);
+  }
+
+  .fx-field__control:focus-visible {
+    border-color: var(--spruce);
+  }
+
+  .fx-field[data-invalid="true"] .fx-field__control {
+    border-color: var(--over);
+  }
+
+  .fx-field__control:disabled {
+    border-color: var(--rule);
+    background: var(--press);
+    color: var(--graphite);
+  }
+
+  .fx-field__message {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-label);
+    line-height: var(--leading-body);
+  }
+
+  .fx-field__message[data-kind="hint"] {
+    color: var(--graphite);
+  }
+
+  /* Error text is --over, which is held to the 4.5:1 text standard in both themes. */
+  .fx-field__message[data-kind="error"] {
+    color: var(--over);
+  }
+}

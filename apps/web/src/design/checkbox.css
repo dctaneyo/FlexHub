@@ -1,0 +1,58 @@
+@layer components {
+  .fx-checkbox {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    text-align: left;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .fx-checkbox__box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--radius-control);
+    background: var(--sheet);
+    color: var(--on-spruce);
+    transition: background-color var(--dur-quick) var(--ease-out);
+  }
+
+  .fx-checkbox[aria-checked="true"] .fx-checkbox__box,
+  .fx-checkbox[aria-checked="mixed"] .fx-checkbox__box {
+    border-color: var(--spruce);
+    background: var(--spruce);
+  }
+
+  .fx-checkbox:active:not(:disabled) .fx-checkbox__box {
+    background: var(--press);
+  }
+
+  .fx-checkbox[aria-checked="true"]:active:not(:disabled) .fx-checkbox__box,
+  .fx-checkbox[aria-checked="mixed"]:active:not(:disabled) .fx-checkbox__box {
+    background: var(--spruce-press);
+  }
+
+  .fx-checkbox:disabled {
+    color: var(--graphite);
+  }
+
+  .fx-checkbox:disabled .fx-checkbox__box {
+    border-color: var(--rule);
+    background: var(--press);
+    color: var(--graphite);
+  }
+}

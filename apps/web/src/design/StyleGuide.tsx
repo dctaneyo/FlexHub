@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { ControlsDemo } from './ControlsDemo'
 import { Icon } from './Icon'
 import { iconNames } from './icons'
 import { Rule } from './Rule'
@@ -70,7 +71,7 @@ export function StyleGuide() {
   return (
     <main className="fx-guide">
       <header className="fx-guide__header">
-        <Stack gap="2">
+        <Stack gap="2" className="fx-guide__intro">
           <Text as="h1" variant="title1">
             Quarter
           </Text>
@@ -78,7 +79,7 @@ export function StyleGuide() {
             The FlexHub design system. Work here runs in quarter-hours, so the system does too.
           </Text>
         </Stack>
-        <Stack gap="2" align="start">
+        <Stack gap="2" align="start" className="fx-guide__appearance">
           <ThemeSwitch value={preference} onChange={setPreference} />
           <Text variant="caption" tone="graphite" data-testid="resolved-theme">
             {preference === 'auto' ? `Following your device: ${resolved}` : `Fixed to ${resolved}`}
@@ -218,6 +219,15 @@ export function StyleGuide() {
             </Text>
           </div>
         </div>
+      </Section>
+
+      <Rule />
+
+      <Section
+        title="Controls"
+        note="Every control is built for FlexHub. Try them: none uses a browser widget."
+      >
+        <ControlsDemo />
       </Section>
 
       <Rule />

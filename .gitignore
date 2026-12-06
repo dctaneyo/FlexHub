@@ -19,3 +19,7 @@ samples/
 !.vscode/extensions.json
 coverage/
 *.log
+
+# Playwright output
+test-results/
+playwright-report/

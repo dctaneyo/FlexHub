@@ -1,0 +1,97 @@
+@layer components {
+  .fx-button,
+  .fx-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0 var(--space-4);
+    border: var(--hairline) solid transparent;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    font-weight: var(--weight-label);
+    line-height: 1;
+    text-align: center;
+    text-decoration: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: background-color var(--dur-quick) var(--ease-out);
+  }
+
+  .fx-icon-button {
+    padding: 0;
+  }
+
+  .fx-button[data-size="primary"] {
+    min-height: var(--target-primary);
+    padding: 0 var(--space-6);
+    font-size: var(--text-lead);
+  }
+
+  .fx-button[data-full="true"] {
+    display: flex;
+    width: 100%;
+  }
+
+  /* Primary: the one main action */
+  .fx-button[data-variant="primary"],
+  .fx-icon-button[data-variant="primary"] {
+    background: var(--spruce);
+    color: var(--on-spruce);
+  }
+
+  .fx-button[data-variant="primary"]:active,
+  .fx-icon-button[data-variant="primary"]:active {
+    background: var(--spruce-press);
+  }
+
+  /* Secondary: outlined */
+  .fx-button[data-variant="secondary"],
+  .fx-icon-button[data-variant="secondary"] {
+    border-color: var(--edge);
+  }
+
+  .fx-button[data-variant="secondary"]:active,
+  .fx-icon-button[data-variant="secondary"]:active {
+    background: var(--press);
+  }
+
+  /* Quiet: text only */
+  .fx-button[data-variant="quiet"],
+  .fx-icon-button[data-variant="quiet"] {
+    color: var(--spruce);
+  }
+
+  .fx-icon-button[data-variant="quiet"] {
+    color: var(--ink);
+  }
+
+  .fx-button[data-variant="quiet"]:active,
+  .fx-icon-button[data-variant="quiet"]:active {
+    background: var(--press);
+  }
+
+  /* Destructive */
+  .fx-button[data-variant="destructive"] {
+    background: var(--over);
+    color: var(--on-over);
+  }
+
+  .fx-button[data-variant="destructive"]:active {
+    background: var(--over-press);
+  }
+
+  /* Disabled: flat and grey, never relying on opacity alone */
+  .fx-button:disabled,
+  .fx-icon-button:disabled {
+    background: var(--press);
+    border-color: transparent;
+    color: var(--graphite);
+  }
+}

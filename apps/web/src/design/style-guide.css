@@ -169,6 +169,14 @@
     border-bottom: var(--hairline) solid var(--rule);
   }
 
+  .fx-guide__intro {
+    flex: 1 1 18rem;
+  }
+
+  .fx-guide__appearance {
+    flex: none;
+  }
+
   @media (min-width: 48rem) {
     .fx-guide__header {
       flex-direction: row;

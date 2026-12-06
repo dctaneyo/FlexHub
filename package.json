@@ -15,7 +15,8 @@
     "test": "pnpm -r test",
     "lint": "biome check . && node packages/design-lint/src/cli.ts",
     "format": "biome format --write .",
-    "db:generate": "pnpm --filter @flexhub/server db:generate"
+    "db:generate": "pnpm --filter @flexhub/server db:generate",
+    "test:e2e": "pnpm build && pnpm --filter @flexhub/web test:e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

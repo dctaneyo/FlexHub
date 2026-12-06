@@ -54,8 +54,12 @@ const pairs: Array<[string, string, number]> = [
   ['edge', 'sheet', GRAPHIC],
   ['watch', 'paper', GRAPHIC],
   ['watch', 'watch-tint', GRAPHIC],
-  ['over', 'paper', GRAPHIC],
+  // --over doubles as the error text color, so it must meet the text standard.
+  ['over', 'paper', TEXT],
+  ['over', 'sheet', TEXT],
   ['over', 'over-tint', GRAPHIC],
+  ['on-over', 'over', TEXT],
+  ['on-over', 'over-press', TEXT],
   ['spruce', 'press', GRAPHIC],
 ]
 

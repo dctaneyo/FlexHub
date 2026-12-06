@@ -71,15 +71,16 @@ describe('CSS rules', () => {
     ).toEqual([])
   })
 
-  it('requires radii from tokens and keeps the pill radius to the switch', () => {
+  it('requires radii from tokens and keeps the fully round radius to the switch and radio', () => {
     expect(ids('a.css', '.x { border-radius: 12px; }')).toContain('radius-token')
     expect(ids('a.css', '.x { border-radius: 9999px; }')).toContain('radius-token')
     expect(ids('a.css', '.x { border-radius: var(--radius-control); }')).toEqual([])
     expect(ids('a.css', '.x { border-radius: 0; }')).toEqual([])
-    expect(ids('card.css', '.x { border-radius: var(--radius-switch); }')).toContain(
-      'radius-switch-scope',
+    expect(ids('card.css', '.x { border-radius: var(--radius-round); }')).toContain(
+      'radius-round-scope',
     )
-    expect(ids('switch.css', '.x { border-radius: var(--radius-switch); }')).toEqual([])
+    expect(ids('switch.css', '.x { border-radius: var(--radius-round); }')).toEqual([])
+    expect(ids('radio.css', '.x { border-radius: var(--radius-round); }')).toEqual([])
   })
 })
 

@@ -29,6 +29,8 @@
     --watch: light-dark(#a86a00, #e3a73b);
     --watch-tint: light-dark(#f4e4bf, #3b2f12);
     --over: light-dark(#c23b2e, #f0766a);
+    --on-over: light-dark(#ffffff, #1a0907);
+    --over-press: light-dark(#a02f24, #f4948b);
     --over-tint: light-dark(#f6d8d3, #44211d);
 
     /* Layer behind sheets and dialogs */
@@ -71,11 +73,12 @@
     --space-12: 3rem;
     --space-16: 4rem;
 
-    /* Shape: no pills except the switch, no shadows */
+    /* Shape: nothing is pill-shaped except the switch and radio, and nothing has a shadow */
     --radius-control: 6px;
     --radius-sheet: 14px;
-    --radius-switch: 9999px;
+    --radius-round: 9999px; /* Switch and Radio only */
     --hairline: 1px;
+    --stroke: 2px; /* outlines of checkbox, radio and switch */
 
     /* Touch targets */
     --target-min: 3rem;

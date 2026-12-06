@@ -265,13 +265,13 @@ const rules: Rule[] = [
     },
   },
   {
-    id: 'radius-switch-scope',
+    id: 'radius-round-scope',
     kinds: ['css'],
     check: ({ text, base }) => {
-      if (base === 'tokens.css' || /switch/i.test(base)) return []
+      if (base === 'tokens.css' || /switch|radio/i.test(base)) return []
       return matches(
-        /var\(--radius-switch\)/,
-        'The fully round radius is reserved for the Switch control.',
+        /var\(--radius-round\)/,
+        'The fully round radius is reserved for the Switch and Radio controls.',
         text,
       )
     },
