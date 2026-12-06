@@ -3,16 +3,6 @@ import { useRouter } from './router'
 
 // Placeholders: each later task replaces one of these with the real screen.
 
-export function NotesScreen() {
-  return (
-    <EmptyState
-      icon="notes"
-      title="No notes today"
-      message="Write what you see: recognition, coaching and training. Pin what should stay in view tomorrow."
-    />
-  )
-}
-
 export function NotFoundScreen() {
   const { navigate } = useRouter()
   return (

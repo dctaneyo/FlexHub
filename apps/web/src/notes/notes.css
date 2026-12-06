@@ -1,0 +1,60 @@
+@layer components {
+  .fx-notes {
+    max-width: 40rem;
+    width: 100%;
+    gap: var(--space-6);
+  }
+  .fx-notes__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .fx-notes__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fx-notes__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
+    position: relative;
+    padding-bottom: var(--space-1);
+  }
+  .fx-notes__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-height: var(--target-primary);
+    padding: var(--space-3) 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .fx-notes__body:active {
+    background: var(--press);
+  }
+  .fx-notes__text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .fx-notes__item[data-done] .fx-notes__text {
+    color: var(--graphite);
+    text-decoration: line-through;
+  }
+  .fx-notes__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .fx-notes__rule {
+    grid-column: 1 / -1;
+  }
+}
