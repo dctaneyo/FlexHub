@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConnectionMonitor, type SocketLike } from './connection'
 
 class FakeSocket implements SocketLike {
+  sent: string[] = []
+  send = (data: string) => {
+    this.sent.push(data)
+  }
   onmessage: SocketLike['onmessage'] = null
   onclose: SocketLike['onclose'] = null
   onerror: SocketLike['onerror'] = null
@@ -169,5 +173,53 @@ describe('ConnectionMonitor', () => {
     expect(listener).toHaveBeenCalledTimes(1)
     sockets[0]?.drop()
     expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('passes other messages on, and tells you each time the connection is usable', () => {
+    const messages: string[] = []
+    let connected = 0
+    const sockets: FakeSocket[] = []
+    const monitor = new ConnectionMonitor({
+      url: 'ws://test/ws',
+      createSocket: () => {
+        const socket = new FakeSocket()
+        sockets.push(socket)
+        return socket
+      },
+      onMessage: (data) => messages.push(data),
+      onConnected: () => {
+        connected += 1
+      },
+    })
+    monitor.start()
+    sockets[0]?.greet()
+    sockets[0]?.onmessage?.({ data: '{"type":"pong"}' })
+    expect(messages).toEqual(['{"type":"pong"}'])
+    expect(connected).toBe(1)
+    sockets[0]?.drop()
+    vi.advanceTimersByTime(1000)
+    sockets[1]?.greet()
+    expect(connected).toBe(2)
+  })
+
+  it('sends only while connected', () => {
+    const { monitor, sockets } = setup()
+    monitor.start()
+    expect(monitor.send('early')).toBe(false)
+    sockets[0]?.greet()
+    expect(monitor.send('hello')).toBe(true)
+    expect(sockets[0]?.sent).toEqual(['hello'])
+    sockets[0]?.drop()
+    expect(monitor.send('late')).toBe(false)
+  })
+
+  it('reconnect replaces a connection that looks fine but is dead', () => {
+    const { monitor, sockets } = setup()
+    monitor.start()
+    sockets[0]?.greet()
+    monitor.reconnect()
+    expect(sockets).toHaveLength(2)
+    expect(sockets[0]?.closed).toBe(true)
+    expect(monitor.getState()).toBe('connecting')
   })
 })

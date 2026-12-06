@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { HealthResponse, ServerMessage } from '@flexhub/shared'
+import { formatHlc, type HealthResponse, type ServerMessage } from '@flexhub/shared'
 import { serve } from '@hono/node-server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cookieFrom, PIN, postJson, SETUP_CODE, testApp } from './test-helpers'
@@ -71,15 +71,6 @@ describe('WebSocket /ws', () => {
     server.close()
   })
 
-  function nextMessage(ws: WebSocket): Promise<ServerMessage> {
-    return new Promise((resolve, reject) => {
-      ws.addEventListener('message', (event) => resolve(JSON.parse(String(event.data))), {
-        once: true,
-      })
-      ws.addEventListener('error', () => reject(new Error('socket error')), { once: true })
-    })
-  }
-
   const connect = () =>
     new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { cookie } } as unknown as string[])
 
@@ -92,26 +83,88 @@ describe('WebSocket /ws', () => {
     expect(outcome).toBe('refused')
   })
 
-  it('greets a signed-in device and echoes messages', async () => {
+  /** Collects what the server sends, so a test can wait for the message it expects. */
+  function inbox(ws: WebSocket) {
+    const seen: ServerMessage[] = []
+    const waiting: Array<() => void> = []
+    ws.addEventListener('message', (event) => {
+      seen.push(JSON.parse(String(event.data)))
+      for (const wake of waiting.splice(0)) wake()
+    })
+    return {
+      async next<T extends ServerMessage['type']>(type: T) {
+        for (;;) {
+          const index = seen.findIndex((m) => m.type === type)
+          if (index >= 0) return seen.splice(index, 1)[0] as Extract<ServerMessage, { type: T }>
+          await new Promise<void>((resolve) => waiting.push(resolve))
+        }
+      },
+    }
+  }
+  const row = '10000000-0000-4000-8000-000000000001'
+  const hlc = (counter: number) => formatHlc({ wall: 1795000000000, counter, node: 'dev' })
+  const write = (id: string, fields: Record<string, unknown>, counter: number) => ({
+    id,
+    table: 'people',
+    rowId: row,
+    fields,
+    clock: hlc(counter),
+  })
+
+  it('greets a signed-in device and answers a ping', async () => {
     const ws = connect()
-    expect(await nextMessage(ws)).toEqual({ type: 'hello' })
-    const reply = nextMessage(ws)
-    ws.send(JSON.stringify({ type: 'echo', payload: 'ping' }))
-    expect(await reply).toEqual({ type: 'echo', payload: 'ping' })
+    const messages = inbox(ws)
+    expect(await messages.next('hello')).toEqual({ type: 'hello' })
+    ws.send(JSON.stringify({ type: 'ping' }))
+    expect(await messages.next('pong')).toEqual({ type: 'pong' })
     ws.close()
   })
 
   it('ignores malformed messages and keeps the connection usable', async () => {
     const ws = connect()
-    await nextMessage(ws)
+    const messages = inbox(ws)
+    await messages.next('hello')
     ws.send('not json')
-    const reply = nextMessage(ws)
-    ws.send(JSON.stringify({ type: 'echo', payload: 'still alive' }))
-    expect(await reply).toEqual({ type: 'echo', payload: 'still alive' })
+    ws.send(JSON.stringify({ type: 'push', mutations: [{ nonsense: true }] }))
+    ws.send(JSON.stringify({ type: 'ping' }))
+    expect(await messages.next('pong')).toEqual({ type: 'pong' })
     ws.close()
   })
-})
 
+  it('takes a write from one device and shows it to another, live and on catch-up', async () => {
+    const first = connect()
+    const second = connect()
+    const a = inbox(first)
+    const b = inbox(second)
+    await a.next('hello')
+    await b.next('hello')
+    first.send(
+      JSON.stringify({
+        type: 'push',
+        mutations: [write('m1', { gridName: 'Doe, Jane', preferredName: 'Jay' }, 1)],
+      }),
+    )
+    expect(await a.next('ack')).toEqual({ type: 'ack', applied: ['m1'], rejected: [] })
+    const live = await b.next('changes')
+    expect(live.changes[0]?.row).toMatchObject({
+      id: row,
+      gridName: 'Doe, Jane',
+      preferredName: 'Jay',
+    })
+    expect(live.live).toBe(true)
+    // A device that was away asks for everything after what it has.
+    const late = connect()
+    const c = inbox(late)
+    await c.next('hello')
+    late.send(JSON.stringify({ type: 'sync', since: 0, mutations: [] }))
+    const caughtUp = await c.next('changes')
+    expect(caughtUp.changes).toHaveLength(1)
+    expect(caughtUp.upTo).toBe(caughtUp.changes[0]?.seq)
+    late.send(JSON.stringify({ type: 'sync', since: caughtUp.upTo, mutations: [] }))
+    expect((await c.next('changes')).changes).toEqual([])
+    for (const ws of [first, second, late]) ws.close()
+  })
+})
 describe('static web app', () => {
   let root: string
 

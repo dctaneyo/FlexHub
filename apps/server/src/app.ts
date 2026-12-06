@@ -1,9 +1,4 @@
-import {
-  APP_NAME,
-  type HealthResponse,
-  parseClientMessage,
-  type ServerMessage,
-} from '@flexhub/shared'
+import { APP_NAME, type HealthResponse, type ServerMessage } from '@flexhub/shared'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { createNodeWebSocket } from '@hono/node-ws'
 import { sql } from 'drizzle-orm'
@@ -11,6 +6,8 @@ import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'
 import { authRoutes, requireSession } from './auth/routes'
 import type { Db } from './db/types'
+import { Hub } from './sync/hub'
+import { syncSession } from './sync/socket'
 
 export interface AppConfig {
   db: Db
@@ -62,19 +59,28 @@ export function createApp(config: AppConfig) {
   // Anything else under /api is not built yet. Say so in JSON, not with the app's HTML page.
   app.all('/api/*', (c) => c.json({ error: 'not-found' }, 404))
 
-  // Echo socket, for signed-in devices only. Task 7 replaces this with the real sync protocol.
+  // The sync socket, for signed-in devices only. The session cookie is checked once, on upgrade.
+  const hub = new Hub()
   app.get(
     '/ws',
     requireSession(auth),
-    upgradeWebSocket(() => ({
-      onOpen(_event, ws) {
-        send(ws, { type: 'hello' })
-      },
-      onMessage(event, ws) {
-        const message = parseClientMessage(String(event.data))
-        if (message?.type === 'echo') send(ws, { type: 'echo', payload: message.payload })
-      },
-    })),
+    upgradeWebSocket((c) => {
+      const userId = c.get('userId') as string
+      let session: ReturnType<typeof syncSession> | undefined
+      return {
+        onOpen(_event, ws) {
+          const reply = (message: ServerMessage) => send(ws, message)
+          session = syncSession({ db: config.db, hub, userId }, reply)
+          reply({ type: 'hello' })
+        },
+        onMessage(event) {
+          session?.message(String(event.data))
+        },
+        onClose() {
+          session?.close()
+        },
+      }
+    }),
   )
 
   if (config.webRoot) {

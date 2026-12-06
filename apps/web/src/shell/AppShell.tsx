@@ -1,5 +1,5 @@
+import type { ConnectionState } from '@flexhub/shared'
 import { type ReactNode, useState } from 'react'
-import type { ConnectionState } from '../connection'
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'

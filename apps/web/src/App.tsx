@@ -10,7 +10,7 @@ import {
   ScheduleScreen,
   TeamScreen,
 } from './shell/screens'
-import { useConnection } from './useConnection'
+import { useSync } from './sync/runtime'
 
 const screens: Record<string, () => React.ReactElement> = {
   '/schedule': ScheduleScreen,
@@ -21,7 +21,7 @@ const screens: Record<string, () => React.ReactElement> = {
 
 export function App() {
   const { path, navigate } = useRouter()
-  const status = useConnection()
+  const { state, pending } = useSync()
   const signOut = useSignOut()
 
   // The bare address opens the first screen.
@@ -35,7 +35,7 @@ export function App() {
   const Screen = tab ? screens[tab.path] : undefined
 
   return (
-    <AppShell status={status} onSignOut={signOut}>
+    <AppShell status={state} pending={pending} onSignOut={signOut}>
       {Screen ? <Screen /> : path === '/' ? null : <NotFoundScreen />}
     </AppShell>
   )

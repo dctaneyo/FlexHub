@@ -6,6 +6,7 @@ import {
   index,
   integer,
   jsonb,
+  pgSequence,
   pgTable,
   text,
   timestamp,
@@ -55,6 +56,11 @@ export const sessions = pgTable(
   (t) => [index('sessions_user_idx').on(t.userId)],
 )
 
+/**
+  Numbers every change to a synced row, across all tables. A device remembers the highest number
+  it has received and asks for everything above it, so catching up needs no change log.
+*/
+export const syncSeq = pgSequence('sync_seq')
 const sync = {
   id: uuid('id').primaryKey(),
   userId: uuid('user_id')
@@ -62,6 +68,8 @@ const sync = {
     .references(() => users.id, { onDelete: 'cascade' }),
   clocks: jsonb('clocks').$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
   deletedAt: text('deleted_at'),
+  /** Set from `sync_seq` on every insert and update. */
+  seq: bigint('seq', { mode: 'number' }).notNull().default(sql`nextval('sync_seq')`),
 }
 
 /** A team member. Keyed by employee ID so a preferred name sticks across days. */
@@ -77,6 +85,7 @@ export const people = pgTable(
     gridName: text('grid_name').notNull(),
   },
   (t) => [
+    index('people_seq_idx').on(t.userId, t.seq),
     index('people_user_idx').on(t.userId),
     // Postgres treats NULLs as distinct, so several people without an ID are allowed.
     uniqueIndex('people_user_employee_idx').on(t.userId, t.employeeId),
@@ -93,7 +102,10 @@ export const days = pgTable(
     forecastOpu: text('forecast_opu'),
     forecastSfs: text('forecast_sfs'),
   },
-  (t) => [uniqueIndex('days_user_date_idx').on(t.userId, t.date)],
+  (t) => [
+    index('days_seq_idx').on(t.userId, t.seq),
+    uniqueIndex('days_user_date_idx').on(t.userId, t.date),
+  ],
 )
 
 /** A team member's shift on a day. */
@@ -112,6 +124,7 @@ export const dayTms = pgTable(
     source: text('source', { enum: ['import', 'manual'] }).notNull(),
   },
   (t) => [
+    index('day_tms_seq_idx').on(t.userId, t.seq),
     index('day_tms_day_idx').on(t.userId, t.dayId),
     check('day_tms_source_check', sql`${t.source} in ('import', 'manual')`),
   ],
@@ -127,7 +140,10 @@ export const spikes = pgTable(
     /** How many more team members are needed than are scheduled. */
     delta: integer('delta').notNull(),
   },
-  (t) => [index('spikes_day_idx').on(t.userId, t.dayId)],
+  (t) => [
+    index('spikes_seq_idx').on(t.userId, t.seq),
+    index('spikes_day_idx').on(t.userId, t.dayId),
+  ],
 )
 
 /** A planned break or meal. Locked entries are never moved by regenerating. */
@@ -145,6 +161,7 @@ export const scheduleEntries = pgTable(
     reason: text('reason'),
   },
   (t) => [
+    index('schedule_entries_seq_idx').on(t.userId, t.seq),
     index('schedule_entries_day_idx').on(t.userId, t.dayId),
     // The enum above is only a TypeScript type; this makes the database enforce it too.
     check('schedule_entries_kind_check', sql`${t.kind} in ('break', 'meal')`),
@@ -161,7 +178,10 @@ export const batchEvents = pgTable(
     startedAt: bigint('started_at', { mode: 'number' }).notNull(),
     stoppedAt: bigint('stopped_at', { mode: 'number' }),
   },
-  (t) => [index('batch_events_day_idx').on(t.userId, t.dayId)],
+  (t) => [
+    index('batch_events_seq_idx').on(t.userId, t.seq),
+    index('batch_events_day_idx').on(t.userId, t.dayId),
+  ],
 )
 
 /** A note. Tasks carry over to later days until done; pinned notes stay in view. */
@@ -180,6 +200,7 @@ export const notes = pgTable(
     createdAt: bigint('created_at', { mode: 'number' }).notNull(),
   },
   (t) => [
+    index('notes_seq_idx').on(t.userId, t.seq),
     index('notes_user_idx').on(t.userId, t.dayId),
     index('notes_open_idx').on(t.userId, t.isTask, t.doneAt),
     check(
@@ -197,7 +218,10 @@ export const settings = pgTable(
     key: text('key').notNull(),
     value: jsonb('value').$type<unknown>().notNull(),
   },
-  (t) => [uniqueIndex('settings_user_key_idx').on(t.userId, t.key)],
+  (t) => [
+    index('settings_seq_idx').on(t.userId, t.seq),
+    uniqueIndex('settings_user_key_idx').on(t.userId, t.key),
+  ],
 )
 
 /** Every table the sync engine copies to devices. */

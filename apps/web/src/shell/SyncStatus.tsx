@@ -1,4 +1,4 @@
-import type { ConnectionState } from '../connection'
+import type { ConnectionState } from '@flexhub/shared'
 import { Icon } from '../design/Icon'
 import './shell.css'
 

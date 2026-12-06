@@ -2,6 +2,7 @@ export type ConnectionState = 'connecting' | 'connected' | 'offline'
 
 /** The slice of the browser WebSocket API the monitor uses (also satisfied by test fakes). */
 export interface SocketLike {
+  send: (data: string) => void
   onmessage: ((event: { data: unknown }) => void) | null
   onclose: (() => void) | null
   onerror: (() => void) | null
@@ -14,6 +15,10 @@ export interface ConnectionMonitorOptions {
   /** First retry delay in ms. Doubles on every failed attempt up to `maxDelayMs`. */
   baseDelayMs?: number
   maxDelayMs?: number
+  /** Every message except the server's greeting. */
+  onMessage?: (data: string) => void
+  /** The server greeted us: the connection is usable. Fires on every (re)connect. */
+  onConnected?: () => void
 }
 
 /**
@@ -33,12 +38,16 @@ export class ConnectionMonitor {
   private readonly createSocket: (url: string) => SocketLike
   private readonly baseDelayMs: number
   private readonly maxDelayMs: number
+  private readonly onMessage?: (data: string) => void
+  private readonly onConnected?: () => void
 
   constructor(options: ConnectionMonitorOptions) {
     this.url = options.url
     this.createSocket = options.createSocket ?? ((url) => new WebSocket(url) as SocketLike)
     this.baseDelayMs = options.baseDelayMs ?? 1000
     this.maxDelayMs = options.maxDelayMs ?? 15000
+    this.onMessage = options.onMessage
+    this.onConnected = options.onConnected
   }
 
   getState = (): ConnectionState => this.current
@@ -69,6 +78,25 @@ export class ConnectionMonitor {
     this.scheduleRetry()
   }
 
+  /** Send a message. False when there is no live connection, so the caller can keep it queued. */
+  send(data: string): boolean {
+    if (this.current !== 'connected' || !this.socket) return false
+    try {
+      this.socket.send(data)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** Drop the current connection and start a new one now, even if it looks connected. */
+  reconnect() {
+    if (!this.running) return
+    this.clearTimer()
+    this.detachSocket()
+    this.connect()
+  }
+
   /** Reconnect immediately, e.g. when the browser reports it is back online. */
   retryNow() {
     if (!this.running || this.current === 'connected') return
@@ -86,6 +114,9 @@ export class ConnectionMonitor {
       if (isHello(event.data)) {
         this.attempts = 0
         this.setState('connected')
+        this.onConnected?.()
+      } else if (typeof event.data === 'string') {
+        this.onMessage?.(event.data)
       }
     }
     const lost = () => {
