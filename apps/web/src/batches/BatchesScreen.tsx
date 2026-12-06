@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../design/Button'
 import { Menu } from '../design/Menu'
 import { Rule } from '../design/Rule'
+import { Segmented } from '../design/Segmented'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
@@ -22,6 +23,7 @@ import {
   startBatch,
   stopBatches,
 } from './actions'
+import { GridView, type RunningInfo } from './GridView'
 import {
   type Batch,
   batchesFor,
@@ -33,6 +35,7 @@ import {
   summaryFor,
   type TimerStatus,
 } from './timer'
+import { useBatchView } from './view'
 import './batches.css'
 
 /** The current time: every second while a timer runs, and every 30 seconds otherwise. */
@@ -65,6 +68,7 @@ export function BatchesScreen() {
   const { date, setDate, dayId, members, known, ready } = useDayRoster()
   const [adding, setAdding] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
+  const [view, setView] = useBatchView()
   const rows = useRows('batchEvents')
   const batches = useMemo(() => batchesFor(dayId, rows.rows), [dayId, rows.rows])
 
@@ -84,7 +88,12 @@ export function BatchesScreen() {
     .map((m) => {
       const mine = runningOf(m)
       const oldest = mine.reduce((a, b) => (a.startedAt <= b.startedAt ? a : b))
-      return { member: m, ids: mine.map((b) => b.id), batch: oldest, ms: elapsedMs(oldest, now) }
+      return {
+        member: m,
+        ids: mine.map((b) => b.id),
+        batch: oldest,
+        ms: elapsedMs(oldest, now),
+      }
     })
     .sort((a, b) => b.ms - a.ms)
   const idle = crew.filter((m) => runningOf(m).length === 0)
@@ -95,6 +104,14 @@ export function BatchesScreen() {
   const dutyMode = minutesNow !== null
   const nowOnShift = dutyMode ? idle.filter((m) => onDuty(m, minutesNow)) : idle
   const others = dutyMode ? idle.filter((m) => !onDuty(m, minutesNow)) : []
+  // The grid keeps everyone in roster order, so a tile never moves when a timer starts or stops.
+  const runningById = new Map<string, RunningInfo & { batchId: string }>(
+    running.map((r) => [
+      r.member.id,
+      { member: r.member, ids: r.ids, startedAt: r.batch.startedAt, ms: r.ms, batchId: r.batch.id },
+    ]),
+  )
+  const gridTiles = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
   const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
   const onDayIds = useMemo(() => new Set(members.map((m) => m.personId)), [members])
 
@@ -107,8 +124,26 @@ export function BatchesScreen() {
     })
   }
 
+  const start = async (member: Member) => {
+    const id = await startBatch(date, member.id)
+    toast({
+      message: `Started ${member.name}`,
+      actionLabel: 'Undo',
+      onAction: () => void discardBatch(id),
+    })
+  }
+  const discard = (info: RunningInfo) => {
+    for (const id of info.ids) void discardBatch(id)
+    toast({
+      message: `Discarded the timer for ${info.member.name}`,
+      actionLabel: 'Undo',
+      onAction: () => {
+        for (const id of info.ids) void restoreBatch(id)
+      },
+    })
+  }
   return (
-    <div className="fx-team fx-batches">
+    <div className="fx-team fx-batches" data-view={view}>
       <DayBar date={date} onChange={setDate} />
       {!ready ? null : crew.length === 0 ? (
         <EmptyState
@@ -119,98 +154,136 @@ export function BatchesScreen() {
         />
       ) : (
         <>
-          <section className="fx-batches__section" aria-labelledby="running-h">
-            <Text as="h2" variant="title3" id="running-h">
-              {running.length === 0 ? 'Nobody is timing a batch' : `${running.length} timing`}
-            </Text>
-            <ul className="fx-batches__list">
-              {running.map(({ member, ids, batch, ms }) => {
-                const status = statusOf(ms)
-                return (
-                  <li key={member.id} className="fx-batches__row" data-status={status}>
-                    <div className="fx-batches__who">
-                      <Text as="strong" variant="lead">
-                        {member.name}
-                      </Text>
-                      {STATUS_WORD[status] ? (
-                        <Tag tone={status === 'over' ? 'over' : 'watch'}>{STATUS_WORD[status]}</Tag>
-                      ) : null}
-                    </div>
-                    <Text
-                      as="span"
-                      variant="title2"
-                      data
-                      role="timer"
-                      className="fx-batches__clock"
-                    >
-                      {formatElapsed(ms)}
-                    </Text>
-                    <Button
-                      variant="primary"
-                      aria-label={`Stop timer for ${member.name}`}
-                      onClick={() => void stop(member, ids, ms)}
-                    >
-                      Stop
-                    </Button>
-                    <Menu
-                      label={`More for ${member.name}`}
-                      items={[
-                        {
-                          label: 'Started a minute earlier',
-                          onSelect: () => void shiftStart(batch.id, batch.startedAt, -60_000),
-                        },
-                        {
-                          label: 'Started a minute later',
-                          onSelect: () => void shiftStart(batch.id, batch.startedAt, 60_000),
-                        },
-                        {
-                          label: 'Discard this timer',
-                          destructive: true,
-                          onSelect: () => {
-                            for (const id of ids) void discardBatch(id)
-                            toast({
-                              message: `Discarded the timer for ${member.name}`,
-                              actionLabel: 'Undo',
-                              onAction: () => {
-                                for (const id of ids) void restoreBatch(id)
+          <Segmented
+            label="Batches view"
+            value={view}
+            onChange={setView}
+            fullWidth
+            options={[
+              { value: 'list', label: 'List' },
+              { value: 'grid', label: 'Grid' },
+            ]}
+          />
+          {view === 'grid' ? (
+            <GridView
+              tiles={gridTiles}
+              others={others}
+              running={runningById}
+              showOthers={showOthers}
+              onToggleOthers={() => setShowOthers((open) => !open)}
+              onAdd={() => setAdding(true)}
+              onStart={(m) => void start(m)}
+              onStop={(info) => void stop(info.member, info.ids, info.ms)}
+              onEarlier={(info) => {
+                const r = runningById.get(info.member.id)
+                if (r) void shiftStart(r.batchId, r.startedAt, -60_000)
+              }}
+              onLater={(info) => {
+                const r = runningById.get(info.member.id)
+                if (r) void shiftStart(r.batchId, r.startedAt, 60_000)
+              }}
+              onDiscard={discard}
+            />
+          ) : (
+            <>
+              <section className="fx-batches__section" aria-labelledby="running-h">
+                <Text as="h2" variant="title3" id="running-h">
+                  {running.length === 0 ? 'Nobody is timing a batch' : `${running.length} timing`}
+                </Text>
+                <ul className="fx-batches__list">
+                  {running.map(({ member, ids, batch, ms }) => {
+                    const status = statusOf(ms)
+                    return (
+                      <li key={member.id} className="fx-batches__row" data-status={status}>
+                        <div className="fx-batches__who">
+                          <Text as="strong" variant="lead">
+                            {member.name}
+                          </Text>
+                          {STATUS_WORD[status] ? (
+                            <Tag tone={status === 'over' ? 'over' : 'watch'}>
+                              {STATUS_WORD[status]}
+                            </Tag>
+                          ) : null}
+                        </div>
+                        <Text
+                          as="span"
+                          variant="title2"
+                          data
+                          role="timer"
+                          className="fx-batches__clock"
+                        >
+                          {formatElapsed(ms)}
+                        </Text>
+                        <Button
+                          variant="primary"
+                          aria-label={`Stop timer for ${member.name}`}
+                          onClick={() => void stop(member, ids, ms)}
+                        >
+                          Stop
+                        </Button>
+                        <Menu
+                          label={`More for ${member.name}`}
+                          items={[
+                            {
+                              label: 'Started a minute earlier',
+                              onSelect: () => void shiftStart(batch.id, batch.startedAt, -60_000),
+                            },
+                            {
+                              label: 'Started a minute later',
+                              onSelect: () => void shiftStart(batch.id, batch.startedAt, 60_000),
+                            },
+                            {
+                              label: 'Discard this timer',
+                              destructive: true,
+                              onSelect: () => {
+                                for (const id of ids) void discardBatch(id)
+                                toast({
+                                  message: `Discarded the timer for ${member.name}`,
+                                  actionLabel: 'Undo',
+                                  onAction: () => {
+                                    for (const id of ids) void restoreBatch(id)
+                                  },
+                                })
                               },
-                            })
-                          },
-                        },
-                      ]}
-                    />
-                    <Rule className="fx-batches__rule" />
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
+                            },
+                          ]}
+                        />
+                        <Rule className="fx-batches__rule" />
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
 
-          <section className="fx-batches__section" aria-labelledby="idle-h">
-            <Text as="h2" variant="title3" id="idle-h">
-              {dutyMode ? 'On shift now' : 'Not timing'}
-            </Text>
-            {nowOnShift.length === 0 ? (
-              <Text tone="graphite">
-                {dutyMode ? 'Nobody else is on shift right now.' : 'Everyone is timing a batch.'}
-              </Text>
-            ) : (
-              <IdleList members={nowOnShift} byMember={byMember} date={date} />
-            )}
-            <div className="fx-batches__more">
-              <Button icon="plus" onClick={() => setAdding(true)}>
-                Add team member
-              </Button>
-              {others.length > 0 ? (
-                <Button variant="quiet" onClick={() => setShowOthers((open) => !open)}>
-                  {showOthers ? 'Hide the others' : `Show ${others.length} not on shift now`}
-                </Button>
-              ) : null}
-            </div>
-            {showOthers && others.length > 0 ? (
-              <IdleList members={others} byMember={byMember} date={date} />
-            ) : null}
-          </section>
+              <section className="fx-batches__section" aria-labelledby="idle-h">
+                <Text as="h2" variant="title3" id="idle-h">
+                  {dutyMode ? 'On shift now' : 'Not timing'}
+                </Text>
+                {nowOnShift.length === 0 ? (
+                  <Text tone="graphite">
+                    {dutyMode
+                      ? 'Nobody else is on shift right now.'
+                      : 'Everyone is timing a batch.'}
+                  </Text>
+                ) : (
+                  <IdleList members={nowOnShift} byMember={byMember} date={date} />
+                )}
+                <div className="fx-batches__more">
+                  <Button icon="plus" onClick={() => setAdding(true)}>
+                    Add team member
+                  </Button>
+                  {others.length > 0 ? (
+                    <Button variant="quiet" onClick={() => setShowOthers((open) => !open)}>
+                      {showOthers ? 'Hide the others' : `Show ${others.length} not on shift now`}
+                    </Button>
+                  ) : null}
+                </div>
+                {showOthers && others.length > 0 ? (
+                  <IdleList members={others} byMember={byMember} date={date} />
+                ) : null}
+              </section>
+            </>
+          )}
         </>
       )}
 
