@@ -3,18 +3,6 @@ import { useRouter } from './router'
 
 // Placeholders: each later task replaces one of these with the real screen.
 
-export function ScheduleScreen() {
-  const { navigate } = useRouter()
-  return (
-    <EmptyState
-      icon="schedule"
-      title="No schedule yet"
-      message="Add today's team, then generate the break and meal schedule."
-      action={{ label: 'Go to Team', onClick: () => navigate('/team') }}
-    />
-  )
-}
-
 export function BatchesScreen() {
   return (
     <EmptyState

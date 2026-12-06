@@ -11,52 +11,27 @@ import { formatTime } from '../design/time'
 import { EmptyState } from '../shell/EmptyState'
 import { useRows } from '../sync/useRows'
 import { applyImport, dayIdFor, removeMember, restoreMember, saveMember } from './actions'
+import { DayBar } from './DayBar'
 import { importAvailable } from './import/api'
 import { ImportSheet } from './import/ImportSheet'
 import { MemberSheet } from './MemberSheet'
 import { type Member, rosterFor, summary } from './roster'
-import { useSelectedDay } from './selectedDay'
+import { useDayRoster } from './useDayRoster'
 import './team.css'
 
 /** The people working on one day. Add, change or remove anyone at any time. */
 export function TeamScreen() {
-  const [date, setDate] = useSelectedDay()
-  const [dayId, setDayId] = useState<string | null>(null)
-  const people = useRows('people')
-  const shifts = useRows('dayTms')
+  const { date, setDate, members, known, ready } = useDayRoster()
   const [editing, setEditing] = useState<Member | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
   const [canImport, setCanImport] = useState<boolean | null>(null)
   const { toast } = useToast()
 
   useEffect(() => {
-    let current = true
-    void dayIdFor(date).then((id) => current && setDayId(id))
-    return () => {
-      current = false
-    }
-  }, [date])
-
-  useEffect(() => {
     void importAvailable().then(setCanImport)
   }, [])
 
-  const members = useMemo(
-    () => rosterFor(dayId, people.rows, shifts.rows),
-    [dayId, people.rows, shifts.rows],
-  )
-  const known = useMemo(
-    () =>
-      people.rows.map((p) => ({
-        id: p.id,
-        gridName: String(p.fields.gridName ?? ''),
-        preferredName: (p.fields.preferredName as string | null) ?? null,
-        employeeId: (p.fields.employeeId as string | null) ?? null,
-      })),
-    [people.rows],
-  )
   const onDay = useMemo(() => new Set(members.map((m) => m.personId)), [members])
-  const ready = people.ready && shifts.ready && dayId !== null
   const isToday = date === todayIso()
 
   const remove = async (member: Member) => {
@@ -71,26 +46,7 @@ export function TeamScreen() {
 
   return (
     <div className="fx-team">
-      <div className="fx-team__day">
-        <IconButton
-          icon="chevron-left"
-          label="Previous day"
-          variant="secondary"
-          onClick={() => setDate(addDays(date, -1))}
-        />
-        <DateField label="Day" value={date} onChange={(next) => next && setDate(next)} />
-        <IconButton
-          icon="chevron-right"
-          label="Next day"
-          variant="secondary"
-          onClick={() => setDate(addDays(date, 1))}
-        />
-      </div>
-      {isToday ? null : (
-        <Button variant="quiet" onClick={() => setDate(todayIso())}>
-          Back to today
-        </Button>
-      )}
+      <DayBar date={date} onChange={setDate} />
 
       {!ready ? null : members.length === 0 ? (
         <>

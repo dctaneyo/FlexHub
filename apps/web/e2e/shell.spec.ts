@@ -281,7 +281,8 @@ test.describe('moving between screens', () => {
   })
 
   test('the Schedule screen sends you to Team to add people first', async ({ page }) => {
-    await ready(page)
+    // A day nobody has been added to, so this holds however many other specs have added people.
+    await page.goto('/schedule?day=2031-01-01')
     await page.getByRole('button', { name: 'Go to Team' }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team')
   })

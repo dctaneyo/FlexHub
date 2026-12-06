@@ -1,0 +1,48 @@
+@layer components {
+  .fx-schedule {
+    max-width: 40rem;
+    gap: var(--space-6);
+  }
+  .fx-schedule > .fx-team__day {
+    max-width: 30rem;
+  }
+  .fx-schedule__section {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    width: 100%;
+  }
+  .fx-schedule__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .fx-schedule .fx-roster {
+    max-width: none;
+  }
+  .fx-schedule__entry {
+    justify-content: flex-start;
+  }
+  .fx-schedule__entry .fx-roster__who {
+    flex: 1;
+  }
+  .fx-schedule__time {
+    min-width: 4.5rem;
+  }
+  .fx-schedule__person {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding-top: var(--space-3);
+  }
+  .fx-schedule__person .fx-rule {
+    margin-top: var(--space-2);
+  }
+  .fx-schedule__warning {
+    color: var(--over);
+  }
+}

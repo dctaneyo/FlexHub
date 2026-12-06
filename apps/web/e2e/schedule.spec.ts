@@ -1,0 +1,105 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Page, test } from '@playwright/test'
+
+// Runs on a day of its own (linked with ?day=) so it does not mix with the other specs.
+const DAY = '2031-04-07'
+test.beforeEach(({ browserName }, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'phone-light' || browserName !== 'chromium',
+    'phone-light only',
+  )
+})
+
+const row = (extra: Record<string, unknown>) => ({
+  group: 'FULFILLMENT',
+  badges: [],
+  isTl: false,
+  warnings: [],
+  startMin: 360,
+  endMin: 870,
+  ...extra,
+})
+const grid = {
+  gridDate: DAY,
+  notes: [],
+  rows: [
+    row({ gridName: 'Alva, Ren', employeeId: '8001' }),
+    row({ gridName: 'Bock, Sam', employeeId: '8002' }),
+    row({ gridName: 'Cole, Tia', employeeId: '8003' }),
+    row({ gridName: 'Dunn, Lead', employeeId: '8004', badges: ['TL'], isTl: true }),
+  ],
+}
+
+async function addTheTeam(page: Page) {
+  await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
+  await page.route('**/api/import/grid', (route) =>
+    route.fulfill({ json: { ...grid, model: 'test' } }),
+  )
+  await page.goto(`/team?day=${DAY}`)
+  await page.getByRole('button', { name: 'Import from photos' }).click()
+  const canvas = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 20
+    c.height = 20
+    c.getContext('2d')?.fillRect(0, 0, 10, 10)
+    return c.toDataURL('image/jpeg').split(',')[1] as string
+  })
+  await page
+    .getByLabel('Photos of the daily grid')
+    .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(canvas, 'base64') })
+  await page.getByRole('button', { name: 'Read the grid' }).click()
+  await page.getByRole('button', { name: /^Add 4 to / }).click()
+  await expect(page.getByRole('button').filter({ hasText: 'Tia' })).toBeVisible()
+}
+const rowsOf = (page: Page, text: string) => page.getByRole('button').filter({ hasText: text })
+
+test('builds a day’s breaks and meals, plans around a spike, and keeps what you move', async ({
+  page,
+}) => {
+  await addTheTeam(page)
+  await page.getByRole('link', { name: 'Schedule' }).click()
+  await expect(page.getByText('3 team members need a break or meal.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Build schedule' }).click()
+  await expect(page.getByText(/\d on break, \d on meal at most/)).toBeVisible()
+  await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(3)
+  await expect(rowsOf(page, 'Meal, 30 min')).toHaveCount(3)
+
+  // The team lead is named but gets nothing.
+  await page.getByRole('radio', { name: 'By person' }).click()
+  await expect(page.getByText('Team lead, no schedule needed')).toBeVisible()
+  await page.getByRole('radio', { name: 'By time' }).click()
+
+  // A spike at 8:00 is avoided on a rebuild.
+  await page.getByRole('button', { name: 'Add spike' }).click()
+  await page.getByRole('button', { name: 'Starts' }).click()
+  await page.getByRole('button', { name: 'Back 1 hour' }).click()
+  await page.getByRole('button', { name: 'Back 1 hour' }).click()
+  await page.getByRole('button', { name: 'Set time' }).click()
+  await page.getByRole('button', { name: 'Save spike' }).click()
+  await expect(rowsOf(page, 'more needed')).toContainText('8:00a to 9:00a')
+  await page.getByRole('button', { name: 'Rebuild' }).click()
+  await expect(page.getByText('Schedule built.')).toBeVisible()
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+
+  // Move one break by hand: it is allowed, the rules are named, and it is kept on rebuild.
+  const first = rowsOf(page, 'Break, 15 min').first()
+  await first.click()
+  await page.getByRole('button', { name: 'Starts' }).click()
+  await page.getByRole('button', { name: 'Forward 1 hour' }).click()
+  await page.getByRole('button', { name: 'Forward 1 hour' }).click()
+  await page.getByRole('button', { name: 'Set time' }).click()
+  await expect(page.getByText(/Heads up: Too late/)).toBeVisible()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Kept')).toHaveCount(1)
+  const kept = await rowsOf(page, 'Kept').innerText()
+  await page.getByRole('button', { name: 'Rebuild' }).click()
+  await expect(page.getByText('Schedule built.')).toBeVisible()
+  expect(await rowsOf(page, 'Kept').innerText()).toBe(kept)
+
+  // Everything is on the device: it is all still there after a reload.
+  await page.goto(`/schedule?day=${DAY}`)
+  await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(3)
+  await expect(rowsOf(page, 'Kept')).toHaveCount(1)
+})
