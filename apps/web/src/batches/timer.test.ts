@@ -3,7 +3,9 @@ import {
   batchesFor,
   elapsedMs,
   formatElapsed,
+  minutesIntoDay,
   OVER_AFTER_MS,
+  onDuty,
   statusOf,
   summaryFor,
   WATCH_AT_MS,
@@ -67,5 +69,30 @@ describe('summaryFor and batchesFor', () => {
       row('b', { dayId: 'd2', dayTmId: 's1', startedAt: 10, stoppedAt: 20 }),
     ])
     expect(out).toEqual([{ id: 'a', shiftId: 's1', startedAt: 10, stoppedAt: null }])
+  })
+})
+
+describe('minutesIntoDay and onDuty', () => {
+  const at = (y: number, mo: number, d: number, h: number, mi = 0) =>
+    new Date(y, mo - 1, d, h, mi).getTime()
+  it('counts minutes from the start of the selected day', () => {
+    expect(minutesIntoDay('2026-12-06', at(2026, 12, 6, 7, 30))).toBe(450)
+    // Early on the next morning, last night's shifts are still under way.
+    expect(minutesIntoDay('2026-12-06', at(2026, 12, 7, 1, 0))).toBe(1440 + 60)
+  })
+  it('has no answer for a future day or one long gone', () => {
+    expect(minutesIntoDay('2026-12-08', at(2026, 12, 6, 7))).toBeNull()
+    expect(minutesIntoDay('2026-12-01', at(2026, 12, 6, 7))).toBeNull()
+    expect(minutesIntoDay('nonsense', 0)).toBeNull()
+  })
+  it('is on duty from 15 minutes before the start until the end', () => {
+    const shift = { startMin: 840, endMin: 1350 }
+    expect(onDuty(shift, 824)).toBe(false)
+    expect(onDuty(shift, 825)).toBe(true)
+    expect(onDuty(shift, 1349)).toBe(true)
+    expect(onDuty(shift, 1350)).toBe(false)
+  })
+  it('keeps a shift past midnight going into the next morning', () => {
+    expect(onDuty({ startMin: 1320, endMin: 1800 }, 1440 + 120)).toBe(true)
   })
 })

@@ -12,18 +12,30 @@ import { ToastProvider, useToast } from './design/Toast'
 import { initTheme } from './design/useTheme'
 import { setupPwa } from './pwa'
 import { RouterProvider } from './shell/router'
+import { onNewerServer } from './update'
 
 initTheme()
 
-/** Registers the service worker in production builds, where there is one. */
+/** Registers the service worker in production builds, where there is one, and keeps it current. */
 function Pwa() {
   const { toast } = useToast()
   useEffect(() => {
-    if (import.meta.env.PROD) setupPwa({ register: registerSW, toast })
+    if (!import.meta.env.PROD) return
+    const pwa = setupPwa({ register: registerSW, toast })
+    const check = () => {
+      if (document.visibilityState === 'visible') void pwa.checkForUpdate()
+    }
+    window.addEventListener('online', check)
+    document.addEventListener('visibilitychange', check)
+    const off = onNewerServer(() => void pwa.newerOnServer())
+    return () => {
+      window.removeEventListener('online', check)
+      document.removeEventListener('visibilitychange', check)
+      off()
+    }
   }, [toast])
   return null
 }
-
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 

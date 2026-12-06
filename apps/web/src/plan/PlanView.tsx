@@ -96,7 +96,8 @@ export function PlanView({ data, onForecast }: PlanViewProps) {
       <table className="fx-plan__table">
         <caption className="fx-plan__caption">
           {data.rows.length} team members
-          {data.rows.length > 60 ? ', continues on a second page' : ''}
+          {data.rows.length > 60 ? ', continues on a second page' : ''}. Shift length counts the
+          meal.
         </caption>
         <thead>
           <tr>
@@ -111,7 +112,9 @@ export function PlanView({ data, onForecast }: PlanViewProps) {
             // biome-ignore lint/suspicious/noArrayIndexKey: two people can share a name and shift
             <tr key={i}>
               <th scope="row">{row.name}</th>
-              <td>{row.shift}</td>
+              <td>
+                {row.shift} ({row.length} hrs)
+              </td>
               <td>{row.break}</td>
               <td>{row.meal}</td>
             </tr>
@@ -122,6 +125,11 @@ export function PlanView({ data, onForecast }: PlanViewProps) {
         <Text data>Spikes: {data.spikes.map((s) => `${s.time} ${s.delta}`).join(', ')}</Text>
       ) : null}
       {data.callOuts.length > 0 ? <Text>Call-outs: {data.callOuts.join(', ')}</Text> : null}
+      {data.selfScheduled > 0 ? (
+        <Text tone="graphite" variant="label">
+          Not on the sheet: {data.selfScheduled} who schedule their own breaks and meals.
+        </Text>
+      ) : null}
     </Stack>
   )
 }

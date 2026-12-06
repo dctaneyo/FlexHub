@@ -7,7 +7,7 @@ import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
-import { buildPlan } from '../plan/data'
+import { buildPlan, shiftLength } from '../plan/data'
 import { PlanView } from '../plan/PlanView'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
@@ -348,7 +348,8 @@ function ByPerson({
             <Text as="strong" variant="lead">
               {m.name}{' '}
               <Text as="span" variant="label" tone="graphite" data>
-                {formatTime(m.startMin)} to {formatTime(m.endMin)}
+                {formatTime(m.startMin)} to {formatTime(m.endMin)} (
+                {shiftLength(m.startMin, m.endMin)} hrs)
               </Text>
             </Text>
             {need.reason ? (
@@ -372,6 +373,11 @@ function ByPerson({
                   )
                 })
             )}
+            {!need.reason && !need.meal ? (
+              <Text variant="label" tone="graphite">
+                Meal --- (under 6 hours)
+              </Text>
+            ) : null}
             <Rule />
           </li>
         )

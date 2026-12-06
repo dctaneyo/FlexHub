@@ -5,10 +5,13 @@ import { Rule } from '../design/Rule'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
+import { formatTime } from '../design/time'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useRows } from '../sync/useRows'
+import { saveMember } from '../team/actions'
 import { DayBar } from '../team/DayBar'
+import { MemberSheet } from '../team/MemberSheet'
 import type { Member } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
 import {
@@ -24,20 +27,21 @@ import {
   batchesFor,
   elapsedMs,
   formatElapsed,
+  minutesIntoDay,
+  onDuty,
   statusOf,
   summaryFor,
   type TimerStatus,
 } from './timer'
 import './batches.css'
 
-/** The current time, ticking once a second only while something is running. */
+/** The current time: every second while a timer runs, and every 30 seconds otherwise. */
 function useNow(running: boolean): number {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
-    setNow(Date.now())
-    if (!running) return
     const tick = () => setNow(Date.now())
-    const id = setInterval(tick, 1000)
+    tick()
+    const id = setInterval(tick, running ? 1000 : 30_000)
     // A phone that slept catches up the moment the app is seen again.
     document.addEventListener('visibilitychange', tick)
     return () => {
@@ -58,7 +62,9 @@ const STATUS_WORD: Record<TimerStatus, string | null> = {
 export function BatchesScreen() {
   const { navigate } = useRouter()
   const { toast } = useToast()
-  const { date, setDate, dayId, members, ready } = useDayRoster()
+  const { date, setDate, dayId, members, known, ready } = useDayRoster()
+  const [adding, setAdding] = useState(false)
+  const [showOthers, setShowOthers] = useState(false)
   const rows = useRows('batchEvents')
   const batches = useMemo(() => batchesFor(dayId, rows.rows), [dayId, rows.rows])
 
@@ -82,6 +88,15 @@ export function BatchesScreen() {
     })
     .sort((a, b) => b.ms - a.ms)
   const idle = crew.filter((m) => runningOf(m).length === 0)
+
+  // Today, the people on shift now come first and the rest are one tap away. On any other day
+  // "on shift now" means nothing, so everyone is listed together.
+  const minutesNow = minutesIntoDay(date, now)
+  const dutyMode = minutesNow !== null
+  const nowOnShift = dutyMode ? idle.filter((m) => onDuty(m, minutesNow)) : idle
+  const others = dutyMode ? idle.filter((m) => !onDuty(m, minutesNow)) : []
+  const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
+  const onDayIds = useMemo(() => new Set(members.map((m) => m.personId)), [members])
 
   const stop = async (member: Member, ids: string[], ms: number) => {
     await stopBatches(ids)
@@ -171,41 +186,90 @@ export function BatchesScreen() {
             </ul>
           </section>
 
-          {idle.length === 0 ? null : (
-            <section className="fx-batches__section" aria-labelledby="idle-h">
-              <Text as="h2" variant="title3" id="idle-h">
-                Not timing
+          <section className="fx-batches__section" aria-labelledby="idle-h">
+            <Text as="h2" variant="title3" id="idle-h">
+              {dutyMode ? 'On shift now' : 'Not timing'}
+            </Text>
+            {nowOnShift.length === 0 ? (
+              <Text tone="graphite">
+                {dutyMode ? 'Nobody else is on shift right now.' : 'Everyone is timing a batch.'}
               </Text>
-              <ul className="fx-batches__list">
-                {idle.map((m) => {
-                  const done = summaryFor(byMember.get(m.id) ?? [])
-                  return (
-                    <li key={m.id} className="fx-batches__row fx-batches__row--idle">
-                      <div className="fx-batches__who">
-                        <Text as="strong" variant="lead">
-                          {m.name}
-                        </Text>
-                        {done.count > 0 ? (
-                          <Text as="span" variant="label" tone="graphite" data>
-                            {done.count} done, last {formatElapsed(done.lastMs ?? 0)}
-                          </Text>
-                        ) : null}
-                      </div>
-                      <Button
-                        aria-label={`Start timer for ${m.name}`}
-                        onClick={() => void startBatch(date, m.id)}
-                      >
-                        Start
-                      </Button>
-                      <Rule className="fx-batches__rule" />
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )}
+            ) : (
+              <IdleList members={nowOnShift} byMember={byMember} date={date} />
+            )}
+            <div className="fx-batches__more">
+              <Button icon="plus" onClick={() => setAdding(true)}>
+                Add team member
+              </Button>
+              {others.length > 0 ? (
+                <Button variant="quiet" onClick={() => setShowOthers((open) => !open)}>
+                  {showOthers ? 'Hide the others' : `Show ${others.length} not on shift now`}
+                </Button>
+              ) : null}
+            </div>
+            {showOthers && others.length > 0 ? (
+              <IdleList members={others} byMember={byMember} date={date} />
+            ) : null}
+          </section>
         </>
       )}
+
+      {adding ? (
+        <MemberSheet
+          member={null}
+          people={known}
+          onDay={onDayIds}
+          initialStart={dutyMode ? startingMinute : undefined}
+          onClose={() => setAdding(false)}
+          onRemove={() => {}}
+          onSave={(form, personId) => {
+            setAdding(false)
+            void saveMember({ date, form, personId, knownPeople: known }).then(() =>
+              toast({ message: `Added ${form.gridName.trim()} to the day` }),
+            )
+          }}
+        />
+      ) : null}
     </div>
+  )
+}
+
+function IdleList({
+  members,
+  byMember,
+  date,
+}: {
+  members: readonly Member[]
+  byMember: ReadonlyMap<string, Batch[]>
+  date: string
+}) {
+  return (
+    <ul className="fx-batches__list">
+      {members.map((m) => {
+        const done = summaryFor(byMember.get(m.id) ?? [])
+        return (
+          <li key={m.id} className="fx-batches__row fx-batches__row--idle">
+            <div className="fx-batches__who">
+              <Text as="strong" variant="lead">
+                {m.name}
+              </Text>
+              <Text as="span" variant="label" tone="graphite" data>
+                {formatTime(m.startMin)} to {formatTime(m.endMin)}
+                {done.count > 0
+                  ? `. ${done.count} done, last ${formatElapsed(done.lastMs ?? 0)}`
+                  : ''}
+              </Text>
+            </div>
+            <Button
+              aria-label={`Start timer for ${m.name}`}
+              onClick={() => void startBatch(date, m.id)}
+            >
+              Start
+            </Button>
+            <Rule className="fx-batches__rule" />
+          </li>
+        )
+      })}
+    </ul>
   )
 }

@@ -135,7 +135,7 @@ export function TeamScreen() {
           onSave={(form, personId) => {
             const memberId = editing === 'new' ? undefined : editing.id
             setEditing(null)
-            void saveMember({ date, form, memberId, personId, knownPeople: known as never })
+            void saveMember({ date, form, memberId, personId, knownPeople: known })
           }}
         />
       ) : null}

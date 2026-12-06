@@ -22,6 +22,8 @@ export interface MemberSheetProps {
   onSave: (form: MemberForm, personId: string | undefined) => void
   onRemove: () => void
   onClose: () => void
+  /** Where a new team member's shift starts, when it is not the usual 6:00a. */
+  initialStart?: number
 }
 
 const blank: MemberForm = {
@@ -43,6 +45,7 @@ export function MemberSheet({
   onSave,
   onRemove,
   onClose,
+  initialStart,
 }: MemberSheetProps) {
   const [form, setForm] = useState<MemberForm>(
     member
@@ -56,7 +59,12 @@ export function MemberSheet({
           isTl: member.isTl,
           callOut: member.callOut,
         }
-      : blank,
+      : {
+          ...blank,
+          ...(initialStart === undefined
+            ? {}
+            : { startMin: initialStart, endMin: initialStart + SHIFT }),
+        },
   )
   const [personId, setPersonId] = useState<string | undefined>(member?.personId)
   const [errors, setErrors] = useState<MemberErrors>({})

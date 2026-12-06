@@ -1,5 +1,6 @@
 import { ConnectionMonitor, type ConnectionState, type TableName } from '@flexhub/shared'
 import { useEffect, useSyncExternalStore } from 'react'
+import { serverVersionSeen } from '../update'
 import { LocalDb } from './db'
 import { SyncEngine } from './engine'
 
@@ -7,7 +8,10 @@ const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
 let engine: SyncEngine | null = null
 const monitor = new ConnectionMonitor({
   url: `${protocol}://${location.host}/ws`,
-  onConnected: () => void engine?.onConnected(),
+  onConnected: (hello) => {
+    void engine?.onConnected()
+    serverVersionSeen(hello.version)
+  },
   onMessage: (data) => void engine?.onMessage(data),
 })
 let opening: Promise<SyncEngine | null> | null = null

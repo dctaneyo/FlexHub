@@ -120,6 +120,21 @@ describe('WebSocket /ws', () => {
     ws.close()
   })
 
+  it('tells a device which build of the app the server has', async () => {
+    const t = await testApp({ version: '1795000000000' })
+    const setup = await postJson(t.app, '/api/auth/setup', { pin: PIN, setupCode: SETUP_CODE })
+    const withVersion = serve({ fetch: t.app.fetch, port: 0 })
+    t.injectWebSocket(withVersion)
+    await new Promise<void>((resolve) => withVersion.once('listening', () => resolve()))
+    const where = (withVersion.address() as AddressInfo).port
+    const ws = new WebSocket(`ws://127.0.0.1:${where}/ws`, {
+      headers: { cookie: cookieFrom(setup) as string },
+    } as unknown as string[])
+    expect(await inbox(ws).next('hello')).toEqual({ type: 'hello', version: '1795000000000' })
+    ws.close()
+    withVersion.close()
+  })
+
   it('ignores malformed messages and keeps the connection usable', async () => {
     const ws = connect()
     const messages = inbox(ws)

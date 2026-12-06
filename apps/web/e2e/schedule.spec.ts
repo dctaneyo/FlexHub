@@ -27,6 +27,8 @@ const grid = {
     row({ gridName: 'Bock, Sam', employeeId: '8002' }),
     row({ gridName: 'Cole, Tia', employeeId: '8003' }),
     row({ gridName: 'Dunn, Lead', employeeId: '8004', badges: ['TL'], isTl: true }),
+    // Five hours: a break, and no meal.
+    row({ gridName: 'Park, Pat', employeeId: '8007', startMin: 600, endMin: 900 }),
   ],
 }
 
@@ -48,7 +50,7 @@ async function addTheTeam(page: Page) {
     .getByLabel('Photos of the daily grid')
     .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(canvas, 'base64') })
   await page.getByRole('button', { name: 'Read the grid' }).click()
-  await page.getByRole('button', { name: /^Add 4 to / }).click()
+  await page.getByRole('button', { name: /^Add 5 to / }).click()
   await expect(page.getByRole('button').filter({ hasText: 'Tia' })).toBeVisible()
 }
 const rowsOf = (page: Page, text: string) => page.getByRole('button').filter({ hasText: text })
@@ -58,16 +60,20 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
 }) => {
   await addTheTeam(page)
   await page.getByRole('link', { name: 'Schedule' }).click()
-  await expect(page.getByText('3 team members need a break or meal.')).toBeVisible()
+  await expect(page.getByText('4 team members need a break or meal.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Build schedule' }).click()
   await expect(page.getByText(/\d on break, \d on meal at most/)).toBeVisible()
-  await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(3)
+  await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(4)
   await expect(rowsOf(page, 'Meal, 30 min')).toHaveCount(3)
 
   // The team lead is named but gets nothing.
   await page.getByRole('radio', { name: 'By person' }).click()
   await expect(page.getByText('Team lead, no schedule needed')).toBeVisible()
+  // The length of each shift is shown with its times, meal included, and a short one says it has no meal.
+  await expect(page.getByText('6:00a to 2:30p (8.5 hrs)').first()).toBeVisible()
+  await expect(page.getByText('10:00a to 3:00p (5 hrs)')).toBeVisible()
+  await expect(page.getByText('Meal --- (under 6 hours)')).toBeVisible()
   await page.getByRole('radio', { name: 'By time' }).click()
 
   // A spike at 8:00 is avoided on a rebuild.
@@ -104,7 +110,10 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await page.getByLabel('Forecast SFS').fill('312')
   await page.getByLabel('Forecast SFS').blur()
   const table = page.getByRole('table')
-  await expect(table.getByRole('row')).toHaveCount(4) // header and the 3 team members, no lead
+  await expect(table.getByRole('row')).toHaveCount(5) // header and the 4 team members, no lead
+  const pat = table.getByRole('row').filter({ hasText: 'Pat' })
+  await expect(pat).toContainText('10a-3p (5 hrs)')
+  await expect(pat.getByRole('cell').last()).toHaveText('---')
   await expect(table.getByRole('rowheader', { name: 'Dunn' })).toHaveCount(0)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download PDF' }).click()
@@ -120,7 +129,7 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
 
   // Everything is on the device: it is all still there after a reload.
   await page.goto(`/schedule?day=${DAY}`)
-  await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(3)
+  await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(4)
   await expect(rowsOf(page, 'Kept')).toHaveCount(1)
   await page.getByRole('radio', { name: 'Plan' }).click()
   await expect(page.getByLabel('Forecast OPU')).toHaveValue('1240')

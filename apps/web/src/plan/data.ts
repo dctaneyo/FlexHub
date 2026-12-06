@@ -1,4 +1,4 @@
-import { skipReason, spikeWindows } from '@flexhub/shared'
+import { BREAK, MEAL, skipReason, spikeWindows } from '@flexhub/shared'
 import { parseIso } from '../design/date'
 import { formatTime } from '../design/time'
 import type { EntryRow, SpikeRow } from '../schedule/model'
@@ -6,9 +6,11 @@ import type { Member } from '../team/roster'
 
 export interface PlanRow {
   name: string
+  /** The scheduled length of the shift in hours, meal included: 8.5, 8, 7.75. */
+  length: string
   /** Grid style: 630a-3p */
   shift: string
-  /** 9:15, or "self" for someone who schedules their own, or empty. */
+  /** 9:15, "---" when the shift is too short to need one, or empty when it is not planned yet. */
   break: string
   meal: string
 }
@@ -18,6 +20,8 @@ export interface PlanData {
   forecastOpu: string
   forecastSfs: string
   rows: PlanRow[]
+  /** Team members who schedule their own breaks and meals. They are not on the sheet. */
+  selfScheduled: number
   spikes: Array<{ time: string; delta: string }>
   callOuts: string[]
 }
@@ -30,10 +34,18 @@ export function gridTime(minutes: number): string {
 /** A break or meal as written on the sheet: 9:15, with no a or p, as it is written by hand. */
 const sheetTime = (minutes: number) => formatTime(minutes).slice(0, -1)
 
+/** Hours between the shift's start and end, with the meal left in: 510 minutes is "8.5". */
+export function shiftLength(startMin: number, endMin: number): string {
+  return String(Math.round(((endMin - startMin) / 60) * 100) / 100)
+}
+
+/** What a short shift shows where a break or meal would go, so a blank means "not planned yet". */
+export const NOT_NEEDED = '---'
+
 /**
- * What goes on the Daily Plan. Everyone working who is not a team lead is listed in start order.
- * Team members who schedule themselves say so. Called-out team members go in the Call-Outs box
- * instead of the table.
+ * What goes on the Daily Plan, in start order. Team leads and call-outs are left off (call-outs
+ * have their own box), and so is anyone who schedules their own breaks and meals, which keeps
+ * the sheet to one page on most days. A shift too short for a break or a meal shows "---".
  */
 export function buildPlan(args: {
   date: string
@@ -44,19 +56,26 @@ export function buildPlan(args: {
   spikes: readonly SpikeRow[]
 }): PlanData {
   const rows: PlanRow[] = []
+  let selfScheduled = 0
   for (const m of [...args.members].sort(
     (a, b) => a.startMin - b.startMin || a.name.localeCompare(b.name),
   )) {
     if (m.isTl || m.callOut) continue
+    if (skipReason(m) === 'self-scheduled') {
+      selfScheduled++
+      continue
+    }
     const mine = args.entries.filter((e) => e.shiftId === m.id)
-    const reason = skipReason(m)
+    const length = m.endMin - m.startMin
     const at = (kind: 'break' | 'meal') => {
       const e = mine.find((x) => x.kind === kind)
       if (e) return sheetTime(e.startMin)
-      return reason === 'self-scheduled' ? 'self' : ''
+      const needed = length >= (kind === 'break' ? BREAK.minShift : MEAL.minShift)
+      return needed ? '' : NOT_NEEDED
     }
     rows.push({
       name: m.name,
+      length: shiftLength(m.startMin, m.endMin),
       shift: `${gridTime(m.startMin)}-${gridTime(m.endMin)}`,
       break: at('break'),
       meal: at('meal'),
@@ -67,6 +86,7 @@ export function buildPlan(args: {
     forecastOpu: args.forecastOpu,
     forecastSfs: args.forecastSfs,
     rows,
+    selfScheduled,
     spikes: spikeWindows(args.spikes).map((w) => ({
       time: formatTime(w.from),
       delta: `+${w.delta}`,

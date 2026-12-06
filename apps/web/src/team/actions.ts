@@ -13,7 +13,7 @@ export async function saveMember(args: {
   /** The person it belongs to, when editing or when picking someone seen before. */
   personId?: string
   /** People already known, to reuse one when the typed ID matches. */
-  knownPeople: ReadonlyArray<{ id: string; employeeId: string }>
+  knownPeople: ReadonlyArray<{ id: string; employeeId: string | null }>
 }): Promise<void> {
   const engine = await openEngine()
   if (!engine) throw new Error('This browser cannot store data on the device.')

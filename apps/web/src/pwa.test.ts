@@ -1,18 +1,33 @@
 import { describe, expect, it, vi } from 'vitest'
 import { setupPwa } from './pwa'
 
-function setup() {
+function setup(extra: { hardRefresh?: () => Promise<void>; now?: () => number } = {}) {
   const update = vi.fn(async () => {})
-  let handlers: { onNeedRefresh: () => void; onOfflineReady: () => void } | undefined
-  const register = vi.fn((options: { onNeedRefresh: () => void; onOfflineReady: () => void }) => {
+  const registrationUpdate = vi.fn(async () => {})
+  type Options = {
+    onNeedRefresh: () => void
+    onOfflineReady: () => void
+    onRegisteredSW?: (url: string, registration: ServiceWorkerRegistration | undefined) => void
+  }
+  let handlers: Options | undefined
+  const register = vi.fn((options: Options) => {
     handlers = options
     return update
   })
   const toast = vi.fn()
-  setupPwa({ register, toast })
-  return { register, toast, update, handlers: () => handlers as NonNullable<typeof handlers> }
+  const pwa = setupPwa({ register, toast, wait: async () => {}, ...extra })
+  handlers?.onRegisteredSW?.('/sw.js', {
+    update: registrationUpdate,
+  } as unknown as ServiceWorkerRegistration)
+  return {
+    pwa,
+    register,
+    toast,
+    update,
+    registrationUpdate,
+    handlers: () => handlers as NonNullable<typeof handlers>,
+  }
 }
-
 describe('setupPwa', () => {
   it('registers the service worker once', () => {
     const { register } = setup()
@@ -42,5 +57,48 @@ describe('setupPwa', () => {
     handlers().onNeedRefresh()
     toast.mock.calls[0]?.[0].onAction()
     expect(update).toHaveBeenCalledWith(true)
+  })
+
+  it('checks for a new version on request', async () => {
+    const { pwa, registrationUpdate } = setup()
+    await pwa.checkForUpdate()
+    expect(registrationUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not fail when the check cannot reach the server', async () => {
+    const { pwa, registrationUpdate } = setup()
+    registrationUpdate.mockRejectedValueOnce(new Error('offline'))
+    await expect(pwa.checkForUpdate()).resolves.toBeUndefined()
+  })
+
+  describe('when the server has a newer build', () => {
+    it('fetches it and shows the usual toast once the new version is waiting', async () => {
+      const { pwa, toast, handlers, registrationUpdate } = setup()
+      registrationUpdate.mockImplementationOnce(async () => handlers().onNeedRefresh())
+      await pwa.newerOnServer()
+      expect(registrationUpdate).toHaveBeenCalled()
+      expect(toast).toHaveBeenCalledTimes(1)
+    })
+
+    it('offers a clean reload when the new version never arrives, and uses it', async () => {
+      const hardRefresh = vi.fn(async () => {})
+      const { pwa, toast, update } = setup({ hardRefresh })
+      await pwa.newerOnServer()
+      expect(toast).toHaveBeenCalledTimes(1)
+      toast.mock.calls[0]?.[0].onAction()
+      expect(hardRefresh).toHaveBeenCalledTimes(1)
+      expect(update).not.toHaveBeenCalled()
+    })
+
+    it('does not nag: the reminder waits five minutes', async () => {
+      let time = 1_000_000
+      const { pwa, toast } = setup({ now: () => time })
+      await pwa.newerOnServer()
+      await pwa.newerOnServer()
+      expect(toast).toHaveBeenCalledTimes(1)
+      time += 5 * 60_000
+      await pwa.newerOnServer()
+      expect(toast).toHaveBeenCalledTimes(2)
+    })
   })
 })

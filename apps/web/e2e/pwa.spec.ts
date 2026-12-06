@@ -189,3 +189,45 @@ test.describe('working without a connection', () => {
     expect(health.body.status).toBe('ok')
   })
 })
+
+test.describe('staying current', () => {
+  test('the server reports its build, and a page that is behind says so without being closed', async ({
+    page,
+  }) => {
+    // Pretend the server has a build from the future, the way it does right after a deploy.
+    const newer = String(Date.now() + 86_400_000)
+    await page.routeWebSocket('**/ws', (ws) => {
+      const server = ws.connectToServer()
+      server.onMessage((message) => {
+        const text = String(message)
+        ws.send(text.includes('"hello"') ? JSON.stringify({ type: 'hello', version: newer }) : text)
+      })
+      ws.onMessage((message) => server.send(message))
+    })
+    await page.goto('/schedule')
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    // No restart, no reload: the app is open and the toast comes on its own.
+    const toast = page.getByText('A new version of FlexHub is ready')
+    await expect(toast).toBeVisible({ timeout: 20_000 })
+
+    // Its button gives a clean reload into the current build.
+    await page.evaluate(() => {
+      ;(window as unknown as { stale: boolean }).stale = true
+    })
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.getByRole('button', { name: 'Reload' }).click(),
+    ])
+    expect(
+      await page.evaluate(() => (window as unknown as { stale?: boolean }).stale ?? false),
+    ).toBe(false)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Schedule')
+  })
+
+  test('an up-to-date page stays quiet', async ({ page }) => {
+    await page.goto('/schedule')
+    await expect(page.locator('.fx-sync')).toHaveText('Synced')
+    await page.waitForTimeout(8000)
+    await expect(page.getByText('A new version of FlexHub is ready')).toHaveCount(0)
+  })
+})

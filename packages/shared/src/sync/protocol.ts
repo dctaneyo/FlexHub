@@ -44,7 +44,8 @@ export type ClientMessage =
   | { type: 'ping' }
 
 export type ServerMessage =
-  | { type: 'hello' }
+  /** `version` is the server's build of the web app, so a device can tell it is out of date. */
+  | { type: 'hello'; version?: string }
   | { type: 'ack'; applied: string[]; rejected: string[] }
   /**
    * Rows that changed. A reply to `sync` is a page of the catch-up: `upTo` is the position to
@@ -106,7 +107,9 @@ export function parseServerMessage(raw: string): ServerMessage | null {
   if (!isObject(value)) return null
   switch (value.type) {
     case 'hello':
-      return { type: 'hello' }
+      return typeof value.version === 'string'
+        ? { type: 'hello', version: value.version }
+        : { type: 'hello' }
     case 'pong':
       return { type: 'pong' }
     case 'ack':

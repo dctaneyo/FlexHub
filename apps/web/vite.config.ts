@@ -1,12 +1,26 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
 const serverTarget = 'http://localhost:3000'
+// One number per build. The page carries it and the server reports it, so a page can tell it is old.
+const buildId = String(Date.now())
+const dist = fileURLToPath(new URL('./dist', import.meta.url))
 
 export default defineConfig({
+  define: { __BUILD_ID__: JSON.stringify(buildId) },
   plugins: [
     react(),
+    {
+      name: 'flexhub-version',
+      apply: 'build',
+      writeBundle() {
+        mkdirSync(dist, { recursive: true })
+        writeFileSync(`${dist}/version.json`, JSON.stringify({ id: buildId }))
+      },
+    },
     VitePWA({
       // Ask before swapping in a new version, so nobody is surprised mid-shift.
       registerType: 'prompt',

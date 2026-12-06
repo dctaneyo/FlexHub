@@ -103,3 +103,67 @@ test('timers keep their place across a reload', async ({ page }) => {
   await expect(page.getByRole('timer')).not.toHaveText('0:00')
   await expect(page.getByRole('timer')).not.toHaveText('0:01')
 })
+
+test('today, shows who is on shift now, keeps the rest one tap away, and adds a last-minute team member', async ({
+  page,
+}) => {
+  // 7:00 on a day of its own, by the device's clock.
+  const today = '2031-05-08'
+  await page.clock.install({ time: new Date(2031, 4, 8, 7, 0, 0) })
+  const rows = [
+    row({ gridName: 'Alva, Ren', employeeId: '9201', startMin: 360, endMin: 870 }),
+    row({ gridName: 'Lowe, Lee', employeeId: '9202', startMin: 840, endMin: 1350 }),
+    row({ gridName: 'Dunn, Lead', employeeId: '9204', badges: ['TL'], isTl: true }),
+  ]
+  await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
+  await page.route('**/api/import/grid', (route) =>
+    route.fulfill({ json: { gridDate: today, notes: [], rows, model: 'test' } }),
+  )
+  await page.goto('/team')
+  await page.getByRole('button', { name: 'Import from photos' }).click()
+  const jpeg = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 20
+    c.height = 20
+    c.getContext('2d')?.fillRect(0, 0, 10, 10)
+    return c.toDataURL('image/jpeg').split(',')[1] as string
+  })
+  await page
+    .getByLabel('Photos of the daily grid')
+    .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+  await page.getByRole('button', { name: 'Read the grid' }).click()
+  await page.getByRole('button', { name: /^Add 3 to / }).click()
+  await expect(page.getByRole('button').filter({ hasText: 'Lee' })).toBeVisible()
+  await page.getByRole('link', { name: 'Batches' }).click()
+
+  // Ren is on shift; Lee starts at 2:00p, so is not listed until asked for.
+  await expect(page.getByRole('heading', { name: 'On shift now' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start timer for Ren' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start timer for Lee' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show 1 not on shift now' }).click()
+  await expect(page.getByText('2:00p to 10:30p')).toBeVisible()
+  // Someone who comes in early can still be timed.
+  await page.getByRole('button', { name: 'Start timer for Lee' }).click()
+  await expect(page.getByText('2 timing').or(page.getByText('1 timing'))).toBeVisible()
+
+  // Support from another work center, or a pickup shift, is added on the spot, starting now.
+  await page.getByRole('button', { name: 'Add team member' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Pickup, Jo')
+  await expect(page.getByRole('button', { name: 'Starts' })).toContainText('7:00a')
+  await page.getByRole('button', { name: 'Add to day' }).click()
+  await expect(page.getByText('Added Pickup, Jo to the day')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start timer for Jo' })).toBeVisible()
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+
+  // At 2:30p Ren's shift ends, and Ren moves to the others without anyone touching the screen.
+  await expect(page.getByRole('button', { name: 'Start timer for Ren' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /not on shift now|Hide the others/ })).toHaveCount(
+    0,
+  )
+  await page.clock.runFor('07:30:00')
+  await expect(page.getByRole('button', { name: 'Hide the others' })).toBeVisible()
+  await page.getByRole('button', { name: 'Hide the others' }).click()
+  await expect(page.getByRole('button', { name: 'Start timer for Ren' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Show 1 not on shift now' })).toBeVisible()
+})

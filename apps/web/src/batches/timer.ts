@@ -56,3 +56,23 @@ export function summaryFor(batches: readonly Batch[]): { count: number; lastMs: 
   const last = done[0]
   return { count: done.length, lastMs: last ? elapsedMs(last, 0) : null }
 }
+
+/** A team member counts as on duty this long before their shift starts, in case they come in early. */
+export const EARLY_MINUTES = 15
+
+/**
+ * How many minutes into the selected day it is now, by the device's clock. Null when the day is
+ * not today or last night's (a future day, or one more than a day gone), where "on shift now"
+ * means nothing and everyone should be listed.
+ */
+export function minutesIntoDay(date: string, now: number): number | null {
+  const [y, m, d] = date.split('-').map(Number)
+  if (!y || !m || !d) return null
+  const minutes = Math.floor((now - new Date(y, m - 1, d).getTime()) / 60_000)
+  return minutes >= 0 && minutes < 2 * 1440 ? minutes : null
+}
+
+/** Whether a shift is under way now, allowing for coming in a little early. */
+export function onDuty(shift: { startMin: number; endMin: number }, minutesNow: number): boolean {
+  return minutesNow >= shift.startMin - EARLY_MINUTES && minutesNow < shift.endMin
+}

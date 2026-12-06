@@ -46,7 +46,7 @@ async function fillPage(
   put('Todays_Date', formatPlanDate(data.date), 8)
   page.rows.forEach((row, i) => {
     const n = i + 1
-    put(`TM_Name_${n}`, row.name, 7)
+    put(`TM_Name_${n}`, `${row.name} (${row.length})`, 7)
     put(`Shift_${n}`, row.shift, 6.5)
     if (row.break) put(`Break_${n}`, row.break, 6.5)
     if (row.meal) put(`Meal_${n}`, row.meal, 6.5)

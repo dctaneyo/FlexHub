@@ -18,7 +18,7 @@ export interface ConnectionMonitorOptions {
   /** Every message except the server's greeting. */
   onMessage?: (data: string) => void
   /** The server greeted us: the connection is usable. Fires on every (re)connect. */
-  onConnected?: () => void
+  onConnected?: (hello: { version?: string }) => void
 }
 
 /**
@@ -39,7 +39,7 @@ export class ConnectionMonitor {
   private readonly baseDelayMs: number
   private readonly maxDelayMs: number
   private readonly onMessage?: (data: string) => void
-  private readonly onConnected?: () => void
+  private readonly onConnected?: (hello: { version?: string }) => void
 
   constructor(options: ConnectionMonitorOptions) {
     this.url = options.url
@@ -111,10 +111,11 @@ export class ConnectionMonitor {
     this.socket = socket
     socket.onmessage = (event) => {
       if (this.socket !== socket) return
-      if (isHello(event.data)) {
+      const hello = parseHello(event.data)
+      if (hello) {
         this.attempts = 0
         this.setState('connected')
-        this.onConnected?.()
+        this.onConnected?.(hello)
       } else if (typeof event.data === 'string') {
         this.onMessage?.(event.data)
       }
@@ -165,11 +166,13 @@ export class ConnectionMonitor {
   }
 }
 
-function isHello(data: unknown): boolean {
-  if (typeof data !== 'string') return false
+function parseHello(data: unknown): { version?: string } | null {
+  if (typeof data !== 'string') return null
   try {
-    return (JSON.parse(data) as { type?: unknown }).type === 'hello'
+    const value = JSON.parse(data) as { type?: unknown; version?: unknown }
+    if (value.type !== 'hello') return null
+    return typeof value.version === 'string' ? { version: value.version } : {}
   } catch {
-    return false
+    return null
   }
 }

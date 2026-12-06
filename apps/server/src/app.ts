@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { APP_NAME, type HealthResponse, type ServerMessage } from '@flexhub/shared'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { createNodeWebSocket } from '@hono/node-ws'
@@ -19,6 +21,8 @@ export interface AppConfig {
   /** Mark the session cookie Secure. True whenever the app is served over HTTPS. */
   secureCookies?: boolean
   now?: () => number
+  /** The build of the web app being served. Read from the web root when not given. */
+  version?: string
   /** Absolute path to the built web app. When omitted, only the API is served. */
   webRoot?: string
 }
@@ -36,7 +40,20 @@ async function databaseIsUp(db: Db): Promise<boolean> {
   }
 }
 
+/** The id the web build wrote to version.json, or undefined when running without a build. */
+function readVersion(webRoot: string | undefined): string | undefined {
+  if (!webRoot) return undefined
+  try {
+    const id = (JSON.parse(readFileSync(join(webRoot, 'version.json'), 'utf8')) as { id?: unknown })
+      .id
+    return typeof id === 'string' ? id : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function createApp(config: AppConfig) {
+  const version = config.version ?? readVersion(config.webRoot)
   const auth = {
     db: config.db,
     setupCode: config.setupCode,
@@ -75,7 +92,7 @@ export function createApp(config: AppConfig) {
         onOpen(_event, ws) {
           const reply = (message: ServerMessage) => send(ws, message)
           session = syncSession({ db: config.db, hub, userId }, reply)
-          reply({ type: 'hello' })
+          reply(version ? { type: 'hello', version } : { type: 'hello' })
         },
         onMessage(event) {
           session?.message(String(event.data))

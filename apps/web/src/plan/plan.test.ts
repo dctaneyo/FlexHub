@@ -4,7 +4,7 @@ import { PDFDocument } from '@cantoo/pdf-lib'
 import { describe, expect, it } from 'vitest'
 import type { EntryRow, SpikeRow } from '../schedule/model'
 import type { Member } from '../team/roster'
-import { buildPlan, formatPlanDate, gridTime, type PlanData } from './data'
+import { buildPlan, formatPlanDate, gridTime, type PlanData, shiftLength } from './data'
 import { fillPlan, pdfSafe } from './pdf'
 
 const template = new Uint8Array(
@@ -55,6 +55,18 @@ describe('gridTime', () => {
   })
 })
 
+describe('shiftLength', () => {
+  it('counts the whole scheduled shift, meal included', () => {
+    expect([510, 480, 465, 315, 240].map((m) => shiftLength(0, m))).toEqual([
+      '8.5',
+      '8',
+      '7.75',
+      '5.25',
+      '4',
+    ])
+  })
+})
+
 describe('buildPlan', () => {
   const members = [
     member('c', 'Cole', 600, 1080),
@@ -62,7 +74,9 @@ describe('buildPlan', () => {
     member('tl', 'Lead', 300, 900, { isTl: true }),
     member('out', 'Out', 360, 870, { callOut: true }),
     member('early', 'Early', 120, 600),
+    member('late', 'Late', 1320, 1700),
     member('short', 'Short', 600, 720),
+    member('five', 'Five', 600, 900),
   ]
   const spikes: SpikeRow[] = [{ id: 's', startMin: 600, delta: 15 }]
   const plan = buildPlan({
@@ -70,17 +84,32 @@ describe('buildPlan', () => {
     forecastOpu: '1200',
     forecastSfs: '300',
     members,
-    entries: [entry('a', 'break', 480), entry('a', 'meal', 600), entry('c', 'break', 720)],
+    entries: [
+      entry('a', 'break', 480),
+      entry('a', 'meal', 600),
+      entry('c', 'break', 720),
+      entry('five', 'break', 700),
+    ],
     spikes,
   })
-  it('lists everyone but team leads and call-outs, earliest first', () => {
-    expect(plan.rows.map((r) => r.name)).toEqual(['Early', 'Alva', 'Cole', 'Short'])
+  it('lists the team in start order, without leads, call-outs or anyone who schedules themselves', () => {
+    expect(plan.rows.map((r) => r.name)).toEqual(['Alva', 'Cole', 'Five', 'Short'])
+    expect(plan.selfScheduled).toBe(2)
   })
-  it('shows break and meal times, "self" for those who schedule themselves, and blanks otherwise', () => {
-    expect(plan.rows[1]).toEqual({ name: 'Alva', shift: '6a-230p', break: '8:00', meal: '10:00' })
-    expect(plan.rows[0]).toMatchObject({ break: 'self', meal: 'self' })
-    expect(plan.rows[2]).toMatchObject({ break: '12:00', meal: '' })
-    expect(plan.rows[3]).toMatchObject({ break: '', meal: '' })
+  it('gives each shift its length, with the meal left in', () => {
+    expect(plan.rows.map((r) => r.length)).toEqual(['8.5', '8', '5', '2'])
+  })
+  it('shows times, a blank when not planned yet, and --- where the shift is too short to need one', () => {
+    expect(plan.rows[0]).toEqual({
+      name: 'Alva',
+      length: '8.5',
+      shift: '6a-230p',
+      break: '8:00',
+      meal: '10:00',
+    })
+    expect(plan.rows[1]).toMatchObject({ break: '12:00', meal: '' })
+    expect(plan.rows[2]).toMatchObject({ break: '11:40', meal: '---' })
+    expect(plan.rows[3]).toMatchObject({ break: '---', meal: '---' })
   })
   it('names the spikes and the call-outs', () => {
     expect(plan.spikes).toEqual([{ time: '10:00a', delta: '+15' }])
@@ -103,6 +132,7 @@ describe('fillPlan', () => {
   const rows = (n: number) =>
     Array.from({ length: n }, (_, i) => ({
       name: `Person ${i + 1}`,
+      length: '8.5',
       shift: '6a-230p',
       break: '8:00',
       meal: '10:00',
@@ -112,6 +142,7 @@ describe('fillPlan', () => {
     forecastOpu: '1200',
     forecastSfs: '300',
     rows: rows(n),
+    selfScheduled: 0,
     spikes: [{ time: '10:00a', delta: '+15' }],
     callOuts: ['Out'],
   })
@@ -121,7 +152,7 @@ describe('fillPlan', () => {
     const form = (await PDFDocument.load(bytes)).getForm()
     expect(form.getTextField('Todays_Date').getText()).toBe('Tue, 12/1/2026')
     expect(form.getTextField('Forecast_OPU').getText()).toBe('1200')
-    expect(form.getTextField('TM_Name_3').getText()).toBe('Person 3')
+    expect(form.getTextField('TM_Name_3').getText()).toBe('Person 3 (8.5)')
     expect(form.getTextField('Break_1').getText()).toBe('8:00')
     expect(form.getTextField('Spike_Time_C2_R1').getText()).toBe('+15')
     expect(form.getTextField('CallOut_1').getText()).toBe('Out')
@@ -143,7 +174,13 @@ describe('fillPlan', () => {
     const big: PlanData = {
       ...data(1),
       rows: [
-        { name: 'Wolfeschlegelstein Maximilian', shift: '1030a-7p', break: '12:45', meal: '10:30' },
+        {
+          name: 'Wolfeschlegelstein Maximilian',
+          length: '8.5',
+          shift: '1030a-7p',
+          break: '12:45',
+          meal: '10:30',
+        },
       ],
       spikes: Array.from({ length: 9 }, (_, i) => ({ time: `${i + 1}:00a`, delta: '+5' })),
       callOuts: Array.from({ length: 11 }, (_, i) => `Person ${i}`),
