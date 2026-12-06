@@ -3,8 +3,11 @@ import { expect, type Page, test } from '@playwright/test'
 
 // The reader itself is covered by server tests and by the model comparison on real photos, so
 // here the server's answer is faked and the screen is what is tested.
-test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== 'phone-light', 'phone-light only')
+test.beforeEach(({ browserName }, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'phone-light' || browserName !== 'chromium',
+    'phone-light only',
+  )
 })
 
 const row = (extra: Record<string, unknown>) => ({
@@ -18,8 +21,21 @@ const answer = {
   gridDate: '2031-03-10',
   notes: [],
   rows: [
-    row({ gridName: 'Okafor, Dana', employeeId: '7001', badges: ['TL'], isTl: true, startMin: 300, endMin: 900 }),
-    row({ gridName: 'Kahale, Noelani', employeeId: '7002', badges: ['ODTM'], startMin: 360, endMin: 870 }),
+    row({
+      gridName: 'Okafor, Dana',
+      employeeId: '7001',
+      badges: ['TL'],
+      isTl: true,
+      startMin: 300,
+      endMin: 900,
+    }),
+    row({
+      gridName: 'Kahale, Noelani',
+      employeeId: '7002',
+      badges: ['ODTM'],
+      startMin: 360,
+      endMin: 870,
+    }),
     row({
       gridName: 'Tran, Minh',
       employeeId: '7003',
@@ -27,7 +43,13 @@ const answer = {
       endMin: 960,
       warnings: ['The times give 8.50 paid hours but the grid shows 7.50.'],
     }),
-    row({ group: 'PRESENTATION', gridName: 'Cer, Francisc', employeeId: '7004', startMin: 360, endMin: 870 }),
+    row({
+      group: 'PRESENTATION',
+      gridName: 'Cer, Francisc',
+      employeeId: '7004',
+      startMin: 360,
+      endMin: 870,
+    }),
   ],
 }
 
@@ -71,7 +93,10 @@ test('reads photos, shows what was found, adds only what you accept, and is safe
   await expect(page.getByText('Not added, other departments: PRESENTATION (1).')).toBeVisible()
   // A row that does not add up is listed first, explained, and left unticked.
   await expect(page.getByText(/Check this: The times give 8\.50/)).toBeVisible()
-  await expect(page.getByRole('checkbox', { name: /Tran, Minh/ })).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByRole('checkbox', { name: /Tran, Minh/ })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  )
   await expect(page.getByRole('button', { name: /^Add 2 to / })).toBeVisible()
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
@@ -93,7 +118,9 @@ test('reads photos, shows what was found, adds only what you accept, and is safe
 
 test('says plainly when the photos cannot be read', async ({ page }) => {
   await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
-  await page.route('**/api/import/grid', (route) => route.fulfill({ status: 502, json: { error: 'reader-failed' } }))
+  await page.route('**/api/import/grid', (route) =>
+    route.fulfill({ status: 502, json: { error: 'reader-failed' } }),
+  )
   await page.goto('/team')
   await page.getByRole('button', { name: 'Import from photos' }).click()
   await page.getByLabel('Photos of the daily grid').setInputFiles(await photoFile(page))

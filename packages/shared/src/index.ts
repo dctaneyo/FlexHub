@@ -10,6 +10,7 @@ export interface HealthResponse {
 
 export * from './gridImport'
 export * from './names'
+export * from './schedule'
 export * from './sync/connection'
 export * from './sync/hlc'
 export * from './sync/merge'
