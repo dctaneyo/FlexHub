@@ -20,6 +20,36 @@ async function settle(page: Page) {
   await page.waitForFunction(() => document.getAnimations().length === 0)
 }
 
+/** Makes the current screen taller than the viewport so there is something to scroll. */
+async function fillWithContent(page: Page) {
+  await page.evaluate(() => {
+    const filler = document.createElement('div')
+    filler.style.height = '3000px'
+    document.querySelector('.fx-shell__content')?.appendChild(filler)
+  })
+}
+
+/** Where the header and navigation sit. They must never move. */
+async function frameBoxes(page: Page) {
+  return page.evaluate(() => {
+    const box = (el: Element | null) => {
+      const r = el?.getBoundingClientRect()
+      return r
+        ? {
+            x: Math.round(r.x),
+            y: Math.round(r.y),
+            w: Math.round(r.width),
+            h: Math.round(r.height),
+          }
+        : null
+    }
+    return {
+      header: box(document.querySelector('.fx-shell__header')),
+      nav: box(document.querySelector('.fx-tabs')),
+    }
+  })
+}
+
 async function ready(page: Page, path = '/schedule') {
   await page.goto(path)
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
@@ -68,17 +98,116 @@ test.describe('navigation layout', () => {
     }
   })
 
-  test('the header stays in view while content scrolls', async ({ page }) => {
+  test('the page itself never scrolls: only the content between the header and tab bar does', async ({
+    page,
+  }) => {
     await ready(page)
-    await page.evaluate(() => {
-      const filler = document.createElement('div')
-      filler.style.height = '3000px'
-      document.querySelector('.fx-shell__content')?.appendChild(filler)
+    await fillWithContent(page)
+    const state = await page.evaluate(() => {
+      const root = document.documentElement
+      const main = document.getElementById('main') as HTMLElement
+      return {
+        pageOverflow: root.scrollHeight - root.clientHeight,
+        contentOverflow: main.scrollHeight - main.clientHeight,
+        mainScrolls: getComputedStyle(main).overflowY,
+      }
     })
-    await page.mouse.wheel(0, 1200)
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
-    const header = await page.getByRole('banner').boundingBox()
-    expect(Math.round(header?.y ?? -1)).toBe(0)
+    expect(state.pageOverflow).toBeLessThanOrEqual(0)
+    expect(state.contentOverflow).toBeGreaterThan(500)
+    expect(state.mainScrolls).toBe('auto')
+  })
+
+  test('the header and tab bar stay exactly where they are while content scrolls', async ({
+    page,
+  }) => {
+    await ready(page)
+    await fillWithContent(page)
+    const before = await frameBoxes(page)
+    await page.locator('#main').evaluate((el) => el.scrollTo({ top: 99999 }))
+    await expect
+      .poll(() => page.locator('#main').evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(500)
+    expect(await frameBoxes(page)).toEqual(before)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
+  test('pulling down or dragging past either end moves nothing on the page', async ({ page }) => {
+    await ready(page)
+    await fillWithContent(page)
+    const before = await frameBoxes(page)
+    const main = (await page.locator('#main').boundingBox()) as {
+      x: number
+      y: number
+      width: number
+      height: number
+    }
+    const x = Math.round(main.x + main.width / 2)
+    const y = Math.round(main.y + main.height / 2)
+    const client = await page.context().newCDPSession(page)
+    const drag = (yDistance: number) =>
+      client.send('Input.synthesizeScrollGesture', {
+        x,
+        y,
+        yDistance,
+        gestureSourceType: 'touch',
+        speed: 1500,
+      })
+
+    // Pull down hard at the very top, the gesture that refreshes the page.
+    await drag(600)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    expect(await frameBoxes(page)).toEqual(before)
+    // Then to the bottom and keep pushing past it.
+    await page.locator('#main').evaluate((el) => el.scrollTo({ top: 99999 }))
+    await drag(-600)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    expect(await frameBoxes(page)).toEqual(before)
+    expect(await page.evaluate(() => window.visualViewport?.offsetTop ?? 0)).toBe(0)
+  })
+
+  test('a real touch swipe scrolls the content, not the page', async ({ page }) => {
+    await ready(page)
+    await fillWithContent(page)
+    const main = (await page.locator('#main').boundingBox()) as {
+      x: number
+      y: number
+      width: number
+      height: number
+    }
+    const client = await page.context().newCDPSession(page)
+    await client.send('Input.synthesizeScrollGesture', {
+      x: Math.round(main.x + main.width / 2),
+      y: Math.round(main.y + main.height / 2),
+      yDistance: -300,
+      gestureSourceType: 'touch',
+      speed: 800,
+    })
+    await expect
+      .poll(() => page.locator('#main').evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(100)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
+  test('the browser is told not to refresh or bounce the page', async ({ page }) => {
+    await ready(page)
+    const rules = await page.evaluate(() => ({
+      html: getComputedStyle(document.documentElement).overscrollBehaviorY,
+      body: getComputedStyle(document.body).overscrollBehaviorY,
+      main: getComputedStyle(document.getElementById('main') as HTMLElement).overscrollBehaviorY,
+    }))
+    expect(rules).toEqual({ html: 'none', body: 'none', main: 'contain' })
+  })
+
+  test('opening another screen starts it at the top', async ({ page }) => {
+    await ready(page)
+    await fillWithContent(page)
+    await page.locator('#main').evaluate((el) => el.scrollTo({ top: 400 }))
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Notes' })
+      .click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Notes')
+    expect(await page.locator('#main').evaluate((el) => el.scrollTop)).toBe(0)
   })
 })
 

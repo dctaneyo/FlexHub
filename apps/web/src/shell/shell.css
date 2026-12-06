@@ -36,15 +36,15 @@
       "header"
       "main"
       "nav";
-    grid-template-rows: auto 1fr auto;
-    min-height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    /* A fixed frame: the page never scrolls, only the content area does, so the header and
+       tab bar cannot be dragged or bounced out of place. */
+    height: 100dvh;
+    overflow: hidden;
   }
 
   .fx-shell__header {
     grid-area: header;
-    position: sticky;
-    top: 0;
-    z-index: 10;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -65,6 +65,11 @@
   .fx-shell__main {
     grid-area: main;
     min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    /* Scrolling stops at the ends instead of passing to the page, so nothing refreshes or bounces. */
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
     padding: var(--space-6) calc(var(--space-4) + env(safe-area-inset-right)) var(--space-8)
       calc(var(--space-4) + env(safe-area-inset-left));
     outline: none;
@@ -78,9 +83,6 @@
 
   .fx-tabs {
     grid-area: nav;
-    position: sticky;
-    bottom: 0;
-    z-index: 10;
     display: flex;
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     border-top: var(--hairline) solid var(--rule);
@@ -140,12 +142,8 @@
     }
 
     .fx-tabs {
-      position: sticky;
-      top: 0;
-      bottom: auto;
       flex-direction: column;
-      align-self: start;
-      height: 100dvh;
+      align-self: stretch;
       padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
       border-top: 0;
       border-right: var(--hairline) solid var(--rule);

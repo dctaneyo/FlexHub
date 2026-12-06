@@ -10,6 +10,13 @@
     text-size-adjust: 100%;
   }
 
+  /* No pull-to-refresh and no rubber-band bounce on the page itself (iOS Safari and Android
+     Chrome both honor this). The app frame also keeps the page from scrolling at all. */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
   body {
     margin: 0;
     min-height: 100dvh;

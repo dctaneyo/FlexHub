@@ -65,6 +65,8 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     else window.history.pushState(null, '', to)
     setPath(normalizePath(to))
     window.scrollTo(0, 0)
+    // The app scrolls inside its content area, so a new screen must start at the top of that.
+    document.getElementById('main')?.scrollTo({ top: 0 })
   }, [])
 
   const value = useMemo(() => ({ path, navigate }), [path, navigate])
