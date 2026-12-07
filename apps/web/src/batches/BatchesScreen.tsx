@@ -188,154 +188,158 @@ export function BatchesScreen() {
         />
       ) : (
         <>
-          <Segmented
-            label="Batches view"
-            value={view}
-            onChange={setView}
-            fullWidth
-            options={[
-              { value: 'list', label: 'List' },
-              { value: 'grid', label: 'Grid' },
-            ]}
-          />
-          {view === 'grid' ? (
-            <GridView
-              tiles={gridTiles}
-              others={others}
-              running={runningById}
-              showOthers={showOthers}
-              onToggleOthers={() => setShowOthers((open) => !open)}
-              onAdd={() => setAdding(true)}
-              onStart={(m) => void start(m)}
-              onStop={(info) => void stop(info.member, info.ids, info.ms)}
-              onEarlier={(info) => {
-                const r = runningById.get(info.member.id)
-                if (r) void shiftStart(r.batchId, r.startedAt, -60_000)
-              }}
-              onLater={(info) => {
-                const r = runningById.get(info.member.id)
-                if (r) void shiftStart(r.batchId, r.startedAt, 60_000)
-              }}
-              onDiscard={discard}
+          <div className="fx-batches__main">
+            <Segmented
+              label="Batches view"
+              value={view}
+              onChange={setView}
+              fullWidth
+              options={[
+                { value: 'list', label: 'List' },
+                { value: 'grid', label: 'Grid' },
+              ]}
             />
-          ) : (
-            <>
-              <section className="fx-batches__section" aria-labelledby="running-h">
-                <Text as="h2" variant="title3" id="running-h">
-                  {running.length === 0 ? 'Nobody is timing a batch' : `${running.length} timing`}
-                </Text>
-                <ul className="fx-batches__list">
-                  {running.map(({ member, ids, batch, ms }) => {
-                    const status = statusOf(ms)
-                    return (
-                      <li key={member.id} className="fx-batches__row" data-status={status}>
-                        <div className="fx-batches__who">
-                          <Text as="strong" variant="lead">
-                            {member.name}
-                          </Text>
-                          {STATUS_WORD[status] ? (
-                            <Tag tone={status === 'over' ? 'over' : 'watch'}>
-                              {STATUS_WORD[status]}
-                            </Tag>
-                          ) : null}
-                        </div>
-                        <Text
-                          as="span"
-                          variant="title2"
-                          data
-                          role="timer"
-                          className="fx-batches__clock"
-                        >
-                          {formatElapsed(ms)}
-                        </Text>
-                        <Button
-                          variant="primary"
-                          aria-label={`Stop timer for ${member.name}`}
-                          onClick={() => void stop(member, ids, ms)}
-                        >
-                          Stop
-                        </Button>
-                        <Menu
-                          label={`More for ${member.name}`}
-                          items={[
-                            {
-                              label: 'Started a minute earlier',
-                              onSelect: () => void shiftStart(batch.id, batch.startedAt, -60_000),
-                            },
-                            {
-                              label: 'Started a minute later',
-                              onSelect: () => void shiftStart(batch.id, batch.startedAt, 60_000),
-                            },
-                            {
-                              label: 'Discard this timer',
-                              destructive: true,
-                              onSelect: () => {
-                                for (const id of ids) void discardBatch(id)
-                                toast({
-                                  message: `Discarded the timer for ${member.name}`,
-                                  actionLabel: 'Undo',
-                                  onAction: () => {
-                                    for (const id of ids) void restoreBatch(id)
-                                  },
-                                })
-                              },
-                            },
-                          ]}
-                        />
-                        <Rule className="fx-batches__rule" />
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-
-              <section className="fx-batches__section" aria-labelledby="idle-h">
-                <Text as="h2" variant="title3" id="idle-h">
-                  {dutyMode ? 'On shift now' : 'Not timing'}
-                </Text>
-                {nowOnShift.length === 0 ? (
-                  <Text tone="graphite">
-                    {dutyMode
-                      ? 'Nobody else is on shift right now.'
-                      : 'Everyone is timing a batch.'}
+            {view === 'grid' ? (
+              <GridView
+                tiles={gridTiles}
+                others={others}
+                running={runningById}
+                showOthers={showOthers}
+                onToggleOthers={() => setShowOthers((open) => !open)}
+                onAdd={() => setAdding(true)}
+                onStart={(m) => void start(m)}
+                onStop={(info) => void stop(info.member, info.ids, info.ms)}
+                onEarlier={(info) => {
+                  const r = runningById.get(info.member.id)
+                  if (r) void shiftStart(r.batchId, r.startedAt, -60_000)
+                }}
+                onLater={(info) => {
+                  const r = runningById.get(info.member.id)
+                  if (r) void shiftStart(r.batchId, r.startedAt, 60_000)
+                }}
+                onDiscard={discard}
+              />
+            ) : (
+              <>
+                <section className="fx-batches__section" aria-labelledby="running-h">
+                  <Text as="h2" variant="title3" id="running-h">
+                    {running.length === 0 ? 'Nobody is timing a batch' : `${running.length} timing`}
                   </Text>
-                ) : (
-                  <IdleList members={nowOnShift} byMember={byMember} date={date} />
-                )}
-                <div className="fx-batches__more">
-                  <Button icon="plus" onClick={() => setAdding(true)}>
-                    Add team member
-                  </Button>
-                  {others.length > 0 ? (
-                    <Button variant="quiet" onClick={() => setShowOthers((open) => !open)}>
-                      {showOthers ? 'Hide the others' : `Show ${others.length} not on shift now`}
+                  <ul className="fx-batches__list">
+                    {running.map(({ member, ids, batch, ms }) => {
+                      const status = statusOf(ms)
+                      return (
+                        <li key={member.id} className="fx-batches__row" data-status={status}>
+                          <div className="fx-batches__who">
+                            <Text as="strong" variant="lead">
+                              {member.name}
+                            </Text>
+                            {STATUS_WORD[status] ? (
+                              <Tag tone={status === 'over' ? 'over' : 'watch'}>
+                                {STATUS_WORD[status]}
+                              </Tag>
+                            ) : null}
+                          </div>
+                          <Text
+                            as="span"
+                            variant="title2"
+                            data
+                            role="timer"
+                            className="fx-batches__clock"
+                          >
+                            {formatElapsed(ms)}
+                          </Text>
+                          <Button
+                            variant="primary"
+                            aria-label={`Stop timer for ${member.name}`}
+                            onClick={() => void stop(member, ids, ms)}
+                          >
+                            Stop
+                          </Button>
+                          <Menu
+                            label={`More for ${member.name}`}
+                            items={[
+                              {
+                                label: 'Started a minute earlier',
+                                onSelect: () => void shiftStart(batch.id, batch.startedAt, -60_000),
+                              },
+                              {
+                                label: 'Started a minute later',
+                                onSelect: () => void shiftStart(batch.id, batch.startedAt, 60_000),
+                              },
+                              {
+                                label: 'Discard this timer',
+                                destructive: true,
+                                onSelect: () => {
+                                  for (const id of ids) void discardBatch(id)
+                                  toast({
+                                    message: `Discarded the timer for ${member.name}`,
+                                    actionLabel: 'Undo',
+                                    onAction: () => {
+                                      for (const id of ids) void restoreBatch(id)
+                                    },
+                                  })
+                                },
+                              },
+                            ]}
+                          />
+                          <Rule className="fx-batches__rule" />
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
+
+                <section className="fx-batches__section" aria-labelledby="idle-h">
+                  <Text as="h2" variant="title3" id="idle-h">
+                    {dutyMode ? 'On shift now' : 'Not timing'}
+                  </Text>
+                  {nowOnShift.length === 0 ? (
+                    <Text tone="graphite">
+                      {dutyMode
+                        ? 'Nobody else is on shift right now.'
+                        : 'Everyone is timing a batch.'}
+                    </Text>
+                  ) : (
+                    <IdleList members={nowOnShift} byMember={byMember} date={date} />
+                  )}
+                  <div className="fx-batches__more">
+                    <Button icon="plus" onClick={() => setAdding(true)}>
+                      Add team member
                     </Button>
+                    {others.length > 0 ? (
+                      <Button variant="quiet" onClick={() => setShowOthers((open) => !open)}>
+                        {showOthers ? 'Hide the others' : `Show ${others.length} not on shift now`}
+                      </Button>
+                    ) : null}
+                  </div>
+                  {showOthers && others.length > 0 ? (
+                    <IdleList members={others} byMember={byMember} date={date} />
                   ) : null}
-                </div>
-                {showOthers && others.length > 0 ? (
-                  <IdleList members={others} byMember={byMember} date={date} />
-                ) : null}
-              </section>
-            </>
-          )}
+                </section>
+              </>
+            )}
+          </div>
         </>
       )}
 
       {ready && crew.length > 0 ? (
-        <BatchLog
-          log={log}
-          onSetMinutes={(entry, minutes) =>
-            void setBatchMinutes(entry.id, entry.startedAt, minutes)
-          }
-          onDelete={(entry, who) => {
-            void discardBatch(entry.id)
-            toast({
-              message: `Deleted a batch for ${who}`,
-              actionLabel: 'Undo',
-              onAction: () => void restoreBatch(entry.id),
-            })
-          }}
-        />
+        <div className="fx-batches__aside">
+          <BatchLog
+            log={log}
+            onSetMinutes={(entry, minutes) =>
+              void setBatchMinutes(entry.id, entry.startedAt, minutes)
+            }
+            onDelete={(entry, who) => {
+              void discardBatch(entry.id)
+              toast({
+                message: `Deleted a batch for ${who}`,
+                actionLabel: 'Undo',
+                onAction: () => void restoreBatch(entry.id),
+              })
+            }}
+          />
+        </div>
       ) : null}
 
       {adding ? (

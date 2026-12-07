@@ -66,4 +66,19 @@
     justify-content: flex-end;
     gap: var(--space-1);
   }
+
+  @media (min-width: 64rem) {
+    .fx-team__head,
+    .fx-roster {
+      max-width: none;
+    }
+    /* Down the first column, then the second, so a list in time order still reads top to bottom. */
+    .fx-roster--columns {
+      columns: 2;
+      column-gap: var(--space-12);
+    }
+    .fx-roster--columns > li {
+      break-inside: avoid;
+    }
+  }
 }

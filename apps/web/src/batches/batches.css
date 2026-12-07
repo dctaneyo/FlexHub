@@ -223,4 +223,69 @@
   .fx-log__block[data-status="over"] .fx-log__when {
     color: var(--ink);
   }
+
+  .fx-batches__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+  .fx-batches__aside {
+    min-width: 0;
+  }
+  /* Timers, with the log beside them instead of far below. */
+  @media (min-width: 64rem) {
+    .fx-team.fx-batches,
+    .fx-team.fx-batches[data-view="grid"] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+      column-gap: var(--space-12);
+      align-items: start;
+      max-width: none;
+    }
+    .fx-batches > .fx-team__day,
+    .fx-batches > .fx-button,
+    .fx-batches > .fx-empty {
+      grid-column: 1 / -1;
+    }
+    /* A button is as wide as its words, and the view toggle is a short control, not a banner. */
+    .fx-batches > .fx-button {
+      justify-self: start;
+    }
+    .fx-batches__main > .fx-segmented {
+      max-width: 22rem;
+    }
+    .fx-batches__main {
+      grid-column: 1;
+    }
+    .fx-batches__aside {
+      grid-column: 2;
+      grid-row: 3;
+    }
+    /* The grid is for seeing everyone at once, so it takes the whole width and the log goes under it. */
+    .fx-team.fx-batches[data-view="grid"] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fx-batches[data-view="grid"] .fx-batches__main,
+    .fx-batches[data-view="grid"] .fx-batches__aside {
+      grid-column: 1;
+    }
+    .fx-batches[data-view="grid"] .fx-batches__aside {
+      grid-row: auto;
+    }
+    .fx-batches[data-view="grid"] .fx-log__list {
+      columns: 2;
+      column-gap: var(--space-12);
+    }
+    .fx-batches[data-view="grid"] .fx-log__row {
+      break-inside: avoid;
+    }
+    /* Everyone at once: as many tiles across as fit. */
+    .fx-tiles {
+      grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    }
+    .fx-batches__list {
+      max-width: 44rem;
+    }
+  }
 }

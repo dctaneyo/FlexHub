@@ -77,7 +77,7 @@ export function TeamScreen() {
               <Button onClick={() => setPicking(true)}>SFS team</Button>
             </div>
           </div>
-          <ul className="fx-roster">
+          <ul className="fx-roster fx-roster--columns">
             {members.map((m) => (
               <li key={m.id}>
                 <button

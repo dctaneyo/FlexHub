@@ -57,4 +57,27 @@
   .fx-notes__rule {
     grid-column: 1 / -1;
   }
+
+  /* Still open on one side, this day on the other. */
+  @media (min-width: 64rem) {
+    .fx-team.fx-notes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-12);
+      align-items: start;
+      max-width: none;
+    }
+    .fx-notes > * {
+      grid-column: 1 / -1;
+    }
+    .fx-notes > .fx-button {
+      justify-self: start;
+    }
+    .fx-notes > .fx-notes__section {
+      grid-column: auto;
+    }
+    .fx-notes > .fx-notes__section:only-of-type {
+      grid-column: 1 / -1;
+    }
+  }
 }

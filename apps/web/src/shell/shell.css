@@ -221,4 +221,15 @@
       padding-bottom: calc(var(--space-8) + var(--tabbar-h) + env(safe-area-inset-bottom));
     }
   }
+
+  /* A desktop window: use the width. Content sits against the rail, with room to breathe. */
+  @media (min-width: 64rem) {
+    .fx-shell__main {
+      padding-inline: var(--space-8);
+    }
+    .fx-shell__content {
+      max-width: 76rem;
+      margin: 0;
+    }
+  }
 }

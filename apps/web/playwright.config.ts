@@ -69,7 +69,7 @@ export default defineConfig({
     {
       // A desktop browser with a mouse. The touch-only specs are left out.
       name: 'desktop-light',
-      testMatch: /(shell|pwa)\.spec\.ts/,
+      testMatch: /(shell|pwa|desktop)\.spec\.ts/,
       use: { viewport: { width: 1280, height: 800 }, colorScheme: 'light' },
     },
     {
