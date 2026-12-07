@@ -7,6 +7,48 @@
       calc(var(--space-4) + env(safe-area-inset-right))
       calc(var(--space-6) + env(safe-area-inset-bottom))
       calc(var(--space-4) + env(safe-area-inset-left));
+    /* The same dark green as the header and tab bar, so signing in and using the app are one thing. */
+    background: var(--frame);
+    color: var(--on-frame);
+  }
+  html:has(.fx-auth) {
+    background: var(--frame);
+  }
+  .fx-auth :focus-visible {
+    outline-color: var(--accent);
+  }
+  .fx-auth .fx-text {
+    color: var(--on-frame);
+  }
+  .fx-auth .fx-text[data-tone="graphite"] {
+    color: var(--on-frame-dim);
+  }
+  .fx-auth .fx-field__label {
+    color: var(--on-frame);
+  }
+  .fx-auth .fx-field__message[data-kind="hint"] {
+    color: var(--on-frame-dim);
+  }
+  .fx-auth .fx-field__message[data-kind="error"] {
+    color: var(--over-on-frame);
+  }
+  .fx-auth .fx-button[data-variant="primary"] {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .fx-auth .fx-button[data-variant="primary"]:active {
+    filter: brightness(0.92);
+  }
+  .fx-auth .fx-button[data-variant="secondary"] {
+    border-color: var(--on-frame-dim);
+    color: var(--on-frame);
+  }
+  .fx-auth .fx-button[data-variant="quiet"] {
+    color: var(--on-frame);
+  }
+  .fx-auth .fx-button[data-variant="secondary"]:active,
+  .fx-auth .fx-button[data-variant="quiet"]:active {
+    background: var(--frame-press);
   }
 
   .fx-auth__panel,
@@ -21,6 +63,7 @@
   .fx-auth__mark {
     width: 3rem;
     height: 3rem;
+    border-radius: var(--radius-control);
   }
 
   /* PIN entry: six marks, a status line, and a flat keypad separated by hairlines */
@@ -39,25 +82,24 @@
 
   .fx-pin__mark {
     height: 0.75rem;
-    border: var(--stroke) solid var(--edge);
+    border: var(--stroke) solid var(--on-frame-dim);
+    border-radius: var(--radius-control);
     background: transparent;
   }
-
   .fx-pin__mark[data-filled="true"] {
-    border-color: var(--ink);
-    background: var(--ink);
+    border-color: var(--accent);
+    background: var(--accent);
   }
-
   .fx-pin__count {
     margin: 0;
-    color: var(--graphite);
+    color: var(--on-frame-dim);
     font-size: var(--text-label);
   }
 
   .fx-pin__error {
     min-height: 3rem;
     margin: 0;
-    color: var(--over);
+    color: var(--over-on-frame);
     font-size: var(--text-label);
     font-weight: var(--weight-label);
     line-height: var(--leading-body);
@@ -66,8 +108,7 @@
   .fx-pin__keys {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    border-top: var(--hairline) solid var(--rule);
-    border-left: var(--hairline) solid var(--rule);
+    gap: var(--space-2);
   }
 
   .fx-pin__key {
@@ -78,11 +119,9 @@
     margin: 0;
     padding: 0;
     border: 0;
-    border-right: var(--hairline) solid var(--rule);
-    border-bottom: var(--hairline) solid var(--rule);
-    border-radius: 0;
-    background: transparent;
-    color: var(--ink);
+    border-radius: var(--radius-control);
+    background: var(--frame-press);
+    color: var(--on-frame);
     font-family: var(--font-data);
     font-size: var(--text-title-1);
     font-weight: var(--weight-data);
@@ -91,11 +130,14 @@
   }
 
   .fx-pin__key:active:not(:disabled) {
-    background: var(--press);
+    background: var(--frame-rule);
   }
-
   .fx-pin__key:disabled {
-    color: var(--graphite);
+    color: var(--on-frame-dim);
+  }
+  /* The blank corner of the keypad is not a key. */
+  .fx-pin__key--blank {
+    background: transparent;
   }
 
   .fx-pin__key:focus-visible {
