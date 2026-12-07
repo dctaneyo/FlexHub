@@ -68,6 +68,21 @@ export async function saveMember(args: {
   }
 }
 
+/** A one-tap change to one person's day: called out, arrived, leaving, or in training. */
+export async function quickUpdate(
+  shiftId: string,
+  patch: {
+    callOut?: boolean
+    training?: boolean
+    arrivedMin?: number | null
+    leftMin?: number | null
+  },
+): Promise<void> {
+  const engine = await openEngine()
+  if (!engine) throw new Error('This browser cannot store data on the device.')
+  await engine.update('dayTms', shiftId, patch)
+}
+
 /** Marks team members as on the SFS team for their day, or not. Each day is chosen on its own. */
 export async function setSfs(shiftIds: readonly string[], sfs: boolean): Promise<void> {
   const engine = await openEngine()

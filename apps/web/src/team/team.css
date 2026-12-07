@@ -109,4 +109,13 @@
     border: var(--hairline) solid var(--watch);
     border-radius: var(--radius-control);
   }
+  /* A roster row with its quick menu beside it. */
+  .fx-roster__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .fx-roster__item > .fx-rule {
+    grid-column: 1 / -1;
+  }
 }

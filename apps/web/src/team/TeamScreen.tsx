@@ -2,18 +2,28 @@ import { useEffect, useMemo, useState } from 'react'
 import { minutesIntoDay } from '../batches/timer'
 import { Button } from '../design/Button'
 import { formatLong, todayIso } from '../design/date'
+import { Menu } from '../design/Menu'
 import { Rule } from '../design/Rule'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
+import { useRebuild } from '../schedule/useRebuild'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
-import { applyImport, removeMember, restoreMember, saveMember, setSfs } from './actions'
+import {
+  applyImport,
+  quickUpdate,
+  removeMember,
+  restoreMember,
+  saveMember,
+  setSfs,
+} from './actions'
 import { DayBar } from './DayBar'
 import { importAvailable } from './import/api'
 import { ImportSheet } from './import/ImportSheet'
 import { MemberSheet } from './MemberSheet'
+import { type QuickAction, type QuickPatch, quickActions } from './quick'
 import { type Member, summary } from './roster'
 import { SfsSheet } from './SfsSheet'
 import { useDayRoster } from './useDayRoster'
@@ -22,7 +32,8 @@ import './team.css'
 /** The people working on one day. Add, change or remove anyone at any time. */
 export function TeamScreen() {
   const { navigate } = useRouter()
-  const { date, setDate, members, known, ready } = useDayRoster()
+  const { date, setDate, dayId, members, known, ready } = useDayRoster()
+  const rebuild = useRebuild(date, dayId, members)
   const [editing, setEditing] = useState<Member | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -35,6 +46,31 @@ export function TeamScreen() {
 
   const onDay = useMemo(() => new Set(members.map((m) => m.personId)), [members])
   const isToday = date === todayIso()
+
+  /**
+   * One tap from a roster row. When a schedule exists the breaks and meals are brought up to date
+   * in the same step, leaving what has already happened alone, and Undo puts both back.
+   */
+  const runQuick = async (m: Member, action: QuickAction) => {
+    const before = Object.fromEntries(
+      Object.keys(action.patch).map((k) => [k, m[k as keyof Member]]),
+    ) as QuickPatch
+    const apply = (list: readonly Member[], patch: QuickPatch) =>
+      list.map((x) => (x.id === m.id ? { ...x, ...patch } : x))
+    await quickUpdate(m.id, action.patch)
+    const rebuilt = action.affectsSchedule && rebuild.hasSchedule
+    if (rebuilt) await rebuild.rebuild(apply(members, action.patch))
+    toast({
+      message: rebuilt ? `${action.message}. Schedule updated.` : action.message,
+      actionLabel: 'Undo',
+      onAction: () => {
+        void (async () => {
+          await quickUpdate(m.id, before)
+          if (rebuilt) await rebuild.rebuild(apply(members, before))
+        })()
+      },
+    })
+  }
 
   const remove = async (member: Member) => {
     setEditing(null)
@@ -82,7 +118,7 @@ export function TeamScreen() {
           </div>
           <ul className="fx-roster fx-roster--columns">
             {members.map((m) => (
-              <li key={m.id}>
+              <li key={m.id} className="fx-roster__item">
                 <button
                   type="button"
                   className="fx-roster__row"
@@ -120,6 +156,17 @@ export function TeamScreen() {
                       ))}
                   </span>
                 </button>
+                <Menu
+                  label={`Quick actions for ${m.name}`}
+                  items={quickActions(
+                    m,
+                    date === todayIso() ? minutesIntoDay(date, Date.now()) : null,
+                  ).map((a) => ({
+                    label: a.label,
+                    destructive: a.destructive,
+                    onSelect: () => void runQuick(m, a),
+                  }))}
+                />
                 <Rule />
               </li>
             ))}
