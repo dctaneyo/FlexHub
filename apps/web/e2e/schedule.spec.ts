@@ -80,12 +80,18 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   // A spike at 8:00 is avoided on a rebuild.
   await page.getByRole('button', { name: 'Spikes' }).click()
   await page.getByRole('button', { name: 'Add spike' }).click()
-  await page.getByRole('button', { name: 'Starts' }).click()
-  await page.getByRole('button', { name: 'Back 1 hour' }).click()
-  await page.getByRole('button', { name: 'Back 1 hour' }).click()
-  await page.getByRole('button', { name: 'Set time' }).click()
+  // Three taps: the hour, how many, and save.
+  await page
+    .getByRole('radiogroup', { name: 'Start hour' })
+    .getByRole('radio', { name: '8a' })
+    .click()
+  await page
+    .getByRole('radiogroup', { name: 'More team members needed' })
+    .getByRole('radio', { name: '15', exact: true })
+    .click()
   await page.getByRole('button', { name: 'Save spike' }).click()
   await expect(rowsOf(page, 'more needed')).toContainText('8:00a to 9:00a')
+  await expect(rowsOf(page, 'more needed')).toContainText('15 more needed')
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('button', { name: 'Spikes (1)' })).toBeVisible()
   await page.getByRole('button', { name: 'Rebuild' }).click()

@@ -1,0 +1,30 @@
+@layer components {
+  .fx-choices {
+    display: grid;
+    grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .fx-choices__option {
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0 var(--space-1);
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-control);
+    background: var(--sheet);
+    color: var(--ink);
+    font-family: var(--font-data);
+    font-size: var(--text-body);
+    font-weight: var(--weight-data);
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  .fx-choices__option:active {
+    background: var(--press);
+  }
+  .fx-choices__option[aria-checked="true"] {
+    border-color: var(--spruce);
+    background: var(--spruce);
+    color: var(--on-spruce);
+  }
+}
