@@ -57,9 +57,11 @@ test('tabs say what needs you, and who is away is visible on both screens', asyn
 
   // One tap sends Ren on break; Ren is now away, and the screen says until when.
   await page.getByRole('button', { name: 'Ren break taken' }).click()
-  await expect(page.getByRole('heading', { name: 'Away now (1)' })).toBeVisible()
+  // The break was planned over an hour ago, so it asks: going now, or already taken.
+  await page.getByRole('button', { name: 'Going now' }).click()
+  await expect(page.getByRole('heading', { name: 'On Break (1)' })).toBeVisible()
   await expect(
-    page.getByRole('listitem').filter({ hasText: /^Ren/ }).filter({ hasText: 'back by' }),
+    page.getByRole('listitem').filter({ hasText: /^Ren/ }).filter({ hasText: 'back ' }),
   ).toBeVisible()
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])

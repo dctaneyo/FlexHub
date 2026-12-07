@@ -77,6 +77,7 @@ export function ScheduleScreen() {
   const [target, setTarget] = useState<EntryTarget | null>(null)
   const [spikeEdit, setSpikeEdit] = useState<SpikeRow | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
+  const [ask, setAsk] = useState<{ entry: EntryRow; member: Member } | null>(null)
   const [spikesOpen, setSpikesOpen] = useState(false)
 
   const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
@@ -122,15 +123,25 @@ export function ScheduleScreen() {
     }
   }
 
-  /** One tap marks a break or meal as started, from any view, with Undo. */
-  const take = (entry: EntryRow, member: Member) => {
-    void markTaken(entry.id)
+  const record = (entry: EntryRow, member: Member, at: number) => {
+    void markTaken(entry.id, at)
     toast({
       message: `${member.name} ${entry.kind} taken`,
       duration: 3000,
       actionLabel: 'Undo',
       onAction: () => void markNotTaken(entry.id),
     })
+  }
+  /**
+   * One tap marks a break or meal as started, from any view, with Undo. When it was planned long
+   * enough ago to be over by now, it asks whether they are going now or it was missed earlier, so
+   * a forgotten one does not show as someone on break.
+   */
+  const take = (entry: EntryRow, member: Member) => {
+    const at = Date.now()
+    const into = minutesIntoDay(date, at)
+    if (into !== null && into - entry.startMin >= entry.lengthMin) setAsk({ entry, member })
+    else record(entry, member, at)
   }
   const open = (e: EntryRow) => {
     const member = byId.get(e.shiftId)
@@ -258,6 +269,41 @@ export function ScheduleScreen() {
         </section>
       ) : null}
 
+      {ask ? (
+        <Sheet
+          open
+          title={`${ask.member.name} ${ask.entry.kind}`}
+          onClose={() => setAsk(null)}
+          footer={
+            <>
+              <Button
+                onClick={() => {
+                  const { entry, member } = ask
+                  setAsk(null)
+                  record(entry, member, plannedAt(date, entry))
+                }}
+              >
+                Already taken
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  const { entry, member } = ask
+                  setAsk(null)
+                  record(entry, member, Date.now())
+                }}
+              >
+                Going now
+              </Button>
+            </>
+          }
+        >
+          <Text data>
+            Planned for {formatTime(ask.entry.startMin)}. Was it already taken, or are they going
+            now?
+          </Text>
+        </Sheet>
+      ) : null}
       {spikesOpen ? (
         <Sheet
           open
@@ -320,8 +366,17 @@ export function ScheduleScreen() {
           }}
           onSave={(startMin, locked, taken) => {
             const id = target.entry?.id
-            if (id && taken !== (target.entry?.takenAt != null))
-              void (taken ? markTaken(id) : markNotTaken(id))
+            if (id && taken !== (target.entry?.takenAt != null)) {
+              // Marking one taken after its time has passed means it already happened, so it must not
+              // show them as away.
+              const over =
+                minutesNow !== null &&
+                target.entry &&
+                minutesNow - target.entry.startMin >= target.entry.lengthMin
+              void (taken
+                ? markTaken(id, over && target.entry ? plannedAt(date, target.entry) : Date.now())
+                : markNotTaken(id))
+            }
             void saveEntry({
               date,
               id: target.entry?.id,
@@ -339,6 +394,11 @@ export function ScheduleScreen() {
   )
 }
 
+/** The moment a break or meal was planned to start, on its day. */
+function plannedAt(date: string, entry: EntryRow): number {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).getTime() + entry.startMin * 60_000
+}
 function SpikeList({
   spikes,
   onOpen,

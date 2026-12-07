@@ -48,31 +48,37 @@ export function DueView({
       </li>
     )
   }
+  /** Who is out on a break or on a meal, each with when they are due back. */
+  const awaySection = (kind: 'break' | 'meal', title: string) => {
+    const list = away.filter((a) => a.entry.kind === kind)
+    if (list.length === 0) return null
+    return (
+      <section aria-labelledby={`away-${kind}`}>
+        <Text as="h2" variant="title3" id={`away-${kind}`}>
+          {title} ({list.length})
+        </Text>
+        <ul className="fx-due__list">
+          {list.map((a) => (
+            <li key={a.entry.id} className="fx-due__away">
+              <Text as="strong" variant="lead">
+                {a.member.name}
+              </Text>{' '}
+              <Text as="span" variant="label" tone="graphite" data>
+                back {formatTime(minuteOfDay(a.backBy))}
+              </Text>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
   return (
     <div className="fx-due">
       <Text tone="graphite" data>
         {due.taken} of {due.total} taken
       </Text>
-      {away.length > 0 ? (
-        <section aria-labelledby="away-h">
-          <Text as="h2" variant="title3" id="away-h">
-            Away now ({away.length})
-          </Text>
-          <ul className="fx-due__list">
-            {away.map((a) => (
-              <li key={a.entry.id} className="fx-due__away">
-                <Text as="strong" variant="lead">
-                  {a.member.name}
-                </Text>{' '}
-                <Text as="span" variant="label" tone="graphite" data>
-                  {a.entry.kind === 'break' ? 'break' : 'meal'}, back by{' '}
-                  {formatTime(minuteOfDay(a.backBy))}
-                </Text>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {awaySection('break', 'On Break')}
+      {awaySection('meal', 'On Meal')}
       {due.due.length === 0 && due.soon.length === 0 ? (
         <Text>Nothing is due right now.</Text>
       ) : null}

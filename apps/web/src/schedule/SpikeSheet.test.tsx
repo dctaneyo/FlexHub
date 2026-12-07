@@ -45,13 +45,15 @@ describe('SpikeSheet', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/how many/)
     expect(onSave).not.toHaveBeenCalled()
   })
-  it('steps in fives for any other count', () => {
+  it('takes any number typed for another count', () => {
     const { onSave } = open()
     pick('Start hour', '11a')
     pick('More team members needed', 'Other')
-    fireEvent.click(screen.getByRole('button', { name: 'Increase Number needed' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save spike' }))
-    expect(onSave).toHaveBeenCalledWith(660, 40)
+    expect(screen.getByRole('alert').textContent).toMatch(/Type how many/)
+    fireEvent.change(screen.getByLabelText('Number needed'), { target: { value: '47' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save spike' }))
+    expect(onSave).toHaveBeenCalledWith(660, 47)
   })
   it('shows an existing spike as it is, and can remove it', () => {
     const { onSave, onRemove } = open({ id: 's', startMin: 17 * 60 + 15, delta: 12 })

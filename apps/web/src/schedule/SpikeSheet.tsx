@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Button } from '../design/Button'
 import { ChoiceGrid } from '../design/ChoiceGrid'
-import { NumberStepper } from '../design/NumberStepper'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
+import { TextField } from '../design/TextField'
 import { formatHourShort, formatTime } from '../design/time'
 import type { SpikeRow } from './model'
 
@@ -38,18 +38,24 @@ export function SpikeSheet(props: {
         ? startingCount
         : 'other',
   )
+  // Typed, so any number is one entry away: 12, 35, 47.
   const [other, setOther] = useState(
     props.spike && !(COUNTS as readonly string[]).includes(String(props.spike.delta))
-      ? props.spike.delta
-      : 35,
+      ? String(props.spike.delta)
+      : '',
   )
   const [error, setError] = useState('')
 
-  const delta = count === 'other' ? other : count === null ? null : Number(count)
+  const typed = /^\d{1,3}$/.test(other.trim()) ? Number(other) : null
+  const delta = count === 'other' ? typed : count === null ? null : Number(count)
   const startMin = hour === null ? null : Number(hour) * 60 + Number(minute)
   const save = () => {
     if (startMin === null) return setError('Choose the hour it starts.')
-    if (delta === null) return setError('Choose how many more are needed.')
+    if (delta === null)
+      return setError(
+        count === 'other' ? 'Type how many more are needed.' : 'Choose how many more are needed.',
+      )
+    if (delta < 1) return setError('It needs at least 1 more person.')
     props.onSave(startMin, delta)
   }
 
@@ -115,13 +121,17 @@ export function SpikeSheet(props: {
             columns={4}
           />
           {count === 'other' ? (
-            <NumberStepper
+            <TextField
               label="Number needed"
               value={other}
-              min={1}
-              max={200}
-              step={5}
-              onChange={setOther}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
+              maxLength={3}
+              onChange={(v) => {
+                setOther(v)
+                setError('')
+              }}
             />
           ) : null}
         </Stack>
