@@ -21,12 +21,15 @@ const HOLD_MS = 500
 function Tile({
   member,
   running,
+  away,
   onStart,
   onStop,
   onHold,
 }: {
   member: Member
   running: RunningInfo | undefined
+  /** What they are away on right now, if anything: shown so nobody times a batch for them. */
+  away?: 'break' | 'meal'
   onStart: () => void
   onStop: () => void
   onHold: () => void
@@ -53,6 +56,7 @@ function Tile({
       type="button"
       className="fx-tile"
       data-running={running ? 'true' : undefined}
+      data-away={!running && away ? away : undefined}
       data-status={status ?? undefined}
       // The name starts with what is shown, so saying what you see (for voice control) works.
       aria-label={
@@ -61,7 +65,9 @@ function Tile({
               /\s+\./,
               '.',
             )
-          : `${member.name}. Start timer`
+          : away
+            ? `${member.name} On ${away}. Start timer`
+            : `${member.name}. Start timer`
       }
       onPointerDown={down}
       onPointerUp={clear}
@@ -78,6 +84,12 @@ function Tile({
       }}
     >
       <span className="fx-tile__name">{member.name}</span>
+      {!running && away ? (
+        <>
+          {' '}
+          <span className="fx-tile__word">On {away}</span>
+        </>
+      ) : null}
       {running ? (
         <>
           {' '}
@@ -99,6 +111,8 @@ export interface GridViewProps {
   /** The rest of the team, one tap away. */
   others: readonly Member[]
   running: ReadonlyMap<string, RunningInfo>
+  /** Who is on a break or meal now, by shift. */
+  away: ReadonlyMap<string, 'break' | 'meal'>
   showOthers: boolean
   onToggleOthers: () => void
   onAdd: () => void
@@ -120,6 +134,7 @@ export function GridView(props: GridViewProps) {
           key={m.id}
           member={m}
           running={props.running.get(m.id)}
+          away={props.away.get(m.id)}
           onStart={() => props.onStart(m)}
           onStop={() => {
             const r = props.running.get(m.id)

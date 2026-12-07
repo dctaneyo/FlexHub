@@ -69,3 +69,33 @@ export const lateText = (lateBy: number): string =>
     : lateBy < 60
       ? `${lateBy} min late`
       : `${Math.floor(lateBy / 60)}h ${lateBy % 60} min late`
+
+export interface AwayItem {
+  entry: EntryRow
+  member: Member
+  /** When they went, in epoch milliseconds. */
+  since: number
+  /** When they are due back, by the planned length of the break or meal. */
+  backBy: number
+}
+
+/**
+ * Who is off the floor right now: started a break or meal and not yet past its length. Coming back
+ * is not recorded, so someone counts as away until the time they were due back.
+ */
+export function awayNow(
+  members: readonly Member[],
+  entries: readonly EntryRow[],
+  now: number,
+): AwayItem[] {
+  const byId = new Map(members.map((m) => [m.id, m]))
+  const away: AwayItem[] = []
+  for (const entry of entries) {
+    const member = byId.get(entry.shiftId)
+    if (!member || entry.takenAt === null) continue
+    const backBy = entry.takenAt + entry.lengthMin * 60_000
+    // A screen's clock can lag a few seconds behind a tap, so "just started" still counts.
+    if (now < backBy) away.push({ entry, member, since: entry.takenAt, backBy })
+  }
+  return away.sort((a, b) => a.since - b.since)
+}

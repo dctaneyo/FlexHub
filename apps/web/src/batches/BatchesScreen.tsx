@@ -7,6 +7,8 @@ import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
+import { type AwayItem, awayNow } from '../schedule/due'
+import { entriesFor } from '../schedule/model'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
@@ -28,7 +30,7 @@ import {
 import { BatchLog } from './BatchLog'
 import { GridView, type RunningInfo } from './GridView'
 import { LimitsProvider } from './limits'
-import { buildLog } from './log'
+import { buildLog, minuteOfDay } from './log'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
 import {
@@ -77,6 +79,7 @@ export function BatchesScreen() {
   const [showOthers, setShowOthers] = useState(false)
   const [view, setView] = useBatchView()
   const rows = useRows('batchEvents')
+  const entryRows = useRows('scheduleEntries')
   const batches = useMemo(() => batchesFor(dayId, rows.rows), [dayId, rows.rows])
 
   // Team leads do not run batches, and called-out team members are not here.
@@ -123,6 +126,12 @@ export function BatchesScreen() {
   const gridTiles = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
   const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
   const log = buildLog(crew, byMember, now, limits)
+  const awayByMember = useMemo(
+    () =>
+      new Map(awayNow(crew, entriesFor(dayId, entryRows.rows), now).map((a) => [a.member.id, a])),
+    [crew, dayId, entryRows.rows, now],
+  )
+  const awayKind = new Map([...awayByMember].map(([id, a]) => [id, a.entry.kind]))
   const onDayIds = useMemo(() => new Set(members.map((m) => m.personId)), [members])
 
   const stop = async (member: Member, ids: string[], ms: number) => {
@@ -211,6 +220,7 @@ export function BatchesScreen() {
                 tiles={gridTiles}
                 others={others}
                 running={runningById}
+                away={awayKind}
                 showOthers={showOthers}
                 onToggleOthers={() => setShowOthers((open) => !open)}
                 onAdd={() => setAdding(true)}
@@ -308,7 +318,12 @@ export function BatchesScreen() {
                         : 'Everyone is timing a batch.'}
                     </Text>
                   ) : (
-                    <IdleList members={nowOnShift} byMember={byMember} date={date} />
+                    <IdleList
+                      members={nowOnShift}
+                      byMember={byMember}
+                      away={awayByMember}
+                      date={date}
+                    />
                   )}
                   <div className="fx-batches__more">
                     <Button icon="plus" onClick={() => setAdding(true)}>
@@ -321,7 +336,12 @@ export function BatchesScreen() {
                     ) : null}
                   </div>
                   {showOthers && others.length > 0 ? (
-                    <IdleList members={others} byMember={byMember} date={date} />
+                    <IdleList
+                      members={others}
+                      byMember={byMember}
+                      away={awayByMember}
+                      date={date}
+                    />
                   ) : null}
                 </section>
               </>
@@ -385,10 +405,12 @@ export function BatchesScreen() {
 function IdleList({
   members,
   byMember,
+  away,
   date,
 }: {
   members: readonly Member[]
   byMember: ReadonlyMap<string, Batch[]>
+  away: ReadonlyMap<string, AwayItem>
   date: string
 }) {
   return (
@@ -403,6 +425,9 @@ function IdleList({
               </Text>
               <Text as="span" variant="label" tone="graphite" data>
                 {formatTime(working(m).startMin)} to {formatTime(working(m).endMin)}
+                {away.has(m.id)
+                  ? `. On ${away.get(m.id)?.entry.kind}, back by ${formatTime(minuteOfDay((away.get(m.id) as AwayItem).backBy))}`
+                  : ''}
                 {done.count > 0
                   ? `. ${done.count} done, last ${formatElapsed(done.lastMs ?? 0)}`
                   : ''}

@@ -1,12 +1,21 @@
+import { minuteOfDay } from '../batches/log'
 import { Button } from '../design/Button'
 import { Rule } from '../design/Rule'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { formatTime } from '../design/time'
-import { type DueItem, type DueNow, lateText } from './due'
+import { type AwayItem, type DueItem, type DueNow, lateText } from './due'
 
 /** Who needs to go on a break or meal now, and who is next. One tap marks it started. */
-export function DueView({ due, onTaken }: { due: DueNow; onTaken: (item: DueItem) => void }) {
+export function DueView({
+  due,
+  away,
+  onTaken,
+}: {
+  due: DueNow
+  away: readonly AwayItem[]
+  onTaken: (item: DueItem) => void
+}) {
   const row = (item: DueItem) => {
     const { entry, member, lateBy, mealDeadlineIn } = item
     const label = entry.kind === 'break' ? 'Break' : 'Meal'
@@ -44,6 +53,26 @@ export function DueView({ due, onTaken }: { due: DueNow; onTaken: (item: DueItem
       <Text tone="graphite" data>
         {due.taken} of {due.total} taken
       </Text>
+      {away.length > 0 ? (
+        <section aria-labelledby="away-h">
+          <Text as="h2" variant="title3" id="away-h">
+            Away now ({away.length})
+          </Text>
+          <ul className="fx-due__list">
+            {away.map((a) => (
+              <li key={a.entry.id} className="fx-due__away">
+                <Text as="strong" variant="lead">
+                  {a.member.name}
+                </Text>{' '}
+                <Text as="span" variant="label" tone="graphite" data>
+                  {a.entry.kind === 'break' ? 'break' : 'meal'}, back by{' '}
+                  {formatTime(minuteOfDay(a.backBy))}
+                </Text>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {due.due.length === 0 && due.soon.length === 0 ? (
         <Text>Nothing is due right now.</Text>
       ) : null}

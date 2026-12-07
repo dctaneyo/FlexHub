@@ -34,7 +34,7 @@ import {
   saveSpike,
 } from './actions'
 import { DueView } from './DueView'
-import { dueNow } from './due'
+import { awayNow, dueNow } from './due'
 import { EntrySheet, type EntryTarget } from './EntrySheet'
 import {
   defaultStart,
@@ -196,6 +196,7 @@ export function ScheduleScreen() {
           {shownView === 'due' && due ? (
             <DueView
               due={due}
+              away={awayNow(members, shown, now)}
               onTaken={(item) => {
                 void markTaken(item.entry.id)
                 toast({

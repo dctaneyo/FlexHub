@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Member } from '../team/roster'
-import { dueNow, lateText } from './due'
+import { awayNow, dueNow, lateText } from './due'
 import type { EntryRow } from './model'
 
 const member = (id: string, name: string, extra: Partial<Member> = {}): Member => ({
@@ -118,5 +118,43 @@ describe('lateText', () => {
     expect(lateText(0)).toBe('due now')
     expect(lateText(12)).toBe('12 min late')
     expect(lateText(75)).toBe('1h 15 min late')
+  })
+})
+
+describe('awayNow', () => {
+  const ren = member('a', 'Ren')
+  const sam = member('b', 'Sam')
+  const at = (h: number, m: number) => new Date(2026, 11, 6, h, m).getTime()
+
+  it('lists who started a break or meal and is not yet due back', () => {
+    const r = awayNow(
+      [ren, sam],
+      [
+        entry('1', 'a', 'break', h(9), { takenAt: at(9, 2) }),
+        entry('2', 'b', 'meal', h(9), { takenAt: at(8, 50) }),
+      ],
+      at(9, 10),
+    )
+    expect(r.map((a) => [a.member.name, a.entry.kind])).toEqual([
+      ['Sam', 'meal'],
+      ['Ren', 'break'],
+    ])
+    expect(r[1]?.backBy).toBe(at(9, 17))
+  })
+  it('lets someone go once their time is up, and ignores what was not taken', () => {
+    const r = awayNow(
+      [ren, sam],
+      [entry('1', 'a', 'break', h(9), { takenAt: at(9, 0) }), entry('2', 'b', 'break', h(9))],
+      at(9, 15),
+    )
+    expect(r).toEqual([])
+  })
+  it('counts someone who has just gone even if the screen’s clock is a few seconds behind', () => {
+    const r = awayNow(
+      [ren],
+      [entry('1', 'a', 'break', h(9), { takenAt: at(9, 0) + 5000 })],
+      at(9, 0),
+    )
+    expect(r).toHaveLength(1)
   })
 })

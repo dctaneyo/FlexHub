@@ -8,6 +8,8 @@ import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
 import { ThemeSwitch } from '../design/ThemeSwitch'
 import { useTheme } from '../design/useTheme'
+import type { TabAlerts } from './alertCount'
+import { useTabAlerts } from './alerts'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
 import './shell.css'
@@ -28,6 +30,7 @@ export interface AppShellProps {
  */
 export function AppShell({ status, pending = 0, onSignOut, children }: AppShellProps) {
   const { path, navigate } = useRouter()
+  const alerts = useTabAlerts()
   const tab = tabFor(path)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { preference, setPreference } = useTheme()
@@ -53,6 +56,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
           <Link key={item.path} href={item.path} match="prefix" className="fx-tab">
             <Icon name={item.icon} />
             <span className="fx-tab__label">{item.label}</span>
+            <TabBadge path={item.path} alerts={alerts} />
           </Link>
         ))}
       </nav>
@@ -99,5 +103,28 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
         </Stack>
       </Sheet>
     </div>
+  )
+}
+
+/** A small count on a tab when something there needs you. The words are there for screen readers. */
+function TabBadge({ path, alerts }: { path: string; alerts: TabAlerts }) {
+  let count = 0
+  let tone: 'over' | 'watch' = 'watch'
+  let words = ''
+  if (path === '/schedule' && alerts.due > 0) {
+    count = alerts.due
+    tone = alerts.dueLate > 0 ? 'over' : 'watch'
+    words = 'due now'
+  } else if (path === '/batches' && alerts.over + alerts.watch > 0) {
+    count = alerts.over > 0 ? alerts.over : alerts.watch
+    tone = alerts.over > 0 ? 'over' : 'watch'
+    words = alerts.over > 0 ? 'over the limit' : 'getting long'
+  }
+  if (count === 0) return null
+  return (
+    <span className="fx-tab__badge" data-tone={tone}>
+      {count}
+      <span className="fx-visually-hidden"> {words}</span>
+    </span>
   )
 }

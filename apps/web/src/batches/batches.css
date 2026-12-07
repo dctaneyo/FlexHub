@@ -288,4 +288,7 @@
       max-width: 44rem;
     }
   }
+  .fx-tile[data-away] {
+    border-style: dashed;
+  }
 }
