@@ -1,5 +1,12 @@
 import type { Member } from '../team/roster'
-import { type Batch, elapsedMs, statusOf, type TimerStatus } from './timer'
+import {
+  type Batch,
+  DEFAULT_LIMITS,
+  elapsedMs,
+  type Limits,
+  statusOf,
+  type TimerStatus,
+} from './timer'
 
 export interface LogEntry {
   id: string
@@ -39,6 +46,7 @@ export function buildLog(
   members: readonly Member[],
   byMember: ReadonlyMap<string, Batch[]>,
   now: number,
+  limits: Limits = DEFAULT_LIMITS,
 ): Log {
   const rows: LogRow[] = []
   const all: number[] = []
@@ -54,7 +62,7 @@ export function buildLog(
         startedAt: b.startedAt,
         stoppedAt: b.stoppedAt,
         ms,
-        status: statusOf(ms),
+        status: statusOf(ms, limits),
         running: b.stoppedAt === null,
       }
     })

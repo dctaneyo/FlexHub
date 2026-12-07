@@ -1,8 +1,15 @@
-import { buildSchedule, type PlannedEntry, uuidv7 } from '@flexhub/shared'
+import { buildSchedule, type PlannedEntry, type Rules, uuidv7 } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
 import { dayIdFor } from '../team/actions'
 import type { Member } from '../team/roster'
-import { diffSchedule, type EntryRow, needs, type SpikeRow, toShift } from './model'
+import {
+  diffSchedule,
+  type EntryRow,
+  fixedForRebuild,
+  needs,
+  type SpikeRow,
+  toShift,
+} from './model'
 
 async function engine() {
   const e = await openEngine()
@@ -23,16 +30,23 @@ export async function buildDay(args: {
   members: readonly Member[]
   entries: readonly EntryRow[]
   spikes: readonly SpikeRow[]
+  rules?: Rules
+  now?: number
 }): Promise<{ created: number; moved: number; removed: number; problems: number }> {
   const e = await engine()
   const dayId = await ensureDay(args.date)
+  const fixed = fixedForRebuild(args.entries, args.date, args.now ?? Date.now())
   const result = buildSchedule({
     shifts: args.members.map(toShift),
     spikes: args.spikes,
-    locked: args.entries.filter((x) => x.locked),
+    locked: fixed.entries.filter((x) => x.locked),
+    rules: args.rules,
+    notBefore: fixed.notBefore,
   })
-  const scheduled = new Set(args.members.filter((m) => !needs(m).reason).map((m) => m.id))
-  const diff = diffSchedule(args.entries, result.entries, scheduled)
+  const scheduled = new Set(
+    args.members.filter((m) => !needs(m, args.rules).reason).map((m) => m.id),
+  )
+  const diff = diffSchedule(fixed.entries, result.entries, scheduled)
   for (const p of diff.create) await e.update('scheduleEntries', uuidv7(), entryFields(dayId, p))
   for (const u of diff.update)
     await e.update('scheduleEntries', u.id, { startMin: u.startMin, reason: u.reason })
@@ -43,6 +57,14 @@ export async function buildDay(args: {
     removed: diff.remove.length,
     problems: result.problems.length,
   }
+}
+
+/** Marks a break or meal as started now. Rebuilding then leaves it where it happened. */
+export async function markTaken(id: string, now = Date.now()): Promise<void> {
+  await (await engine()).update('scheduleEntries', id, { takenAt: now })
+}
+export async function markNotTaken(id: string): Promise<void> {
+  await (await engine()).update('scheduleEntries', id, { takenAt: null })
 }
 
 const entryFields = (dayId: string, p: PlannedEntry) => ({

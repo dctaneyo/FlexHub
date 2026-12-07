@@ -85,6 +85,8 @@ describe('validateMember', () => {
     sfs: false,
     training: false,
     partnerId: null,
+    arrivedMin: null,
+    leftMin: null,
   }
   it('accepts a complete form, with or without an ID', () => {
     expect(validateMember(form, [])).toEqual({})

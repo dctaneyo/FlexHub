@@ -1,0 +1,26 @@
+import { stableUuid } from '@flexhub/shared'
+import { openEngine } from '../sync/runtime'
+import { SETTING_KEYS } from './model'
+
+const idFor = (key: string) => stableUuid(`setting:${key}`)
+
+async function engine() {
+  const e = await openEngine()
+  if (!e) throw new Error('This browser cannot store data on the device.')
+  return e
+}
+
+/** Saves one setting. Each has its own row, so two devices changing different ones both keep theirs. */
+export async function saveSetting(key: string, value: number | boolean): Promise<void> {
+  if (!SETTING_KEYS.includes(key)) throw new Error(`Unknown setting: ${key}`)
+  await (await engine()).update('settings', await idFor(key), { key, value, deletedAt: null })
+}
+
+/** Puts every setting back to its default. */
+export async function resetSettings(): Promise<void> {
+  const e = await engine()
+  for (const key of SETTING_KEYS) {
+    const id = await idFor(key)
+    if (await e.row('settings', id)) await e.remove('settings', id)
+  }
+}

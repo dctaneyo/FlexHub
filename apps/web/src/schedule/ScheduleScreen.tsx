@@ -1,6 +1,9 @@
-import { type Spike, spikeWindows } from '@flexhub/shared'
+import { type Rules, type Spike, spikeWindows } from '@flexhub/shared'
 import { useMemo, useState } from 'react'
+import { minuteOfDay } from '../batches/log'
+import { minutesIntoDay } from '../batches/timer'
 import { Button } from '../design/Button'
+import { todayIso } from '../design/date'
 import { Rule } from '../design/Rule'
 import { Segmented } from '../design/Segmented'
 import { Tag } from '../design/Tag'
@@ -9,15 +12,19 @@ import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
 import { buildPlan, shiftLength } from '../plan/data'
 import { PlanView } from '../plan/PlanView'
+import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useRows } from '../sync/useRows'
 import { DayBar } from '../team/DayBar'
 import type { Member } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
+import { useClock } from '../useClock'
 import '../plan/plan.css'
 import {
   buildDay,
+  markNotTaken,
+  markTaken,
   removeEntry,
   removeSpike,
   restoreEntry,
@@ -25,6 +32,8 @@ import {
   saveForecast,
   saveSpike,
 } from './actions'
+import { DueView } from './DueView'
+import { dueNow } from './due'
 import { EntrySheet, type EntryTarget } from './EntrySheet'
 import {
   defaultStart,
@@ -35,11 +44,12 @@ import {
   peaks,
   type SpikeRow,
   spikesFor,
+  staleEntries,
 } from './model'
 import { SpikeSheet } from './SpikeSheet'
 import './schedule.css'
 
-type View = 'time' | 'person' | 'plan'
+type View = 'due' | 'time' | 'person' | 'plan'
 const SKIPPED = {
   'team-lead': 'Team lead, no schedule needed',
   'called-out': 'Called out',
@@ -55,7 +65,14 @@ export function ScheduleScreen() {
   const entryRows = useRows('scheduleEntries')
   const spikeRows = useRows('spikes')
   const dayRows = useRows('days')
-  const [view, setView] = useState<View>('time')
+  const { settings } = useSettings()
+  const rules = settings.rules
+  const now = useClock()
+  const isToday = date === todayIso()
+  const minutesNow = isToday ? minutesIntoDay(date, now) : null
+  // Today opens on what is due; any other day opens on the whole schedule.
+  const [view, setView] = useState<View>(() => (date === todayIso() ? 'due' : 'time'))
+  const shownView: View = view === 'due' && !isToday ? 'time' : view
   const [target, setTarget] = useState<EntryTarget | null>(null)
   const [spikeEdit, setSpikeEdit] = useState<SpikeRow | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -65,8 +82,13 @@ export function ScheduleScreen() {
   // Entries of people who have since left the day are not shown.
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
   const shown = useMemo(() => entries.filter((e) => byId.has(e.shiftId)), [entries, byId])
-  const missing = missingEntries(members, shown)
-  const planned = members.filter((m) => !needs(m).reason).length
+  const missing = missingEntries(members, shown, rules)
+  const stale = staleEntries(members, shown, rules).length
+  const planned = members.filter((m) => !needs(m, rules).reason).length
+  const due = useMemo(
+    () => (minutesNow === null ? null : dueNow(members, shown, minutesNow, rules)),
+    [members, shown, minutesNow, rules],
+  )
   const most = peaks(shown)
   const day = dayRows.rows.find((r) => r.id === dayId)
   const plan = useMemo(
@@ -78,14 +100,15 @@ export function ScheduleScreen() {
         members,
         entries: shown,
         spikes,
+        rules,
       }),
-    [date, day, members, shown, spikes],
+    [date, day, members, shown, spikes, rules],
   )
 
   const build = async () => {
     setBusy(true)
     try {
-      const r = await buildDay({ date, members, entries, spikes })
+      const r = await buildDay({ date, members, entries, spikes, rules })
       toast({
         message:
           r.problems > 0
@@ -155,10 +178,15 @@ export function ScheduleScreen() {
                     ? 'Nobody on this day needs a schedule.'
                     : `${planned} team ${planned === 1 ? 'member needs' : 'members need'} a break or meal.`}
                 </Text>
-              ) : missing > 0 ? (
+              ) : missing > 0 || stale > 0 ? (
                 <Text role="status" className="fx-schedule__warning">
-                  {missing} {missing === 1 ? 'person has' : 'people have'} no break or meal yet.
-                  Rebuild to add them.
+                  {missing > 0
+                    ? `${missing} ${missing === 1 ? 'person has' : 'people have'} no break or meal yet. `
+                    : ''}
+                  {stale > 0
+                    ? `${stale} ${stale === 1 ? 'break or meal no longer fits' : 'breaks and meals no longer fit'} the hours someone is working. `
+                    : ''}
+                  Rebuild to fix {missing + stale === 1 ? 'it' : 'them'}.
                 </Text>
               ) : (
                 <Text tone="graphite">
@@ -168,13 +196,14 @@ export function ScheduleScreen() {
               {shown.length > 0 ? (
                 <Segmented
                   label="Schedule view"
-                  value={view}
+                  value={shownView}
                   onChange={setView}
                   fullWidth
                   options={[
-                    { value: 'time', label: 'By time' },
-                    { value: 'person', label: 'By person' },
-                    { value: 'plan', label: 'Plan' },
+                    ...(isToday ? [{ value: 'due' as const, label: 'Due' }] : []),
+                    { value: 'time' as const, label: 'By time' },
+                    { value: 'person' as const, label: 'By person' },
+                    { value: 'plan' as const, label: 'Plan' },
                   ]}
                 />
               ) : null}
@@ -184,20 +213,33 @@ export function ScheduleScreen() {
       </div>
       {ready && members.length > 0 && shown.length > 0 ? (
         <section className="fx-schedule__main" aria-labelledby="plan-h">
-          {view === 'plan' ? (
+          {shownView === 'due' && due ? (
+            <DueView
+              due={due}
+              onTaken={(item) => {
+                void markTaken(item.entry.id)
+                toast({
+                  message: `${item.member.name} ${item.entry.kind} taken`,
+                  actionLabel: 'Undo',
+                  onAction: () => void markNotTaken(item.entry.id),
+                })
+              }}
+            />
+          ) : shownView === 'plan' ? (
             <PlanView
               data={plan}
               onForecast={(opu, sfs) => void saveForecast({ date, opu, sfs })}
             />
-          ) : view === 'time' ? (
+          ) : shownView === 'time' ? (
             <ByTime entries={shown} byId={byId} onOpen={open} />
           ) : (
             <ByPerson
+              rules={rules}
               members={members}
               entries={shown}
               onOpen={open}
               onAdd={(member, kind) =>
-                setTarget({ member, kind, startMin: defaultStart(member, kind) })
+                setTarget({ member, kind, startMin: defaultStart(member, kind, rules) })
               }
             />
           )}
@@ -230,6 +272,7 @@ export function ScheduleScreen() {
           key={target.entry?.id ?? `${target.member.id}-${target.kind}`}
           target={target}
           spikes={spikes}
+          rules={rules}
           siblings={shown.filter((s) => s.shiftId === target.member.id)}
           onClose={() => setTarget(null)}
           onRemove={() => {
@@ -243,7 +286,10 @@ export function ScheduleScreen() {
               onAction: () => void restoreEntry(entry.id),
             })
           }}
-          onSave={(startMin, locked) => {
+          onSave={(startMin, locked, taken) => {
+            const id = target.entry?.id
+            if (id && taken !== (target.entry?.takenAt != null))
+              void (taken ? markTaken(id) : markNotTaken(id))
             void saveEntry({
               date,
               id: target.entry?.id,
@@ -323,7 +369,11 @@ function ByTime({
                 {e.reason ? `. ${e.reason}` : ''}
               </Text>
             </span>
-            {e.locked ? <Tag tone="accent">Kept</Tag> : null}
+            {e.takenAt !== null ? (
+              <Tag>Taken {formatTime(minuteOfDay(e.takenAt))}</Tag>
+            ) : e.locked ? (
+              <Tag tone="accent">Kept</Tag>
+            ) : null}
           </button>
           <Rule />
         </li>
@@ -333,11 +383,13 @@ function ByTime({
 }
 
 function ByPerson({
+  rules,
   members,
   entries,
   onOpen,
   onAdd,
 }: {
+  rules: Rules
   members: readonly Member[]
   entries: readonly EntryRow[]
   onOpen: (e: EntryRow) => void
@@ -346,7 +398,7 @@ function ByPerson({
   return (
     <ul className="fx-roster fx-roster--columns">
       {members.map((m) => {
-        const need = needs(m)
+        const need = needs(m, rules)
         const mine = entries.filter((e) => e.shiftId === m.id)
         return (
           <li key={m.id} className="fx-schedule__person">
@@ -370,6 +422,7 @@ function ByPerson({
                   return e ? (
                     <Button key={kind} variant="quiet" onClick={() => onOpen(e)}>
                       {label} {formatTime(e.startMin)}
+                      {e.takenAt !== null ? ', taken' : ''}
                     </Button>
                   ) : (
                     <Button key={kind} variant="quiet" icon="plus" onClick={() => onAdd(m, kind)}>

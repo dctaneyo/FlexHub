@@ -43,7 +43,7 @@ export function suggestions<T extends Suggestable>(
     .filter(
       (p) =>
         [...words(p.gridName), ...words(p.preferredName)].some((w) => w.startsWith(q)) ||
-        (p.employeeId !== null && p.employeeId.startsWith(q)) ||
+        p.employeeId?.startsWith(q) ||
         p.gridName.toLowerCase().startsWith(q),
     )
     .sort((a, b) => a.gridName.localeCompare(b.gridName))

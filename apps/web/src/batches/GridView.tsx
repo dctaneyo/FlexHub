@@ -4,7 +4,8 @@ import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
 import type { Member } from '../team/roster'
-import { formatElapsed, statusOf, type TimerStatus } from './timer'
+import { useLimits } from './limits'
+import { formatElapsed, statusOf, statusWord } from './timer'
 
 export interface RunningInfo {
   member: Member
@@ -15,7 +16,6 @@ export interface RunningInfo {
 }
 
 const HOLD_MS = 500
-const STATUS_WORD: Record<TimerStatus, string> = { ok: '', watch: 'Check', over: 'Over 30' }
 
 /** One team member. A name alone until a timer runs; then the clock, tinted as it gets long. */
 function Tile({
@@ -46,7 +46,8 @@ function Tile({
       onHold()
     }, HOLD_MS)
   }
-  const status = running ? statusOf(running.ms) : null
+  const limits = useLimits()
+  const status = running ? statusOf(running.ms, limits) : null
   return (
     <button
       type="button"
@@ -56,7 +57,7 @@ function Tile({
       // The name starts with what is shown, so saying what you see (for voice control) works.
       aria-label={
         running
-          ? `${member.name} ${formatElapsed(running.ms)} ${status ? STATUS_WORD[status] : ''}. Stop timer`.replace(
+          ? `${member.name} ${formatElapsed(running.ms)} ${status ? statusWord(status, limits) : ''}. Stop timer`.replace(
               /\s+\./,
               '.',
             )
@@ -84,7 +85,7 @@ function Tile({
             {formatElapsed(running.ms)}
           </span>{' '}
           <span className="fx-tile__word" aria-hidden="true">
-            {status ? STATUS_WORD[status] : ''}
+            {status ? statusWord(status, limits) : ''}
           </span>
         </>
       ) : null}

@@ -5,10 +5,10 @@ import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
 import { formatTime } from '../design/time'
+import { useLimits } from './limits'
 import { type Log, type LogEntry, type LogRow, minuteOfDay } from './log'
-import { formatElapsed, type TimerStatus } from './timer'
+import { formatElapsed, statusWord } from './timer'
 
-const WORD: Record<TimerStatus, string> = { ok: '', watch: 'Check', over: 'Over 30' }
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 'es'}`
 
 export interface BatchLogProps {
@@ -22,6 +22,7 @@ export interface BatchLogProps {
  * took, and when it began and ended. Long ones are tinted and say so in words.
  */
 export function BatchLog({ log, onSetMinutes, onDelete }: BatchLogProps) {
+  const limits = useLimits()
   const [editing, setEditing] = useState<{ entry: LogEntry; who: string } | null>(null)
   const [minutes, setMinutes] = useState(0)
   if (log.rows.length === 0) return null
@@ -33,7 +34,7 @@ export function BatchLog({ log, onSetMinutes, onDelete }: BatchLogProps) {
       <Text tone="graphite" data>
         {log.finished === 0
           ? 'None finished yet'
-          : `${plural(log.finished, 'batch')} finished, average ${formatElapsed(log.averageMs ?? 0)}${log.over > 0 ? `, ${log.over} over 30` : ''}`}
+          : `${plural(log.finished, 'batch')} finished, average ${formatElapsed(log.averageMs ?? 0)}${log.over > 0 ? `, ${log.over} over ${limits.overMin}` : ''}`}
       </Text>
       <ul className="fx-log__list">
         {log.rows.map((row) => (
@@ -96,6 +97,7 @@ export function BatchLog({ log, onSetMinutes, onDelete }: BatchLogProps) {
 }
 
 function Row({ row, onOpen }: { row: LogRow; onOpen: (entry: LogEntry) => void }) {
+  const limits = useLimits()
   const { member, entries, finished, averageMs } = row
   const whoId = useId()
   return (
@@ -127,10 +129,10 @@ function Row({ row, onOpen }: { row: LogRow; onOpen: (entry: LogEntry) => void }
                 {formatTime(minuteOfDay(e.startedAt))}
                 {e.stoppedAt !== null ? `-${formatTime(minuteOfDay(e.stoppedAt))}` : ''}
               </span>
-              {!e.running && WORD[e.status] ? (
+              {!e.running && statusWord(e.status, limits) ? (
                 <>
                   {' '}
-                  <span className="fx-log__word">{WORD[e.status]}</span>
+                  <span className="fx-log__word">{statusWord(e.status, limits)}</span>
                 </>
               ) : null}
             </button>

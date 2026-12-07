@@ -8,7 +8,7 @@ import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
 import { ThemeSwitch } from '../design/ThemeSwitch'
 import { useTheme } from '../design/useTheme'
-import { Link, TABS, tabFor, useRouter } from './router'
+import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
 import './shell.css'
 
@@ -27,7 +27,7 @@ export interface AppShellProps {
  * of a tablet or desktop.
  */
 export function AppShell({ status, pending = 0, onSignOut, children }: AppShellProps) {
-  const { path } = useRouter()
+  const { path, navigate } = useRouter()
   const tab = tabFor(path)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { preference, setPreference } = useTheme()
@@ -40,7 +40,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
 
       <header className="fx-shell__header">
         <Text as="h1" variant="title3">
-          {tab?.label ?? 'FlexHub'}
+          {normalizePath(path) === '/settings' ? 'Settings' : (tab?.label ?? 'FlexHub')}
         </Text>
         <div className="fx-shell__tools">
           <SyncStatus state={status} pending={pending} />
@@ -63,6 +63,14 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
 
       <Sheet open={settingsOpen} title="Settings" onClose={() => setSettingsOpen(false)}>
         <Stack gap="6">
+          <Button
+            onClick={() => {
+              setSettingsOpen(false)
+              navigate('/settings')
+            }}
+          >
+            Rules and timers
+          </Button>
           <Stack gap="2">
             <Text as="h3" variant="label">
               Appearance

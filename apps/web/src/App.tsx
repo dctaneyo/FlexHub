@@ -4,7 +4,9 @@ import { BatchesScreen } from './batches/BatchesScreen'
 import { ConfirmDialog } from './design/ConfirmDialog'
 import { StyleGuide } from './design/StyleGuide'
 import { NotesScreen } from './notes/NotesScreen'
+import { PersonScreen } from './person/PersonScreen'
 import { ScheduleScreen } from './schedule/ScheduleScreen'
+import { SettingsScreen } from './settings/SettingsScreen'
 import { AppShell } from './shell/AppShell'
 import { normalizePath, tabFor, useRouter } from './shell/router'
 import { NotFoundScreen } from './shell/screens'
@@ -38,12 +40,22 @@ export function App() {
   if (path === '/system') return <StyleGuide />
 
   const tab = tabFor(path)
+  const settingsPage = normalizePath(path) === '/settings'
+  const personId = /^\/team\/([0-9a-f-]{36})$/.exec(normalizePath(path))?.[1] ?? null
   const Screen = tab ? screens[tab.path] : undefined
 
   return (
     <>
       <AppShell status={state} pending={pending} onSignOut={requestSignOut}>
-        {Screen ? <Screen /> : path === '/' ? null : <NotFoundScreen />}
+        {settingsPage ? (
+          <SettingsScreen />
+        ) : personId ? (
+          <PersonScreen personId={personId} />
+        ) : Screen ? (
+          <Screen />
+        ) : path === '/' ? null : (
+          <NotFoundScreen />
+        )}
       </AppShell>
       <ConfirmDialog
         open={asking}

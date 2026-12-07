@@ -1,8 +1,8 @@
-import { BREAK, MEAL, skipReason, spikeWindows } from '@flexhub/shared'
+import { DEFAULT_RULES, type Rules, skipReason, spikeWindows } from '@flexhub/shared'
 import { parseIso } from '../design/date'
 import { formatTime } from '../design/time'
-import type { EntryRow, SpikeRow } from '../schedule/model'
-import type { Member } from '../team/roster'
+import { type EntryRow, type SpikeRow, toShift } from '../schedule/model'
+import { type Member, working } from '../team/roster'
 
 export interface PlanRow {
   name: string
@@ -58,23 +58,27 @@ export function buildPlan(args: {
   members: readonly Member[]
   entries: readonly EntryRow[]
   spikes: readonly SpikeRow[]
+  rules?: Rules
 }): PlanData {
+  const rules = args.rules ?? DEFAULT_RULES
   const rows: PlanRow[] = []
   let selfScheduled = 0
   for (const m of [...args.members].sort(
     (a, b) => a.startMin - b.startMin || a.name.localeCompare(b.name),
   )) {
     if (m.isTl || m.callOut) continue
-    if (skipReason(m) === 'self-scheduled') {
+    if (skipReason(toShift(m), rules) === 'self-scheduled') {
       selfScheduled++
       continue
     }
     const mine = args.entries.filter((e) => e.shiftId === m.id)
-    const length = m.endMin - m.startMin
+    // Whether a break or meal is needed depends on the hours actually worked.
+    const hours = working(m)
+    const length = hours.endMin - hours.startMin
     const at = (kind: 'break' | 'meal') => {
       const e = mine.find((x) => x.kind === kind)
       if (e) return sheetTime(e.startMin)
-      const needed = length >= (kind === 'break' ? BREAK.minShift : MEAL.minShift)
+      const needed = length >= (kind === 'break' ? rules.break.minShift : rules.meal.minShift)
       return needed ? '' : NOT_NEEDED
     }
     rows.push({
@@ -93,7 +97,7 @@ export function buildPlan(args: {
     selfScheduled,
     sfs: args.members.filter((m) => m.sfs && !m.isTl && !m.callOut).map((m) => m.name),
     training: args.members.filter((m) => m.training && !m.isTl && !m.callOut).map((m) => m.name),
-    spikes: spikeWindows(args.spikes).map((w) => ({
+    spikes: spikeWindows(args.spikes, rules.spikeLength).map((w) => ({
       time: formatTime(w.from),
       delta: `+${w.delta}`,
     })),

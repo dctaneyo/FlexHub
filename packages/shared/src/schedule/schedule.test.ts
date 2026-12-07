@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { fitsRules } from './check'
 import { SHIFTS } from './fixture'
-import { BACK_WITH, BREAK, GAP, MEAL } from './rules'
+import { BACK_WITH, BREAK, DEFAULT_RULES, GAP, MEAL } from './rules'
 import {
   buildSchedule,
   type PlannedEntry,
@@ -416,5 +417,64 @@ describe('buildSchedule: the SFS team', () => {
     expectRulesHold(sfsDay, r.entries)
     expect(r.problems).toEqual([])
     expect(r.stats.sfsPeakBreaks).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('buildSchedule: rules you can change', () => {
+  it('follows different numbers when given them', () => {
+    const rules = {
+      ...DEFAULT_RULES,
+      break: { ...DEFAULT_RULES.break, ideal: 150, earliest: 120, latest: 210 },
+    }
+    const r = buildSchedule({ shifts: [shift('a', h(7), h(15, 30))], rules })
+    expect(at(r, 'a', 'break')?.startMin).toBe(h(9, 30))
+  })
+  it('moves who schedules themselves when the cutoffs change', () => {
+    const early = shift('a', h(4), h(12))
+    expect(skipReason(early)).toBeNull()
+    const rules = { ...DEFAULT_RULES, selfSchedule: { before: h(5), from: h(22) } }
+    expect(skipReason(early, rules)).toBe('self-scheduled')
+  })
+  it('judges a short shift by the changed minimum', () => {
+    const rules = { ...DEFAULT_RULES, break: { ...DEFAULT_RULES.break, minShift: h(5) } }
+    expect(skipReason(shift('a', h(9), h(13, 30)), rules)).toBe('under-4-hours')
+    expect(skipReason(shift('a', h(9), h(13, 30)))).toBeNull()
+  })
+})
+
+describe('buildSchedule: rebuilding part way through the day', () => {
+  const crew = Array.from({ length: 4 }, (_, i) => shift(`c${i}`, h(7), h(15, 30)))
+  it('places nothing before the time given', () => {
+    const r = buildSchedule({ shifts: crew, notBefore: h(10) })
+    for (const e of r.entries) expect(e.startMin).toBeGreaterThanOrEqual(h(10))
+    expectRulesHold(crew, r.entries)
+  })
+  it('says so when a window has already gone by', () => {
+    const r = buildSchedule({ shifts: [shift('a', h(7), h(15, 30))], notBefore: h(11) })
+    expect(r.entries.find((e) => e.kind === 'break')).toBeUndefined()
+    expect(r.problems.some((p) => p.kind === 'break' && /left/.test(p.message))).toBe(true)
+  })
+  it('leaves a break that was taken exactly where it was, and plans the rest around it', () => {
+    const r = buildSchedule({
+      shifts: crew,
+      notBefore: h(9, 15),
+      locked: [{ shiftId: 'c0', kind: 'break', startMin: h(9), lengthMin: 15 }],
+    })
+    expect(at(r, 'c0', 'break')).toMatchObject({ startMin: h(9), locked: true })
+    expect(at(r, 'c1', 'break')?.startMin).toBeGreaterThanOrEqual(h(9, 15))
+  })
+})
+
+describe('fitsRules', () => {
+  const s = { startMin: h(7), endMin: h(15, 30) }
+  it('is true for what the rules allow and false for anything outside them', () => {
+    expect(fitsRules({ kind: 'break', startMin: h(9), lengthMin: 15 }, s)).toBe(true)
+    expect(fitsRules({ kind: 'break', startMin: h(8), lengthMin: 15 }, s)).toBe(false)
+    expect(fitsRules({ kind: 'break', startMin: h(9, 5), lengthMin: 15 }, s)).toBe(false)
+    expect(fitsRules({ kind: 'meal', startMin: h(14), lengthMin: 30 }, s)).toBe(false)
+    expect(fitsRules({ kind: 'meal', startMin: h(11), lengthMin: 30 }, s)).toBe(true)
+  })
+  it('does not mind a spike or a short gap', () => {
+    expect(fitsRules({ kind: 'break', startMin: h(9), lengthMin: 15 }, s)).toBe(true)
   })
 })

@@ -19,6 +19,8 @@ const member = (id: string, name: string): Member => ({
   sfs: false,
   training: false,
   partnerId: null,
+  arrivedMin: null,
+  leftMin: null,
 })
 const batch = (
   id: string,

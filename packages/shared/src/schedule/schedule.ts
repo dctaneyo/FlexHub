@@ -1,4 +1,4 @@
-import { BACK_WITH, BREAK, GAP, MEAL, QUARTER, SELF_SCHEDULE, SPIKE_LENGTH } from './rules'
+import { DEFAULT_RULES, QUARTER, type Rules } from './rules'
 
 export interface ScheduleShift {
   id: string
@@ -14,6 +14,8 @@ export interface ScheduleShift {
   partnerId?: string | null
   /** The name to use in reasons, such as "With Sam." */
   label?: string
+  /** When the shift was scheduled to start, if the hours here are actual (a late arrival). */
+  scheduledStartMin?: number
 }
 export interface Spike {
   startMin: number
@@ -35,8 +37,13 @@ export interface ScheduleInput {
   spikes?: readonly Spike[]
   /** Entries that must stay exactly where they are. They still count when placing everyone else. */
   locked?: ReadonlyArray<Pick<PlannedEntry, 'shiftId' | 'kind' | 'startMin' | 'lengthMin'>>
-  /** Defaults to the usual cutoffs: before 3:00a and 10:00p or later. */
-  selfSchedule?: { before: number; from: number }
+  /** The numbers to plan by. Defaults to Target's usual rules. */
+  rules?: Rules
+  /**
+   * Nothing new is placed before this time of day, so rebuilding part way through the day leaves
+   * what has already happened alone. Leave out when planning the whole day.
+   */
+  notBefore?: number
 }
 export interface ScheduleResult {
   entries: PlannedEntry[]
@@ -74,28 +81,28 @@ const quarters = (minutes: number) => Math.ceil(minutes / QUARTER)
 const snap = (minutes: number) => Math.round(minutes / QUARTER) * QUARTER
 
 /** Why a team member gets no schedule, or null when they do. */
-export function skipReason(
-  shift: ScheduleShift,
-  selfSchedule: { before: number; from: number } = SELF_SCHEDULE,
-): SkipReason | null {
+export function skipReason(shift: ScheduleShift, rules: Rules = DEFAULT_RULES): SkipReason | null {
   if (shift.isTl) return 'team-lead'
   if (shift.callOut) return 'called-out'
-  if (shift.startMin < selfSchedule.before || shift.startMin >= selfSchedule.from)
+  // Who schedules themselves depends on when the shift is scheduled to start, not when they arrived.
+  const planned = shift.scheduledStartMin ?? shift.startMin
+  if (planned < rules.selfSchedule.before || planned >= rules.selfSchedule.from)
     return 'self-scheduled'
-  if (shift.endMin - shift.startMin < BREAK.minShift) return 'under-4-hours'
+  if (shift.endMin - shift.startMin < rules.break.minShift) return 'under-4-hours'
   return null
 }
 
 /** Where each spike window runs: an hour, or until the next spike if that comes sooner. */
 export function spikeWindows(
   spikes: readonly Spike[],
+  spikeLength: number = DEFAULT_RULES.spikeLength,
 ): Array<{ from: number; to: number; delta: number }> {
   const sorted = [...spikes].sort((a, b) => a.startMin - b.startMin)
   return sorted.map((spike, i) => {
     const next = sorted.slice(i + 1).find((s) => s.startMin > spike.startMin)
     return {
       from: spike.startMin,
-      to: Math.min(spike.startMin + SPIKE_LENGTH, next?.startMin ?? Infinity),
+      to: Math.min(spike.startMin + spikeLength, next?.startMin ?? Infinity),
       delta: spike.delta,
     }
   })
@@ -129,19 +136,21 @@ function candidates(
   earliest: number,
   latest: number,
   length: number,
+  backWith: number,
+  notBefore: number,
 ): number[] {
-  const first = Math.ceil((shift.startMin + earliest) / QUARTER) * QUARTER
-  const last = Math.min(shift.startMin + latest, shift.endMin - BACK_WITH - length)
+  const first = Math.max(Math.ceil((shift.startMin + earliest) / QUARTER) * QUARTER, notBefore)
+  const last = Math.min(shift.startMin + latest, shift.endMin - backWith - length)
   const slots: number[] = []
   for (let s = first; s <= last; s += QUARTER) slots.push(s)
   return slots
 }
 
-function breakIdeal(shift: ScheduleShift): number {
+function breakIdeal(shift: ScheduleShift, rules: Rules): number {
   const length = shift.endMin - shift.startMin
-  if (length >= BREAK.midShiftBelow) return shift.startMin + BREAK.ideal
+  if (length >= rules.break.midShiftBelow) return shift.startMin + rules.break.ideal
   // The middle of the shift, so a short shift is not sent on break too early.
-  return snap(shift.startMin + length / 2 - BREAK.length / 2)
+  return snap(shift.startMin + length / 2 - rules.break.length / 2)
 }
 
 const nearest = (slots: readonly number[], target: number) =>
@@ -157,13 +166,15 @@ const clock = (m: number) => {
 
 /** Builds the break and meal schedule for a day. Same input, same answer. */
 export function buildSchedule(input: ScheduleInput): ScheduleResult {
+  const R = input.rules ?? DEFAULT_RULES
+  const notBefore = input.notBefore ?? 0
   const skipped: ScheduleResult['skipped'] = []
   const problems: ScheduleResult['problems'] = []
   const people: Person[] = []
   const locked = input.locked ?? []
 
   for (const shift of input.shifts) {
-    const reason = skipReason(shift, input.selfSchedule)
+    const reason = skipReason(shift, R)
     if (reason) {
       skipped.push({ shiftId: shift.id, reason })
       continue
@@ -171,15 +182,24 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
     const length = shift.endMin - shift.startMin
     const lockedBreak = locked.find((l) => l.shiftId === shift.id && l.kind === 'break')
     const lockedMeal = locked.find((l) => l.shiftId === shift.id && l.kind === 'meal')
-    const breakSlots = candidates(shift, BREAK.earliest, BREAK.latest, BREAK.length)
+    const breakSlots = candidates(
+      shift,
+      R.break.earliest,
+      R.break.latest,
+      R.break.length,
+      R.backWith,
+      notBefore,
+    )
     const mealSlots =
-      length >= MEAL.minShift ? candidates(shift, MEAL.earliest, MEAL.latest, MEAL.length) : null
+      length >= R.meal.minShift
+        ? candidates(shift, R.meal.earliest, R.meal.latest, R.meal.length, R.backWith, notBefore)
+        : null
     people.push({
       shift,
       pool: shift.training ? 'none' : shift.sfs ? 'sfs' : 'floor',
       breakSlots,
       mealSlots,
-      breakIdeal: breakIdeal(shift),
+      breakIdeal: breakIdeal(shift, R),
       fixedBreak: lockedBreak?.startMin ?? null,
       fixedMeal: lockedMeal?.startMin ?? null,
       partner: null,
@@ -188,13 +208,19 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
       problems.push({
         shiftId: shift.id,
         kind: 'break',
-        message: 'No break time fits inside the rules.',
+        message:
+          notBefore > 0
+            ? 'No break time is left inside the rules.'
+            : 'No break time fits inside the rules.',
       })
     if (!lockedMeal && mealSlots && mealSlots.length === 0)
       problems.push({
         shiftId: shift.id,
         kind: 'meal',
-        message: 'No meal time fits inside the rules.',
+        message:
+          notBefore > 0
+            ? 'No meal time is left inside the rules.'
+            : 'No meal time fits inside the rules.',
       })
   }
   people.sort((a, b) => a.shift.id.localeCompare(b.shift.id))
@@ -225,11 +251,11 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
     sfs: { break: grid(), meal: grid() },
   }
   const spikeAt = grid()
-  for (const w of spikeWindows(input.spikes ?? []))
+  for (const w of spikeWindows(input.spikes ?? [], R.spikeLength))
     for (let q = Math.floor(w.from / QUARTER); q < Math.ceil(w.to / QUARTER) && q < size; q++)
       spikeAt[q] = (spikeAt[q] ?? 0) + W.spikeQuarter + W.spikeDelta * w.delta
 
-  const lengthOf = (kind: Kind) => (kind === 'break' ? BREAK.length : MEAL.length)
+  const lengthOf = (kind: Kind) => (kind === 'break' ? R.break.length : R.meal.length)
   const mark = (p: Person, kind: Kind, start: number, by: 1 | -1) => {
     if (p.pool === 'none') return
     const row = on[p.pool][kind]
@@ -245,8 +271,8 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
   const gapCost = (breakStart: number, mealStart: number) => {
     const gap = mealStart - breakStart
     return (
-      (W.idealQuarter * Math.abs(gap - GAP.ideal)) / QUARTER +
-      (gap < GAP.minimum ? W.gapBelowMinimum : 0)
+      (W.idealQuarter * Math.abs(gap - R.gap.ideal)) / QUARTER +
+      (gap < R.gap.minimum ? W.gapBelowMinimum : 0)
     )
   }
   const cost = (p: Person, kind: Kind, start: number): number => {
@@ -269,7 +295,7 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
     } else {
       const b = chosen.break.get(id)
       if (b !== undefined) c += gapCost(b, start)
-      else c += (W.idealQuarter * Math.abs(start - (p.shift.startMin + MEAL.earliest))) / QUARTER
+      else c += (W.idealQuarter * Math.abs(start - (p.shift.startMin + R.meal.earliest))) / QUARTER
       if (start % 30 !== 0) c += W.offHalfHour
     }
     return c
@@ -370,7 +396,7 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
   }
 
   // Build the answer and say why anything is off its ideal time.
-  const windows = spikeWindows(input.spikes ?? [])
+  const windows = spikeWindows(input.spikes ?? [], R.spikeLength)
   const overlaps = (start: number, length: number) =>
     windows.find((w) => start < w.to && start + length > w.from)
   const entries: PlannedEntry[] = []
@@ -384,13 +410,13 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
     const paired = (kind: Kind, start: number) =>
       p.partner !== null && chosen[kind].get(p.partner.shift.id) === start
     const idealMeal =
-      b !== undefined ? Math.max(p.shift.startMin + MEAL.earliest, b + GAP.ideal) : null
+      b !== undefined ? Math.max(p.shift.startMin + R.meal.earliest, b + R.gap.ideal) : null
     if (b !== undefined) {
       let reason: string | null = null
-      const spike = p.pool === 'none' ? undefined : overlaps(b, BREAK.length)
+      const spike = p.pool === 'none' ? undefined : overlaps(b, R.break.length)
       if (spike) reason = `During the ${clock(spike.from)} spike: no other time fits.`
       else if (b !== p.breakIdeal && p.pool !== 'none') {
-        const hit = overlaps(p.breakIdeal, BREAK.length)
+        const hit = overlaps(p.breakIdeal, R.break.length)
         reason = paired('break', b)
           ? together
           : hit
@@ -403,7 +429,7 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
         shiftId: id,
         kind: 'break',
         startMin: b,
-        lengthMin: BREAK.length,
+        lengthMin: R.break.length,
         locked: p.fixedBreak !== null,
         // A pair always says so, even when they happen to be at their ideal time.
         reason: p.fixedBreak !== null ? null : (reason ?? (paired('break', b) ? together : null)),
@@ -411,15 +437,15 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
     }
     if (m !== undefined) {
       let reason: string | null = null
-      const spike = p.pool === 'none' ? undefined : overlaps(m, MEAL.length)
+      const spike = p.pool === 'none' ? undefined : overlaps(m, R.meal.length)
       const target = idealMeal !== null ? nearest(p.mealSlots ?? [m], idealMeal) : m
       if (spike) reason = `During the ${clock(spike.from)} spike: no other time fits.`
       else if (p.pool !== 'none' && m !== target) {
-        const hit = overlaps(target, MEAL.length)
+        const hit = overlaps(target, R.meal.length)
         if (paired('meal', m)) reason = together
         else if (hit) reason = `Moved to stay out of the ${clock(hit.from)} spike.`
         else if (m % 30 !== 0) reason = 'Staggered off the half hour to avoid overlap.'
-        else if (b !== undefined && m - b < GAP.ideal)
+        else if (b !== undefined && m - b < R.gap.ideal)
           reason = 'Closer to the break than the 2 hour ideal.'
         else
           reason =
@@ -429,7 +455,7 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
         shiftId: id,
         kind: 'meal',
         startMin: m,
-        lengthMin: MEAL.length,
+        lengthMin: R.meal.length,
         locked: p.fixedMeal !== null,
         reason: p.fixedMeal !== null ? null : (reason ?? (paired('meal', m) ? together : null)),
       })
@@ -470,7 +496,7 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
       inSpike: entries.filter(
         (e) => poolOf.get(e.shiftId) !== 'none' && overlaps(e.startMin, e.lengthMin),
       ).length,
-      shortGaps: people.filter((p) => (gapOf(p.shift.id) ?? GAP.ideal) < GAP.ideal).length,
+      shortGaps: people.filter((p) => (gapOf(p.shift.id) ?? R.gap.ideal) < R.gap.ideal).length,
     },
   }
 }

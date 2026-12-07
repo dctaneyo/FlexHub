@@ -1,0 +1,13 @@
+@layer components {
+  .fx-settings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    max-width: 40rem;
+  }
+  .fx-settings__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+}

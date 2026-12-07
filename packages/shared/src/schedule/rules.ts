@@ -33,3 +33,29 @@ export const SPIKE_LENGTH = 60
 
 /** Team members starting before 3:00a or at or after 10:00p schedule themselves. */
 export const SELF_SCHEDULE = { before: 3 * 60, from: 22 * 60 } as const
+
+/** All the numbers the planner follows, in minutes. The defaults above are Target's; Settings can change them. */
+export interface Rules {
+  break: {
+    length: number
+    minShift: number
+    earliest: number
+    latest: number
+    ideal: number
+    midShiftBelow: number
+  }
+  meal: { length: number; minShift: number; earliest: number; latest: number }
+  gap: { ideal: number; minimum: number }
+  backWith: number
+  spikeLength: number
+  selfSchedule: { before: number; from: number }
+}
+
+export const DEFAULT_RULES: Rules = {
+  break: { ...BREAK },
+  meal: { ...MEAL },
+  gap: { ...GAP },
+  backWith: BACK_WITH,
+  spikeLength: SPIKE_LENGTH,
+  selfSchedule: { ...SELF_SCHEDULE },
+}

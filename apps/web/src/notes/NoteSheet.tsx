@@ -19,6 +19,8 @@ const KIND_OPTIONS = [
 export function NoteSheet(props: {
   note: Note | null
   people: ReadonlyArray<{ id: string; label: string }>
+  /** A person to start the note about, when writing from their page. */
+  initialPersonId?: string | null
   onSave: (form: NoteForm) => void
   onRemove: () => void
   onClose: () => void
@@ -26,7 +28,9 @@ export function NoteSheet(props: {
   const { note } = props
   const [body, setBody] = useState(note?.body ?? '')
   const [kind, setKind] = useState<KindChoice>(note?.kind ?? 'general')
-  const [personId, setPersonId] = useState<string | null>(note?.personId ?? null)
+  const [personId, setPersonId] = useState<string | null>(
+    note?.personId ?? props.initialPersonId ?? null,
+  )
   const [isTask, setIsTask] = useState(note?.isTask ?? false)
   const [pinned, setPinned] = useState(note?.pinned ?? false)
   const [error, setError] = useState('')

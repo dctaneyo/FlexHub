@@ -1,4 +1,4 @@
-import { checkEntry, type Spike } from '@flexhub/shared'
+import { checkEntry, type Rules, type Spike } from '@flexhub/shared'
 import { useState } from 'react'
 import { Button } from '../design/Button'
 import { Sheet } from '../design/Sheet'
@@ -7,7 +7,7 @@ import { Switch } from '../design/Switch'
 import { Text } from '../design/Text'
 import { TimeField } from '../design/TimeField'
 import { formatTime } from '../design/time'
-import type { Member } from '../team/roster'
+import { type Member, working } from '../team/roster'
 import type { EntryRow } from './model'
 
 export interface EntryTarget {
@@ -23,16 +23,25 @@ export function EntrySheet(props: {
   target: EntryTarget
   spikes: readonly Spike[]
   siblings: readonly EntryRow[]
-  onSave: (startMin: number, locked: boolean) => void
+  rules?: Rules
+  /** `taken` is whether it should now count as started. */
+  onSave: (startMin: number, locked: boolean, taken: boolean) => void
   onRemove: () => void
   onClose: () => void
 }) {
   const { member, kind, entry } = props.target
   const [startMin, setStartMin] = useState(props.target.startMin)
   const [locked, setLocked] = useState(entry?.locked ?? true)
+  const [taken, setTaken] = useState(entry?.takenAt != null)
   const length = kind === 'break' ? 15 : 30
   const others = props.siblings.filter((s) => s.kind !== kind)
-  const warnings = checkEntry({ kind, startMin, lengthMin: length }, member, props.spikes, others)
+  const warnings = checkEntry(
+    { kind, startMin, lengthMin: length },
+    working(member),
+    props.spikes,
+    others,
+    props.rules,
+  )
   const label = kind === 'break' ? 'Break' : 'Meal'
   return (
     <Sheet
@@ -48,7 +57,9 @@ export function EntrySheet(props: {
           ) : null}
           <Button
             variant="primary"
-            onClick={() => props.onSave(startMin, locked || startMin !== props.target.startMin)}
+            onClick={() =>
+              props.onSave(startMin, locked || startMin !== props.target.startMin, taken)
+            }
           >
             Save
           </Button>
@@ -63,8 +74,8 @@ export function EntrySheet(props: {
         <TimeField
           label="Starts"
           value={startMin}
-          min={member.startMin}
-          max={member.endMin - 15}
+          min={working(member).startMin}
+          max={working(member).endMin - 15}
           onChange={setStartMin}
         />
         <Text data>
@@ -79,6 +90,7 @@ export function EntrySheet(props: {
             ))}
           </Stack>
         ) : null}
+        {entry ? <Switch label="Taken" checked={taken} onChange={setTaken} /> : null}
         <Switch label="Keep here when rebuilding" checked={locked} onChange={setLocked} />
       </Stack>
     </Sheet>

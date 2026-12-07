@@ -1,0 +1,53 @@
+@layer components {
+  .fx-person {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-6);
+    max-width: 40rem;
+    width: 100%;
+  }
+  .fx-person__head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .fx-person__section {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    width: 100%;
+  }
+  .fx-person__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fx-person__row,
+  .fx-person__note {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) 0 0;
+  }
+  .fx-person__row .fx-rule,
+  .fx-person__note .fx-rule {
+    margin-top: var(--space-3);
+  }
+  .fx-person__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .fx-person__text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 64rem) {
+    .fx-person {
+      max-width: 56rem;
+    }
+  }
+}

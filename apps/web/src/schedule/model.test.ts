@@ -5,10 +5,12 @@ import {
   diffSchedule,
   type EntryRow,
   entriesFor,
+  fixedForRebuild,
   missingEntries,
   needs,
   peaks,
   spikesFor,
+  staleEntries,
 } from './model'
 
 const member = (
@@ -31,6 +33,8 @@ const member = (
   sfs: false,
   training: false,
   partnerId: null,
+  arrivedMin: null,
+  leftMin: null,
   ...extra,
 })
 const entry = (
@@ -47,6 +51,7 @@ const entry = (
   lengthMin: kind === 'break' ? 15 : 30,
   locked: false,
   reason: null,
+  takenAt: null,
   ...extra,
 })
 const plan = (
@@ -150,5 +155,83 @@ describe('reading rows', () => {
       ]).map((s) => s.id),
     ).toEqual(['s1', 's2'])
     expect(entriesFor(null, [])).toEqual([])
+  })
+})
+
+describe('fixedForRebuild', () => {
+  const day = '2026-12-06'
+  const at = (h: number, m = 0) => new Date(2026, 11, 6, h, m).getTime()
+  const entries = [
+    entry('past', 'a', 'break', 540),
+    entry('ahead', 'a', 'meal', 660),
+    entry('taken', 'b', 'break', 540, { takenAt: at(9, 22) }),
+    entry('kept', 'b', 'meal', 700, { locked: true }),
+  ]
+  const lockedIds = (f: ReturnType<typeof fixedForRebuild>) =>
+    f.entries.filter((e) => e.locked).map((e) => e.id)
+
+  it('plans the whole day when nothing is planned yet', () => {
+    expect(fixedForRebuild([], day, at(10))).toEqual({ entries: [], notBefore: undefined })
+  })
+  it('leaves what has happened alone, and places anything new from the next quarter hour', () => {
+    const f = fixedForRebuild(entries, day, at(10, 5))
+    expect(lockedIds(f).sort()).toEqual(['kept', 'past', 'taken'])
+    expect(f.notBefore).toBe(615)
+  })
+  it('counts a taken break where it really happened, to the nearest quarter hour', () => {
+    const f = fixedForRebuild(entries, day, at(10, 5))
+    expect(f.entries.find((e) => e.id === 'taken')?.startMin).toBe(555)
+    expect(f.entries.find((e) => e.id === 'past')?.startMin).toBe(540)
+  })
+  it('keeps what you set by hand and what was taken, on any day, but only holds the past for today', () => {
+    const other = fixedForRebuild(entries, '2026-12-07', at(10))
+    expect(lockedIds(other).sort()).toEqual(['kept', 'taken'])
+    expect(other.notBefore).toBeUndefined()
+  })
+  it('does not treat a taken time from another day as where it happened', () => {
+    const f = fixedForRebuild(
+      [entry('t', 'a', 'break', 540, { takenAt: new Date(2026, 11, 1, 9).getTime() })],
+      day,
+      at(10),
+    )
+    expect(f.entries[0]?.startMin).toBe(540)
+    expect(f.entries[0]?.locked).toBe(true)
+  })
+})
+
+describe('diffSchedule and taken entries', () => {
+  it('never removes a taken break, even when its person no longer needs one', () => {
+    const d = diffSchedule(
+      [entry('1', 'gone', 'break', 540, { takenAt: 5, locked: true })],
+      [],
+      new Set(),
+    )
+    expect(d.remove).toEqual([])
+  })
+})
+
+describe('staleEntries', () => {
+  const ren = member('a', 420, 930)
+  it('finds entries that no longer fit after a late arrival or an early leave', () => {
+    const late = { ...ren, arrivedMin: 600 } // arrived 10:00 instead of 7:00
+    const early = { ...ren, id: 'b', leftMin: 600 } // leaves at 10:00
+    const list = [
+      entry('1', 'a', 'break', 540),
+      entry('2', 'b', 'break', 540),
+      entry('3', 'b', 'meal', 660),
+    ]
+    expect(
+      staleEntries([late, early], list)
+        .map((e) => e.id)
+        .sort(),
+    ).toEqual(['1', '2', '3'])
+  })
+  it('leaves alone entries that still fit, were set by hand, or were taken', () => {
+    const list = [
+      entry('1', 'a', 'break', 540),
+      entry('2', 'a', 'meal', 100, { locked: true }),
+      entry('3', 'a', 'break', 100, { takenAt: 1 }),
+    ]
+    expect(staleEntries([ren], list)).toEqual([])
   })
 })

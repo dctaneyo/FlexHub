@@ -127,6 +127,10 @@ export const dayTms = pgTable(
     sfs: boolean('sfs').notNull().default(false),
     /** In Workday training today, so not on the floor: overlaps and spikes do not matter for them. */
     training: boolean('training').notNull().default(false),
+    /** When they actually arrived, as minutes from midnight, if that differs from the grid. */
+    arrivedMin: integer('arrived_min'),
+    /** When they actually leave or left, as minutes from midnight, if that differs from the grid. */
+    leftMin: integer('left_min'),
     /** The other team member (a day shift row) to take breaks and meals with, such as a trainer. */
     partnerId: uuid('partner_id'),
     source: text('source', { enum: ['import', 'manual'] }).notNull(),
@@ -165,6 +169,8 @@ export const scheduleEntries = pgTable(
     startMin: integer('start_min').notNull(),
     lengthMin: integer('length_min').notNull(),
     locked: boolean('locked').notNull().default(false),
+    /** When the break or meal was actually started, in epoch milliseconds. Null until it is. */
+    takenAt: bigint('taken_at', { mode: 'number' }),
     /** Why it landed here, for example "during spike, no other slot". */
     reason: text('reason'),
   },

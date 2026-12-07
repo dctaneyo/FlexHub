@@ -45,6 +45,8 @@ export async function saveMember(args: {
     callOut: form.callOut,
     sfs: form.sfs,
     training: form.training,
+    arrivedMin: form.arrivedMin,
+    leftMin: form.leftMin,
   }
   if (memberId) await engine.update('dayTms', memberId, shift)
   else

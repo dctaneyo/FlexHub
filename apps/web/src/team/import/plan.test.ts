@@ -29,6 +29,8 @@ const member = (extra: Partial<Member> = {}): Member => ({
   sfs: false,
   training: false,
   partnerId: null,
+  arrivedMin: null,
+  leftMin: null,
   ...extra,
 })
 const people = [{ id: 'p1', employeeId: '1234' }]

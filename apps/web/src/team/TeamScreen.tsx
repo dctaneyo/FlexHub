@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { minutesIntoDay } from '../batches/timer'
 import { Button } from '../design/Button'
 import { formatLong, todayIso } from '../design/date'
 import { Rule } from '../design/Rule'
@@ -7,6 +8,7 @@ import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
 import { EmptyState } from '../shell/EmptyState'
+import { useRouter } from '../shell/router'
 import { applyImport, removeMember, restoreMember, saveMember, setSfs } from './actions'
 import { DayBar } from './DayBar'
 import { importAvailable } from './import/api'
@@ -19,6 +21,7 @@ import './team.css'
 
 /** The people working on one day. Add, change or remove anyone at any time. */
 export function TeamScreen() {
+  const { navigate } = useRouter()
   const { date, setDate, members, known, ready } = useDayRoster()
   const [editing, setEditing] = useState<Member | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
@@ -102,6 +105,14 @@ export function TeamScreen() {
                     {m.isTl ? <Tag tone="accent">TL</Tag> : null}
                     {m.sfs ? <Tag tone="accent">SFS</Tag> : null}
                     {m.training ? <Tag tone="watch">Training</Tag> : null}
+                    {m.arrivedMin !== null ? (
+                      <Tag tone="watch">
+                        {m.arrivedMin > m.startMin ? 'Late' : 'Early'} {formatTime(m.arrivedMin)}
+                      </Tag>
+                    ) : null}
+                    {m.leftMin !== null ? (
+                      <Tag tone="watch">Leaves {formatTime(m.leftMin)}</Tag>
+                    ) : null}
                     {m.badges
                       .filter((b) => !(m.isTl && b === 'TL'))
                       .map((b) => (
@@ -149,6 +160,13 @@ export function TeamScreen() {
           partnerOptions={members
             .filter((o) => (editing === 'new' || o.id !== editing.id) && !o.isTl && !o.callOut)
             .map((o) => ({ id: o.id, label: o.name }))}
+          onProfile={() => {
+            if (editing === 'new') return
+            const personId = editing.personId
+            setEditing(null)
+            navigate(`/team/${personId}`)
+          }}
+          nowMin={date === todayIso() ? minutesIntoDay(date, Date.now()) : null}
           onClose={() => setEditing(null)}
           onRemove={() => editing !== 'new' && void remove(editing)}
           onSave={(form, personId) => {

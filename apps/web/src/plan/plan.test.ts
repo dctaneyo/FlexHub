@@ -33,6 +33,8 @@ const member = (
   sfs: false,
   training: false,
   partnerId: null,
+  arrivedMin: null,
+  leftMin: null,
   ...extra,
 })
 const entry = (shiftId: string, kind: 'break' | 'meal', startMin: number): EntryRow => ({
@@ -43,6 +45,7 @@ const entry = (shiftId: string, kind: 'break' | 'meal', startMin: number): Entry
   lengthMin: kind === 'break' ? 15 : 30,
   locked: false,
   reason: null,
+  takenAt: null,
 })
 
 describe('gridTime', () => {

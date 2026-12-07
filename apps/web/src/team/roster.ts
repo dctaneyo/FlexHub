@@ -19,6 +19,10 @@ export interface Member {
   sfs: boolean
   /** In Workday training today, so not on the floor. */
   training: boolean
+  /** When they actually arrived, if that differs from the grid. */
+  arrivedMin: number | null
+  /** When they actually leave or left, if that differs from the grid. */
+  leftMin: number | null
   /** The day shift row of the team member they take breaks and meals with, if any. */
   partnerId: string | null
 }
@@ -62,6 +66,8 @@ export function rosterFor(
       callOut: row.fields.callOut === true,
       sfs: row.fields.sfs === true,
       training: row.fields.training === true,
+      arrivedMin: typeof row.fields.arrivedMin === 'number' ? row.fields.arrivedMin : null,
+      leftMin: typeof row.fields.leftMin === 'number' ? row.fields.leftMin : null,
       // A link to someone who is no longer on the day is no link.
       partnerId:
         typeof row.fields.partnerId === 'string' && shiftIds.has(row.fields.partnerId)
@@ -69,6 +75,14 @@ export function rosterFor(
           : null,
     }))
     .sort((a, b) => a.startMin - b.startMin || a.name.localeCompare(b.name))
+}
+
+/** The hours actually being worked: when they arrived and when they leave, else the grid's. */
+export function working(m: Pick<Member, 'startMin' | 'endMin' | 'arrivedMin' | 'leftMin'>): {
+  startMin: number
+  endMin: number
+} {
+  return { startMin: m.arrivedMin ?? m.startMin, endMin: m.leftMin ?? m.endMin }
 }
 
 export function summary(members: readonly Member[]): string {
@@ -101,9 +115,13 @@ export interface MemberForm {
   training: boolean
   /** The day shift row of the partner, or null. */
   partnerId: string | null
+  /** When they actually arrived, if that differs from the grid. Null for as scheduled. */
+  arrivedMin: number | null
+  /** When they actually leave, if that differs from the grid. Null for as scheduled. */
+  leftMin: number | null
 }
 export type MemberErrors = Partial<
-  Record<'gridName' | 'employeeId' | 'startMin' | 'endMin', string>
+  Record<'gridName' | 'employeeId' | 'startMin' | 'endMin' | 'arrivedMin' | 'leftMin', string>
 >
 
 /**
@@ -121,5 +139,12 @@ export function validateMember(form: MemberForm, others: readonly NamedPerson[])
   if (form.endMin === null) errors.endMin = 'Choose an end time.'
   else if (form.startMin !== null && form.endMin <= form.startMin)
     errors.endMin = 'The shift must end after it starts.'
+  // Actual hours must still make a shift: arriving before leaving.
+  const from = form.arrivedMin ?? form.startMin
+  const to = form.leftMin ?? form.endMin
+  if (from !== null && to !== null && to <= from) {
+    if (form.leftMin !== null) errors.leftMin = 'They must leave after they arrive.'
+    else errors.arrivedMin = 'They must arrive before the shift ends.'
+  }
   return errors
 }

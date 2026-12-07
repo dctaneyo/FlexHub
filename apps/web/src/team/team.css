@@ -81,4 +81,9 @@
       break-inside: avoid;
     }
   }
+  .fx-member__quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
 }

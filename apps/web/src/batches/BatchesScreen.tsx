@@ -7,13 +7,15 @@ import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
+import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useRows } from '../sync/useRows'
 import { saveMember } from '../team/actions'
 import { DayBar } from '../team/DayBar'
-import type { Member } from '../team/roster'
+import { type Member, working } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
+import { useWakeLock } from '../useWakeLock'
 import {
   discardBatch,
   restoreBatch,
@@ -25,6 +27,7 @@ import {
 } from './actions'
 import { BatchLog } from './BatchLog'
 import { GridView, type RunningInfo } from './GridView'
+import { LimitsProvider } from './limits'
 import { buildLog } from './log'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
@@ -33,11 +36,12 @@ import {
   batchesFor,
   elapsedMs,
   formatElapsed,
+  limitsFromMinutes,
   minutesIntoDay,
   onDuty,
   statusOf,
+  statusWord,
   summaryFor,
-  type TimerStatus,
 } from './timer'
 import { useBatchView } from './view'
 import './batches.css'
@@ -59,14 +63,13 @@ function useNow(running: boolean): number {
   return now
 }
 
-const STATUS_WORD: Record<TimerStatus, string | null> = {
-  ok: null,
-  watch: 'Check',
-  over: 'Over 30',
-}
-
 /** Who is on a batch and for how long. Tap Start when someone begins, Stop when they finish. */
 export function BatchesScreen() {
+  const { settings } = useSettings()
+  const limits = useMemo(
+    () => limitsFromMinutes(settings.timer.watchMin, settings.timer.overMin),
+    [settings.timer.watchMin, settings.timer.overMin],
+  )
   const { navigate } = useRouter()
   const { toast } = useToast()
   const { date, setDate, dayId, members, known, ready } = useDayRoster()
@@ -86,6 +89,8 @@ export function BatchesScreen() {
   const runningOf = (m: Member) => (byMember.get(m.id) ?? []).filter((b) => b.stoppedAt === null)
   const anyRunning = crew.some((m) => runningOf(m).length > 0)
   const now = useNow(anyRunning)
+  // A locked phone stops showing the timers, so keep the screen on while one is running.
+  useWakeLock(settings.keepAwake && anyRunning)
 
   const running = crew
     .filter((m) => runningOf(m).length > 0)
@@ -106,8 +111,8 @@ export function BatchesScreen() {
   // "on shift now" means nothing, so everyone is listed together.
   const minutesNow = minutesIntoDay(date, now)
   const dutyMode = minutesNow !== null
-  const nowOnShift = dutyMode ? idle.filter((m) => onDuty(m, minutesNow)) : idle
-  const others = dutyMode ? idle.filter((m) => !onDuty(m, minutesNow)) : []
+  const nowOnShift = dutyMode ? idle.filter((m) => onDuty(working(m), minutesNow)) : idle
+  const others = dutyMode ? idle.filter((m) => !onDuty(working(m), minutesNow)) : []
   // The grid keeps everyone in roster order, so a tile never moves when a timer starts or stops.
   const runningById = new Map<string, RunningInfo & { batchId: string }>(
     running.map((r) => [
@@ -117,7 +122,7 @@ export function BatchesScreen() {
   )
   const gridTiles = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
   const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
-  const log = buildLog(crew, byMember, now)
+  const log = buildLog(crew, byMember, now, limits)
   const onDayIds = useMemo(() => new Set(members.map((m) => m.personId)), [members])
 
   const stop = async (member: Member, ids: string[], ms: number) => {
@@ -154,6 +159,8 @@ export function BatchesScreen() {
         sfs: false,
         training: false,
         partnerId: null,
+        arrivedMin: null,
+        leftMin: null,
       },
     })
     toast({ message: `Added ${who.gridName} to the day` })
@@ -177,17 +184,17 @@ export function BatchesScreen() {
     })
   }
   return (
-    <div className="fx-team fx-batches" data-view={view}>
-      <DayBar date={date} onChange={setDate} />
-      {!ready ? null : crew.length === 0 ? (
-        <EmptyState
-          icon="batches"
-          title="No timers yet"
-          message="Once today's team is added, tap a name to start timing their batch."
-          action={{ label: 'Go to Team', onClick: () => navigate('/team') }}
-        />
-      ) : (
-        <>
+    <LimitsProvider value={limits}>
+      <div className="fx-team fx-batches" data-view={view}>
+        <DayBar date={date} onChange={setDate} />
+        {!ready ? null : crew.length === 0 ? (
+          <EmptyState
+            icon="batches"
+            title="No timers yet"
+            message="Once today's team is added, tap a name to start timing their batch."
+            action={{ label: 'Go to Team', onClick: () => navigate('/team') }}
+          />
+        ) : (
           <div className="fx-batches__main">
             <Segmented
               label="Batches view"
@@ -227,16 +234,16 @@ export function BatchesScreen() {
                   </Text>
                   <ul className="fx-batches__list">
                     {running.map(({ member, ids, batch, ms }) => {
-                      const status = statusOf(ms)
+                      const status = statusOf(ms, limits)
                       return (
                         <li key={member.id} className="fx-batches__row" data-status={status}>
                           <div className="fx-batches__who">
                             <Text as="strong" variant="lead">
                               {member.name}
                             </Text>
-                            {STATUS_WORD[status] ? (
+                            {statusWord(status, limits) ? (
                               <Tag tone={status === 'over' ? 'over' : 'watch'}>
-                                {STATUS_WORD[status]}
+                                {statusWord(status, limits)}
                               </Tag>
                             ) : null}
                           </div>
@@ -320,58 +327,58 @@ export function BatchesScreen() {
               </>
             )}
           </div>
-        </>
-      )}
+        )}
 
-      {ready && crew.length > 0 ? (
-        <div className="fx-batches__aside">
-          <BatchLog
-            log={log}
-            onSetMinutes={(entry, minutes) =>
-              void setBatchMinutes(entry.id, entry.startedAt, minutes)
-            }
-            onDelete={(entry, who) => {
-              void discardBatch(entry.id)
-              toast({
-                message: `Deleted a batch for ${who}`,
-                actionLabel: 'Undo',
-                onAction: () => void restoreBatch(entry.id),
-              })
+        {ready && crew.length > 0 ? (
+          <div className="fx-batches__aside">
+            <BatchLog
+              log={log}
+              onSetMinutes={(entry, minutes) =>
+                void setBatchMinutes(entry.id, entry.startedAt, minutes)
+              }
+              onDelete={(entry, who) => {
+                void discardBatch(entry.id)
+                toast({
+                  message: `Deleted a batch for ${who}`,
+                  actionLabel: 'Undo',
+                  onAction: () => void restoreBatch(entry.id),
+                })
+              }}
+            />
+          </div>
+        ) : null}
+
+        {adding ? (
+          <QuickAddSheet
+            people={known}
+            onDay={onDayIds}
+            onClose={() => setAdding(false)}
+            onAddNew={(name) => {
+              // Typing the name of someone already known adds that person, not a second copy.
+              const same = sameName(name, known, onDayIds)
+              void quickAdd(
+                same
+                  ? {
+                      gridName: same.gridName,
+                      preferredName: same.preferredName ?? '',
+                      employeeId: same.employeeId ?? '',
+                      personId: same.id,
+                    }
+                  : { gridName: name },
+              )
             }}
+            onAddKnown={(p) =>
+              void quickAdd({
+                gridName: p.gridName,
+                preferredName: p.preferredName ?? '',
+                employeeId: p.employeeId ?? '',
+                personId: p.id,
+              })
+            }
           />
-        </div>
-      ) : null}
-
-      {adding ? (
-        <QuickAddSheet
-          people={known}
-          onDay={onDayIds}
-          onClose={() => setAdding(false)}
-          onAddNew={(name) => {
-            // Typing the name of someone already known adds that person, not a second copy.
-            const same = sameName(name, known, onDayIds)
-            void quickAdd(
-              same
-                ? {
-                    gridName: same.gridName,
-                    preferredName: same.preferredName ?? '',
-                    employeeId: same.employeeId ?? '',
-                    personId: same.id,
-                  }
-                : { gridName: name },
-            )
-          }}
-          onAddKnown={(p) =>
-            void quickAdd({
-              gridName: p.gridName,
-              preferredName: p.preferredName ?? '',
-              employeeId: p.employeeId ?? '',
-              personId: p.id,
-            })
-          }
-        />
-      ) : null}
-    </div>
+        ) : null}
+      </div>
+    </LimitsProvider>
   )
 }
 
@@ -395,7 +402,7 @@ function IdleList({
                 {m.name}
               </Text>
               <Text as="span" variant="label" tone="graphite" data>
-                {formatTime(m.startMin)} to {formatTime(m.endMin)}
+                {formatTime(working(m).startMin)} to {formatTime(working(m).endMin)}
                 {done.count > 0
                   ? `. ${done.count} done, last ${formatElapsed(done.lastMs ?? 0)}`
                   : ''}

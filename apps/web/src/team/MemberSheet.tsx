@@ -5,6 +5,7 @@ import { Combobox } from '../design/Combobox'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Switch } from '../design/Switch'
+import { Text } from '../design/Text'
 import { TextField } from '../design/TextField'
 import { TimeField } from '../design/TimeField'
 import { type Member, type MemberErrors, type MemberForm, validateMember } from './roster'
@@ -24,6 +25,10 @@ export interface MemberSheetProps {
   onClose: () => void
   /** Others on the day, to take breaks and meals with. Leave out for no linking. */
   partnerOptions?: ReadonlyArray<{ id: string; label: string }>
+  /** The time of day now, in minutes, when the day shown is today. Offers "arrived" and "leaving" now. */
+  nowMin?: number | null
+  /** Opens this person's page: batches, notes and shifts across days. Only for someone already added. */
+  onProfile?: () => void
   /** Where a new team member's shift starts, when it is not the usual 6:00a. */
   initialStart?: number
 }
@@ -40,6 +45,8 @@ const blank: MemberForm = {
   sfs: false,
   training: false,
   partnerId: null,
+  arrivedMin: null,
+  leftMin: null,
 }
 
 /** Adds a team member to the day, or changes one. Opens over the roster; Save closes it. */
@@ -52,6 +59,8 @@ export function MemberSheet({
   onClose,
   initialStart,
   partnerOptions,
+  nowMin,
+  onProfile,
 }: MemberSheetProps) {
   const [form, setForm] = useState<MemberForm>(
     member
@@ -67,6 +76,8 @@ export function MemberSheet({
           sfs: member.sfs,
           training: member.training,
           partnerId: member.partnerId,
+          arrivedMin: member.arrivedMin,
+          leftMin: member.leftMin,
         }
       : {
           ...blank,
@@ -186,6 +197,47 @@ export function MemberSheet({
           onChange={(v) => set('endMin', v)}
           error={errors.endMin}
         />
+        <Stack gap="3" role="group" aria-label="Today's actual hours">
+          <Text as="h3" variant="label">
+            Today, if different from the grid
+          </Text>
+          <TimeField
+            label="Arrived at"
+            value={form.arrivedMin}
+            defaultValue={form.startMin ?? DEFAULT_START}
+            onChange={(v) => set('arrivedMin', v)}
+            error={errors.arrivedMin}
+            hint="Late or early. The schedule works from when they arrived."
+          />
+          <TimeField
+            label="Leaves at"
+            value={form.leftMin}
+            defaultValue={form.endMin ?? DEFAULT_START + SHIFT}
+            onChange={(v) => set('leftMin', v)}
+            error={errors.leftMin}
+            hint="Leaving early. Their break and meal are planned to fit."
+          />
+          <div className="fx-member__quick">
+            {nowMin != null ? (
+              <>
+                <Button onClick={() => set('arrivedMin', Math.round(nowMin / 15) * 15)}>
+                  Arrived just now
+                </Button>
+                <Button onClick={() => set('leftMin', Math.ceil(nowMin / 15) * 15)}>
+                  Leaving now
+                </Button>
+              </>
+            ) : null}
+            {form.arrivedMin !== null || form.leftMin !== null ? (
+              <Button
+                variant="quiet"
+                onClick={() => setForm((c) => ({ ...c, arrivedMin: null, leftMin: null }))}
+              >
+                Back to the grid hours
+              </Button>
+            ) : null}
+          </div>
+        </Stack>
         <TextField
           label="Badges (optional)"
           value={form.badges}
@@ -194,6 +246,11 @@ export function MemberSheet({
           autoComplete="off"
           autoCapitalize="characters"
         />
+        {member && onProfile ? (
+          <Button variant="quiet" onClick={onProfile}>
+            History and notes
+          </Button>
+        ) : null}
         <Switch label="Team lead" checked={form.isTl} onChange={(v) => set('isTl', v)} />
         <Switch label="On the SFS team today" checked={form.sfs} onChange={(v) => set('sfs', v)} />
         <Switch

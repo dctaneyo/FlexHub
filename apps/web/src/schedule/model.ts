@@ -1,14 +1,16 @@
 import {
-  BREAK,
-  MEAL,
+  DEFAULT_RULES,
+  fitsRules,
   type PlannedEntry,
+  type Rules,
   type ScheduleShift,
   type SkipReason,
   type Spike,
   skipReason,
 } from '@flexhub/shared'
+import { minutesIntoDay } from '../batches/timer'
 import type { StoredRow } from '../sync/db'
-import type { Member } from '../team/roster'
+import { type Member, working } from '../team/roster'
 
 export interface EntryRow {
   id: string
@@ -19,6 +21,8 @@ export interface EntryRow {
   lengthMin: number
   locked: boolean
   reason: string | null
+  /** When it was actually started, in epoch milliseconds, once it has been. */
+  takenAt: number | null
 }
 export interface SpikeRow extends Spike {
   id: string
@@ -36,6 +40,7 @@ export function entriesFor(dayId: string | null, rows: readonly StoredRow[]): En
       lengthMin: Number(r.fields.lengthMin),
       locked: r.fields.locked === true,
       reason: (r.fields.reason as string | null) ?? null,
+      takenAt: typeof r.fields.takenAt === 'number' ? r.fields.takenAt : null,
     }))
 }
 
@@ -47,10 +52,11 @@ export function spikesFor(dayId: string | null, rows: readonly StoredRow[]): Spi
     .sort((a, b) => a.startMin - b.startMin)
 }
 
+/** The planner's view of a team member: the hours actually being worked, and who they go with. */
 export const toShift = (m: Member): ScheduleShift => ({
   id: m.id,
-  startMin: m.startMin,
-  endMin: m.endMin,
+  ...working(m),
+  scheduledStartMin: m.startMin,
   isTl: m.isTl,
   callOut: m.callOut,
   sfs: m.sfs,
@@ -60,16 +66,24 @@ export const toShift = (m: Member): ScheduleShift => ({
 })
 
 /** What a team member needs: nothing, or a break, or a break and a meal. */
-export function needs(m: Member): { reason: SkipReason | null; break: boolean; meal: boolean } {
-  const reason = skipReason(toShift(m))
+export function needs(
+  m: Member,
+  rules: Rules = DEFAULT_RULES,
+): { reason: SkipReason | null; break: boolean; meal: boolean } {
+  const reason = skipReason(toShift(m), rules)
   if (reason) return { reason, break: false, meal: false }
-  return { reason: null, break: true, meal: m.endMin - m.startMin >= MEAL.minShift }
+  const { startMin, endMin } = working(m)
+  return { reason: null, break: true, meal: endMin - startMin >= rules.meal.minShift }
 }
 
 /** Scheduled people who are missing a break or meal they need, for the "rebuild" nudge. */
-export function missingEntries(members: readonly Member[], entries: readonly EntryRow[]): number {
+export function missingEntries(
+  members: readonly Member[],
+  entries: readonly EntryRow[],
+  rules: Rules = DEFAULT_RULES,
+): number {
   return members.filter((m) => {
-    const n = needs(m)
+    const n = needs(m, rules)
     if (n.reason) return false
     const mine = entries.filter((e) => e.shiftId === m.id)
     return (
@@ -77,6 +91,25 @@ export function missingEntries(members: readonly Member[], entries: readonly Ent
       (n.meal && !mine.some((e) => e.kind === 'meal'))
     )
   }).length
+}
+
+/**
+ * Entries that no longer fit: they belong to someone who no longer needs one (they left early, or
+ * the shift is now too short), or they sit outside the rules for the hours actually worked, such
+ * as after a late arrival. Entries set by hand and ones already taken are left alone.
+ */
+export function staleEntries(
+  members: readonly Member[],
+  entries: readonly EntryRow[],
+  rules: Rules = DEFAULT_RULES,
+): EntryRow[] {
+  const byId = new Map(members.map((m) => [m.id, m]))
+  return entries.filter((e) => {
+    const m = byId.get(e.shiftId)
+    if (!m || e.locked || e.takenAt !== null) return false
+    if (!needs(m, rules)[e.kind]) return true
+    return !fitsRules(e, working(m), rules)
+  })
 }
 
 export interface ScheduleDiff {
@@ -100,7 +133,8 @@ export function diffSchedule(
   const current = new Map<string, EntryRow>()
   for (const e of existing) {
     if (!scheduled.has(e.shiftId)) {
-      diff.remove.push(e.id)
+      // A break that was taken is a record of what happened, so it stays.
+      if (e.takenAt === null) diff.remove.push(e.id)
       continue
     }
     const k = key(e.shiftId, e.kind)
@@ -117,7 +151,8 @@ export function diffSchedule(
     else if (have.startMin !== p.startMin || have.reason !== p.reason)
       diff.update.push({ id: have.id, startMin: p.startMin, reason: p.reason })
   }
-  for (const [k, e] of current) if (!wanted.has(k) && !e.locked) diff.remove.push(e.id)
+  for (const [k, e] of current)
+    if (!wanted.has(k) && !e.locked && e.takenAt === null) diff.remove.push(e.id)
   return diff
 }
 
@@ -138,5 +173,37 @@ export function peaks(entries: readonly EntryRow[]): { breaks: number; meals: nu
   return { breaks: peak('break'), meals: peak('meal') }
 }
 
-export const defaultStart = (m: Member, kind: 'break' | 'meal') =>
-  Math.round((m.startMin + (kind === 'break' ? BREAK.ideal : MEAL.earliest + 60)) / 15) * 15
+export const defaultStart = (m: Member, kind: 'break' | 'meal', rules: Rules = DEFAULT_RULES) =>
+  Math.round(
+    (working(m).startMin + (kind === 'break' ? rules.break.ideal : rules.meal.earliest + 60)) / 15,
+  ) * 15
+
+/** What has already happened, as far as a rebuild is concerned, and where the planner may start. */
+export interface Fixed {
+  /** Entries to leave exactly as they are: taken, kept by hand, or whose time has already come. */
+  entries: EntryRow[]
+  /** Nothing new is placed before this time of day. Undefined when the whole day is being planned. */
+  notBefore: number | undefined
+}
+
+/**
+ * Once a schedule is in use, a rebuild must not rewrite the morning. Anything already taken stays
+ * (at the quarter hour it really happened), anything whose time has come stays as planned, and
+ * anything new is placed from the next quarter hour on. Before any entry exists, or on a day that is
+ * not today, the whole day is planned.
+ */
+export function fixedForRebuild(entries: readonly EntryRow[], date: string, now: number): Fixed {
+  const minutesNow = minutesIntoDay(date, now)
+  const inUse = minutesNow !== null && entries.length > 0
+  const fixed = entries.map((e) => {
+    // Where a taken break really was, to the nearest quarter hour, so the planner counts it there.
+    const actual = e.takenAt !== null ? minutesIntoDay(date, e.takenAt) : null
+    const startMin = actual !== null ? Math.round(actual / 15) * 15 : e.startMin
+    const past = inUse && e.startMin < (minutesNow as number)
+    return e.locked || e.takenAt !== null || past ? { ...e, locked: true, startMin } : e
+  })
+  return {
+    entries: fixed,
+    notBefore: inUse ? Math.ceil((minutesNow as number) / 15) * 15 : undefined,
+  }
+}

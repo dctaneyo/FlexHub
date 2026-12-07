@@ -30,13 +30,31 @@ export function batchesFor(dayId: string | null, rows: readonly StoredRow[]): Ba
 export const elapsedMs = (batch: Pick<Batch, 'startedAt' | 'stoppedAt'>, now: number): number =>
   Math.max(0, (batch.stoppedAt ?? now) - batch.startedAt)
 
+/** When a batch turns yellow and when it is over. Settings can change both. */
+export interface Limits {
+  watchMs: number
+  overMs: number
+  /** The over limit in whole minutes, for the words on screen: "Over 30". */
+  overMin: number
+}
+export const limitsFromMinutes = (watchMin: number, overMin: number): Limits => ({
+  watchMs: watchMin * 60_000,
+  overMs: overMin * 60_000,
+  overMin,
+})
+export const DEFAULT_LIMITS: Limits = limitsFromMinutes(25, 30)
+
 /** Judged on the whole seconds the clock shows, so a clock reading 30:00 is never marked over. */
-export function statusOf(ms: number): TimerStatus {
+export function statusOf(ms: number, limits: Limits = DEFAULT_LIMITS): TimerStatus {
   const shown = Math.floor(ms / 1000) * 1000
-  if (shown > OVER_AFTER_MS) return 'over'
-  if (shown >= WATCH_AT_MS) return 'watch'
+  if (shown > limits.overMs) return 'over'
+  if (shown >= limits.watchMs) return 'watch'
   return 'ok'
 }
+
+/** The word shown with a tinted batch, so color never carries the meaning alone. */
+export const statusWord = (status: TimerStatus, limits: Limits = DEFAULT_LIMITS): string =>
+  status === 'over' ? `Over ${limits.overMin}` : status === 'watch' ? 'Check' : ''
 
 /** 7:05, 27:30, or 1:02:03 past an hour. Whole seconds, rounded down, so it never runs ahead. */
 export function formatElapsed(ms: number): string {
