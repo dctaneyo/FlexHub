@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useMemo, useState } from 'react'
 import { Button } from '../design/Button'
 import { todayIso } from '../design/date'
 import { Icon } from '../design/Icon'
-import { type MenuItem, MenuPopover } from '../design/Menu'
+import { Menu, type MenuItem, MenuPopover } from '../design/Menu'
 import { Sheet } from '../design/Sheet'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
@@ -39,6 +39,7 @@ import {
 import { BatchLog } from './BatchLog'
 import { type FloorInfo, floorInfo } from './floor'
 import { GridView, type RunningInfo } from './GridView'
+import { useFadingHint } from './hint'
 import { LimitsProvider } from './limits'
 import { buildLog } from './log'
 import { QuickAddSheet } from './QuickAddSheet'
@@ -88,6 +89,7 @@ export function FloorScreen() {
   const [adding, setAdding] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
+  const [showHint, hintUsed] = useFadingHint('flexhub.floorHint', 6)
   const [menu, setMenu] = useState<{
     member: Member
     anchor: RefObject<HTMLButtonElement | null>
@@ -144,7 +146,7 @@ export function FloorScreen() {
   const log = buildLog(crew, byMember, now, limits)
   const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
   const infoById = new Map<string, FloorInfo>(
-    crew.map((m) => [m.id, floorInfo(m, entries, minutesNow, now)]),
+    crew.map((m) => [m.id, floorInfo(m, entries, minutesNow, now, settings.rules)]),
   )
   const onDayIds = useMemo(() => new Set(members.map((m) => m.personId)), [members])
 
@@ -207,6 +209,8 @@ export function FloorScreen() {
       },
     })
   }
+  // Everyone on a break or meal right now, so "2 away" is a number you do not have to count.
+  const awayCount = crew.filter((m) => infoById.get(m.id)?.line?.kind === 'away').length
   const kindWord = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
   /** Sends someone on their break or meal, or records one that already happened, with Undo. */
   const sendOut = (
@@ -333,11 +337,18 @@ export function FloorScreen() {
           <>
             <div className="fx-batches__top">
               <Text as="h2" variant="lead" data>
-                {running.length} timing, {log.finished} done
+                {running.length} timing, {awayCount > 0 ? `${awayCount} away, ` : ''}
+                {log.finished} done
               </Text>
               <Button variant="quiet" onClick={() => setLogOpen(true)}>
                 Log
               </Button>
+              <Menu
+                label="Floor options"
+                items={[
+                  { label: 'Add team member', icon: 'plus', onSelect: () => setAdding(true) },
+                ]}
+              />
             </div>
             <GridView
               tiles={gridTiles}
@@ -346,10 +357,11 @@ export function FloorScreen() {
               info={infoById}
               showOthers={showOthers}
               onToggleOthers={() => setShowOthers((open) => !open)}
-              onAdd={() => setAdding(true)}
-              onOpen={(member, anchor) =>
+              showHint={showHint}
+              onOpen={(member, anchor) => {
+                hintUsed()
                 setMenu({ member, anchor: { current: anchor }, page: 'main' })
-              }
+              }}
               onStop={(info) => void stop(info.member, info.ids, info.ms)}
               onEarlier={(info) => {
                 const r = runningById.get(info.member.id)

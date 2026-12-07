@@ -66,13 +66,70 @@
     position: relative;
     overflow: hidden;
   }
-  .fx-tile[data-flag="due"]::before {
+  .fx-tile[data-flag]::before {
     content: "";
     position: absolute;
     inset-block: 0;
     inset-inline-start: 0;
     width: 0.5rem;
     background: var(--accent);
+  }
+  /* A meal is red, and it must show against every tile color it can sit on. */
+  .fx-tile[data-flag="meal"]::before {
+    background: var(--tile-over);
+  }
+  .fx-tile[data-flag="meal"][data-running]::before {
+    background: var(--over-on-frame);
+  }
+  .fx-tile[data-flag="meal"][data-status="over"]::before {
+    background: var(--on-tile-over);
+  }
+  .fx-tile[data-flag="due"][data-status="watch"]::before {
+    background: var(--on-tile-watch);
+  }
+  /* Within 15 minutes of a meal, or past it: the tile pulses red. A timer's own color stays, so a
+     running tile pulses a red ring and an idle one pulses its fill as well. */
+  .fx-tile[data-pulse] {
+    outline: 0.1875rem solid transparent;
+    outline-offset: -0.1875rem;
+  }
+  @keyframes fx-pulse-ring {
+    0%,
+    100% {
+      outline-color: transparent;
+    }
+    50% {
+      outline-color: var(--pulse-ring, var(--tile-over));
+    }
+  }
+  @keyframes fx-pulse-fill {
+    0%,
+    100% {
+      background-color: var(--tile);
+    }
+    50% {
+      background-color: var(--over-tint);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .fx-tile[data-pulse] {
+      animation: fx-pulse-ring 1.4s ease-in-out infinite;
+    }
+    .fx-tile[data-pulse]:not([data-running]) {
+      animation:
+        fx-pulse-ring 1.4s ease-in-out infinite,
+        fx-pulse-fill 1.4s ease-in-out infinite;
+    }
+  }
+  /* No motion wanted: the ring stays on, so the warning is still there. */
+  @media (prefers-reduced-motion: reduce) {
+    .fx-tile[data-pulse] {
+      outline-color: var(--pulse-ring, var(--tile-over));
+    }
+  }
+  /* A tile that is already red for its timer pulses a white ring, which still shows. */
+  .fx-tile[data-status="over"] {
+    --pulse-ring: var(--on-tile-over);
   }
   .fx-tile__name {
     display: -webkit-box;
@@ -204,14 +261,16 @@
     );
     color: var(--on-tile-dim);
   }
-  .fx-batches__top > .fx-button {
-    margin-inline-start: auto;
+  .fx-batches__top .fx-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--text-body);
   }
+  /* One row: the count, then Log and the options menu at the right edge. */
   .fx-batches__top {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-1);
   }
 }

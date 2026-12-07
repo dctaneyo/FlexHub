@@ -10,8 +10,12 @@ import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
+import { awayNow } from '../schedule/due'
+import { entriesFor } from '../schedule/model'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
+import { useRows } from '../sync/useRows'
+import { useClock } from '../useClock'
 import { applyImport, removeMember, restoreMember, saveMember, setSfs } from './actions'
 import { clearDay, type DayClear, describeClear, inspectDay, restoreDay } from './clearDay'
 import { importAvailable } from './import/api'
@@ -30,6 +34,8 @@ export function TeamScreen() {
   const { date, setDate, dayId, members, known, ready } = useDayRoster()
   const runQuick = useQuickRun(date, dayId, members)
   const minutesNowOrNull = () => (date === todayIso() ? minutesIntoDay(date, Date.now()) : null)
+  const entryRows = useRows('scheduleEntries')
+  const now = useClock(30_000)
   const [editing, setEditing] = useState<Member | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -42,6 +48,19 @@ export function TeamScreen() {
     void importAvailable().then(setCanImport)
   }, [])
 
+  // Who is out on a break or meal right now, shown on their row so Team agrees with Floor.
+  const awayById = useMemo(
+    () =>
+      new Map(
+        date === todayIso()
+          ? awayNow(members, entriesFor(dayId, entryRows.rows), now).map((a) => [
+              a.member.id,
+              a.entry.kind,
+            ])
+          : [],
+      ),
+    [date, dayId, members, entryRows.rows, now],
+  )
   const onDay = useMemo(() => new Set(members.map((m) => m.personId)), [members])
   const isToday = date === todayIso()
 
@@ -76,12 +95,20 @@ export function TeamScreen() {
           <EmptyState
             icon="team"
             title="No team added yet"
-            message={`Add the people working ${isToday ? 'today' : formatLong(date)}, one at a time${canImport === false ? '.' : ', or read them from photos of the grid.'}`}
-            action={{ label: 'Add team member', onClick: () => setEditing('new') }}
+            message={
+              canImport === false
+                ? `Add the people working ${isToday ? 'today' : formatLong(date)}, one at a time.`
+                : `Read the grid from photos, or add the people working ${isToday ? 'today' : formatLong(date)} one at a time.`
+            }
+            action={
+              canImport === false
+                ? { label: 'Add team member', onClick: () => setEditing('new') }
+                : { label: 'Import from photos', onClick: () => setImporting(true) }
+            }
           />
           {canImport === false ? null : (
-            <Button icon="plus" onClick={() => setImporting(true)}>
-              Import from photos
+            <Button icon="plus" onClick={() => setEditing('new')}>
+              Add team member
             </Button>
           )}
         </>
@@ -92,12 +119,19 @@ export function TeamScreen() {
               {summary(members)}
             </Text>
             <div className="fx-team__actions">
-              <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>
+              {/* The daily start is reading the grid, so that is the main button when it is there. */}
+              {canImport === false ? null : (
+                <Button variant="primary" onClick={() => setImporting(true)}>
+                  Import from photos
+                </Button>
+              )}
+              <Button
+                variant={canImport === false ? 'primary' : 'secondary'}
+                icon="plus"
+                onClick={() => setEditing('new')}
+              >
                 Add team member
               </Button>
-              {canImport === false ? null : (
-                <Button onClick={() => setImporting(true)}>Import from photos</Button>
-              )}
               <Button onClick={() => setPicking(true)}>SFS team</Button>
             </div>
           </div>
@@ -123,6 +157,7 @@ export function TeamScreen() {
                   </span>
                   <span className="fx-roster__tags">
                     {m.callOut ? <Tag tone="over">Called out</Tag> : null}
+                    {awayById.has(m.id) ? <Tag>On {awayById.get(m.id)}</Tag> : null}
                     {m.isTl ? <Tag tone="accent">TL</Tag> : null}
                     {m.sfs ? <Tag tone="accent">SFS</Tag> : null}
                     {m.training ? <Tag tone="watch">Training</Tag> : null}
@@ -132,7 +167,12 @@ export function TeamScreen() {
                       </Tag>
                     ) : null}
                     {m.leftMin !== null ? (
-                      <Tag tone="watch">Leaves {formatTime(m.leftMin)}</Tag>
+                      <Tag tone="watch">
+                        {minutesNowOrNull() !== null && m.leftMin <= (minutesNowOrNull() as number)
+                          ? 'Left'
+                          : 'Leaves'}{' '}
+                        {formatTime(m.leftMin)}
+                      </Tag>
                     ) : null}
                     {m.badges
                       .filter((b) => !(m.isTl && b === 'TL'))

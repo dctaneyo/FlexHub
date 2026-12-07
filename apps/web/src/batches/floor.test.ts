@@ -54,7 +54,7 @@ describe('floorInfo', () => {
   it('says a break is due from its time on', () => {
     expect(floorInfo(member(), [brk], h(9, 30), at(9, 30)).line).toEqual({
       kind: 'due',
-      text: 'Break due',
+      text: 'Break due @ 9:30a',
     })
     expect(floorInfo(member(), [brk], h(10, 5), at(10, 5)).line?.kind).toBe('due')
   })
@@ -71,7 +71,7 @@ describe('floorInfo', () => {
     expect(info.line).toEqual({ kind: 'soon', text: 'Meal soon @ 11:00a' })
     expect(floorInfo(member(), [brk], h(10, 30), at(10, 30)).line).toEqual({
       kind: 'missed',
-      text: 'Break missed?',
+      text: 'Break missed? @ 9:30a',
     })
     expect(floorInfo(member(), [brk], h(10, 29), at(10, 29)).line?.kind).toBe('due')
   })
@@ -114,5 +114,43 @@ describe('floorInfo', () => {
   })
   it('says nothing about timing on a day that is not today', () => {
     expect(floorInfo(member(), [brk], null, at(9)).line).toBeNull()
+  })
+  describe('meals', () => {
+    const meal = entry('m', 'meal', h(10))
+    it('is quiet while the meal is more than half an hour off', () => {
+      expect(floorInfo(member(), [meal], h(9, 20), at(9, 20)).mealAlert).toBeNull()
+    })
+    it('warns from 30 minutes before, and pulses from 15', () => {
+      expect(floorInfo(member(), [meal], h(9, 30), at(9, 30)).mealAlert).toBe('soon')
+      expect(floorInfo(member(), [meal], h(9, 44), at(9, 44)).mealAlert).toBe('soon')
+      expect(floorInfo(member(), [meal], h(9, 45), at(9, 45)).mealAlert).toBe('urgent')
+    })
+    it('keeps pulsing once the meal is due, and when it looks missed', () => {
+      expect(floorInfo(member(), [meal], h(10, 20), at(10, 20)).mealAlert).toBe('urgent')
+      expect(floorInfo(member(), [meal], h(11, 30), at(11, 30)).mealAlert).toBe('urgent')
+    })
+    it('counts the latest a meal may start, even when the plan has it later', () => {
+      // On at 6:00a the meal must start by 11:30a.
+      const late = entry('m', 'meal', h(12))
+      expect(floorInfo(member(), [late], h(11, 10), at(11, 10)).mealAlert).toBe('soon')
+      expect(floorInfo(member(), [late], h(11, 20), at(11, 20)).mealAlert).toBe('urgent')
+    })
+    it('stops once the meal is taken or skipped, and ignores breaks', () => {
+      const taken = entry('m', 'meal', h(10), { takenAt: at(10) })
+      const skipped = entry('m', 'meal', h(10), { skippedAt: at(10) })
+      expect(floorInfo(member(), [taken], h(10, 5), at(10, 5)).mealAlert).toBeNull()
+      expect(floorInfo(member(), [skipped], h(10, 5), at(10, 5)).mealAlert).toBeNull()
+      expect(floorInfo(member(), [brk], h(9, 30), at(9, 30)).mealAlert).toBeNull()
+    })
+    it('says nothing on another day or outside the shift', () => {
+      expect(floorInfo(member(), [meal], null, at(10)).mealAlert).toBeNull()
+      expect(floorInfo(member(), [meal], h(15), at(15)).mealAlert).toBeNull()
+    })
+    it('puts the time on a due or missed meal', () => {
+      expect(floorInfo(member(), [meal], h(10, 5), at(10, 5)).line?.text).toBe('Meal due @ 10:00a')
+      expect(floorInfo(member(), [meal], h(11, 5), at(11, 5)).line?.text).toBe(
+        'Meal missed? @ 10:00a',
+      )
+    })
   })
 })

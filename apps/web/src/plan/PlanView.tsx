@@ -10,18 +10,6 @@ export interface PlanViewProps {
   onForecast: (opu: string, sfs: string) => void
 }
 
-/** Whether this device can hand a PDF file to its share sheet. */
-function canShareFiles(): boolean {
-  try {
-    return (
-      typeof navigator.canShare === 'function' &&
-      navigator.canShare({ files: [new File(['x'], 'plan.pdf', { type: 'application/pdf' })] })
-    )
-  } catch {
-    return false
-  }
-}
-
 async function makePdf(data: PlanData): Promise<Blob> {
   // The PDF code is only needed here, so it loads when someone asks for the PDF.
   const { fillPlan, TEMPLATE_URL } = await import('./pdf')
@@ -35,7 +23,7 @@ async function makePdf(data: PlanData): Promise<Blob> {
 export function PlanView({ data, onForecast }: PlanViewProps) {
   const [opu, setOpu] = useState(data.forecastOpu)
   const [sfs, setSfs] = useState(data.forecastSfs)
-  const [busy, setBusy] = useState<'download' | 'open' | 'share' | null>(null)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   // A change made on another device, or moving to another day, replaces what is typed here.
   useEffect(() => {
@@ -46,39 +34,23 @@ export function PlanView({ data, onForecast }: PlanViewProps) {
   const save = () => {
     if (opu !== data.forecastOpu || sfs !== data.forecastSfs) onForecast(opu.trim(), sfs.trim())
   }
-  const run = async (kind: 'download' | 'open' | 'share') => {
-    setBusy(kind)
+  const download = async () => {
+    setBusy(true)
     setError('')
     try {
       const blob = await makePdf({ ...data, forecastOpu: opu.trim(), forecastSfs: sfs.trim() })
-      const filename = `Target-2410-Daily-Plan-${data.date}.pdf`
-      if (kind === 'share') {
-        // The phone's own share sheet: print, AirDrop, message, save to Files.
-        await navigator.share({
-          files: [new File([blob], filename, { type: 'application/pdf' })],
-          title: `Daily Plan, ${formatPlanDate(data.date)}`,
-        })
-        return
-      }
       const url = URL.createObjectURL(blob)
-      if (kind === 'open') {
-        window.open(url, '_blank', 'noopener')
-      } else {
-        const link = document.createElement('a')
-        link.href = url
-        link.download = filename
-        link.click()
-      }
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `Target-2410-Daily-Plan-${data.date}.pdf`
+      link.click()
       setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    } catch (error) {
-      // Closing the share sheet without choosing anything is not a failure.
-      if (error instanceof DOMException && error.name === 'AbortError') return
+    } catch {
       setError('The PDF could not be made. Try again.')
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
-
   return (
     <Stack gap="4">
       <div className="fx-plan__forecast">
@@ -100,17 +72,9 @@ export function PlanView({ data, onForecast }: PlanViewProps) {
         />
       </div>
       <div className="fx-plan__actions">
-        <Button variant="primary" disabled={busy !== null} onClick={() => void run('download')}>
-          {busy === 'download' ? 'Making the PDF' : 'Download PDF'}
+        <Button variant="primary" disabled={busy} onClick={() => void download()}>
+          {busy ? 'Making the PDF' : 'Download PDF'}
         </Button>
-        <Button disabled={busy !== null} onClick={() => void run('open')}>
-          Open PDF
-        </Button>
-        {canShareFiles() ? (
-          <Button disabled={busy !== null} onClick={() => void run('share')}>
-            {busy === 'share' ? 'Making the PDF' : 'Share'}
-          </Button>
-        ) : null}
       </div>
       {error ? (
         <Text role="alert" className="fx-schedule__warning">

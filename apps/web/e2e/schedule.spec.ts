@@ -132,6 +132,8 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await expect(pat).toContainText('10a-3p (5 hrs)')
   await expect(pat.getByRole('cell').last()).toHaveText('---')
   await expect(table.getByRole('rowheader', { name: 'Dunn' })).toHaveCount(0)
+  // One button: the PDF is downloaded, with no separate open or share.
+  await expect(page.getByRole('button', { name: /PDF|Share/ })).toHaveCount(1)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download PDF' }).click()
   const file = await download

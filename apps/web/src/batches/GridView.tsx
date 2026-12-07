@@ -67,7 +67,11 @@ function Tile({
       data-running={running ? 'true' : undefined}
       data-away={!running && line?.kind === 'away' ? 'true' : undefined}
       data-status={tint ?? undefined}
-      data-flag={line?.kind === 'due' ? 'due' : undefined}
+      // A meal that is close or past is red, and from 15 minutes out the tile pulses: meals must not
+      // be missed. A break that is due is amber. Both ride on the side of the tile, so they show
+      // whether or not a timer is running.
+      data-flag={info?.mealAlert ? 'meal' : line?.kind === 'due' ? 'due' : undefined}
+      data-pulse={info?.mealAlert === 'urgent' ? 'true' : undefined}
       // The name starts with what is shown, so saying what you see (for voice control) works.
       aria-label={
         running
@@ -118,7 +122,8 @@ export interface GridViewProps {
   info: ReadonlyMap<string, FloorInfo>
   showOthers: boolean
   onToggleOthers: () => void
-  onAdd: () => void
+  /** Whether to show the line that explains the taps. It goes away once they are known. */
+  showHint: boolean
   /** Tapped a name with no timer running; `anchor` is the tile, for the menu to open beside. */
   onOpen: (member: Member, anchor: HTMLButtonElement) => void
   onStop: (info: RunningInfo) => void
@@ -156,19 +161,18 @@ export function GridView(props: GridViewProps) {
       ) : (
         grid(props.tiles)
       )}
-      <Text tone="graphite" variant="label">
-        Tap a name for actions. Hold a running timer to change it.
-      </Text>
-      <div className="fx-batches__more">
-        <Button icon="plus" onClick={props.onAdd}>
-          Add team member
-        </Button>
-        {props.others.length > 0 ? (
+      {props.showHint ? (
+        <Text tone="graphite" variant="label">
+          Tap a name for actions. Hold a running timer to change it.
+        </Text>
+      ) : null}
+      {props.others.length > 0 ? (
+        <div className="fx-batches__more">
           <Button variant="quiet" onClick={props.onToggleOthers}>
             {props.showOthers ? 'Hide the others' : `Show ${props.others.length} not on shift now`}
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {props.showOthers && props.others.length > 0 ? grid(props.others) : null}
 
       {info ? (

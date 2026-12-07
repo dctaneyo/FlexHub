@@ -135,4 +135,9 @@ test('hides the import button when this server cannot read photos', async ({ pag
   await page.goto('/team')
   await expect(page.getByRole('button', { name: 'Add team member' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Import from photos' })).toHaveCount(0)
+  // With nothing to import from, adding by hand is the main button.
+  await expect(page.getByRole('button', { name: 'Add team member' })).toHaveAttribute(
+    'data-variant',
+    'primary',
+  )
 })

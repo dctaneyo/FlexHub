@@ -1,3 +1,4 @@
+import { DEFAULT_RULES, type Rules } from '@flexhub/shared'
 import { formatTime } from '../design/time'
 import { awayNow, MISSED_MIN } from '../schedule/due'
 import { type EntryRow, isDone } from '../schedule/model'
@@ -5,6 +6,8 @@ import { type Member, working } from '../team/roster'
 import { minuteOfDay } from './log'
 /** How far ahead a tile mentions what is coming. */
 export const HEADS_UP_MIN = 30
+/** A meal this close, or past, makes its tile pulse. */
+export const MEAL_PULSE_MIN = 15
 export interface TileLine {
   /** `away` and `due` are about now; `soon` and `ends` are heads-ups; `missed` is a question. */
   kind: 'away' | 'due' | 'soon' | 'ends' | 'missed'
@@ -23,9 +26,31 @@ export interface FloorInfo {
   entries: EntryRow[]
   /** When their shift ends, in minutes. */
   endMin: number
+  /**
+   * How close an open meal is, counting the planned time or the latest it may start, whichever
+   * comes first: `soon` within half an hour, `urgent` within 15 minutes or already past. Meals are
+   * the one thing that must not be missed, so this speaks even while a timer runs.
+   */
+  mealAlert: 'soon' | 'urgent' | null
 }
 const word = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
 const byTime = (a: EntryRow, b: EntryRow) => a.startMin - b.startMin || a.kind.localeCompare(b.kind)
+function mealAlert(
+  open: readonly EntryRow[],
+  hours: { startMin: number; endMin: number },
+  nowMin: number | null,
+  rules: Rules,
+): FloorInfo['mealAlert'] {
+  // Only while they are in the building: not before they arrive, not after they have gone.
+  if (nowMin === null || nowMin < hours.startMin - 15 || nowMin >= hours.endMin) return null
+  const deadlineIn = hours.startMin + rules.meal.latest - nowMin
+  let closest = Number.POSITIVE_INFINITY
+  for (const e of open)
+    if (e.kind === 'meal') closest = Math.min(closest, e.startMin - nowMin, deadlineIn)
+  if (closest <= MEAL_PULSE_MIN) return 'urgent'
+  if (closest <= HEADS_UP_MIN) return 'soon'
+  return null
+}
 /**
  * What a team member's tile says. The most pressing thing wins: out on a break or meal, then one
  * that is due, then one coming within half an hour, then a shift that ends within half an hour,
@@ -36,6 +61,7 @@ export function floorInfo(
   entries: readonly EntryRow[],
   nowMin: number | null,
   nowMs: number,
+  rules: Rules = DEFAULT_RULES,
 ): FloorInfo {
   const mine = entries.filter((e) => e.shiftId === member.id).sort(byTime)
   const open = mine.filter((e) => !isDone(e))
@@ -43,8 +69,16 @@ export function floorInfo(
   const missed = open.filter((e) => lateBy(e) >= MISSED_MIN)
   const next = open.find((e) => lateBy(e) < MISSED_MIN) ?? null
   const out = awayNow([member], mine, nowMs)[0]
-  const endMin = working(member).endMin
-  const base = { next, missed, away: out?.entry ?? null, entries: mine, endMin }
+  const hours = working(member)
+  const endMin = hours.endMin
+  const base = {
+    next,
+    missed,
+    away: out?.entry ?? null,
+    entries: mine,
+    endMin,
+    mealAlert: mealAlert(open, hours, nowMin, rules),
+  }
   if (out)
     return {
       ...base,
@@ -56,7 +90,11 @@ export function floorInfo(
   if (nowMin === null) return { ...base, line: null }
   if (next) {
     const until = next.startMin - nowMin
-    if (until <= 0) return { ...base, line: { kind: 'due', text: `${word(next.kind)} due` } }
+    if (until <= 0)
+      return {
+        ...base,
+        line: { kind: 'due', text: `${word(next.kind)} due @ ${formatTime(next.startMin)}` },
+      }
     if (until <= HEADS_UP_MIN)
       return {
         ...base,
@@ -66,6 +104,10 @@ export function floorInfo(
   if (endMin - nowMin > 0 && endMin - nowMin <= HEADS_UP_MIN)
     return { ...base, line: { kind: 'ends', text: `Shift ends @ ${formatTime(endMin)}` } }
   const stale = missed[0]
-  if (stale) return { ...base, line: { kind: 'missed', text: `${word(stale.kind)} missed?` } }
+  if (stale)
+    return {
+      ...base,
+      line: { kind: 'missed', text: `${word(stale.kind)} missed? @ ${formatTime(stale.startMin)}` },
+    }
   return { ...base, line: null }
 }
