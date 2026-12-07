@@ -113,6 +113,22 @@
     grid-column: 1 / -1;
     margin-top: var(--space-3);
   }
+  .fx-schedule__switch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .fx-schedule__switch > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .fx-schedule__nudge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
   .fx-schedule__tools {
     display: flex;
     flex-wrap: wrap;

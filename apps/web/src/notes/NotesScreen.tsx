@@ -7,7 +7,6 @@ import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { EmptyState } from '../shell/EmptyState'
 import { useRows } from '../sync/useRows'
-import { DayBar } from '../team/DayBar'
 import { useDayRoster } from '../team/useDayRoster'
 import { removeNote, restoreNote, saveNote, setDone } from './actions'
 import { KIND_LABEL, type Note, notesForDay, readNotes } from './model'
@@ -30,7 +29,7 @@ const short = (iso: string | null) => {
 /** What to remember and follow up on. Pinned notes and open tasks stay in view until you are done. */
 export function NotesScreen() {
   const { toast } = useToast()
-  const { date, setDate, dayId, known, ready } = useDayRoster()
+  const { date, dayId, known, ready } = useDayRoster()
   const noteRows = useRows('notes')
   const dayRows = useRows('days')
   const [editing, setEditing] = useState<Note | 'new' | null>(null)
@@ -97,7 +96,6 @@ export function NotesScreen() {
 
   return (
     <div className="fx-team fx-notes">
-      <DayBar date={date} onChange={setDate} />
       {!ready ? null : carried.length === 0 && today.length === 0 ? (
         <EmptyState
           icon="notes"

@@ -19,7 +19,7 @@ test('says plainly when the day shown is not today, and one tap returns to today
 
   await page.getByRole('button', { name: 'Next day' }).click()
   await expect(bar).toContainText('Jul 21')
-  await expect(page.getByRole('status').filter({ hasText: 'Not today' })).toContainText('Not today')
+  await expect(page.getByRole('button', { name: /Not today/ })).toContainText('Not today')
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 

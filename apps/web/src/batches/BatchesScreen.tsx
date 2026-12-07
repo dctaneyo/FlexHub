@@ -14,7 +14,6 @@ import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useRows } from '../sync/useRows'
 import { saveMember } from '../team/actions'
-import { DayBar } from '../team/DayBar'
 import { type Member, working } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
 import { useWakeLock } from '../useWakeLock'
@@ -74,7 +73,7 @@ export function BatchesScreen() {
   )
   const { navigate } = useRouter()
   const { toast } = useToast()
-  const { date, setDate, dayId, members, known, ready } = useDayRoster()
+  const { date, dayId, members, known, ready } = useDayRoster()
   const [adding, setAdding] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
   const [view, setView] = useBatchView()
@@ -196,7 +195,6 @@ export function BatchesScreen() {
   return (
     <LimitsProvider value={limits}>
       <div className="fx-team fx-batches" data-view={view}>
-        <DayBar date={date} onChange={setDate} />
         {!ready ? null : crew.length === 0 ? (
           <EmptyState
             icon="batches"

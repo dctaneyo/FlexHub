@@ -243,7 +243,6 @@
       align-items: start;
       max-width: none;
     }
-    .fx-batches > .fx-team__day,
     .fx-batches > .fx-button,
     .fx-batches > .fx-empty {
       grid-column: 1 / -1;
@@ -260,7 +259,7 @@
     }
     .fx-batches__aside {
       grid-column: 2;
-      grid-row: 3;
+      grid-row: 1;
     }
     /* The grid is for seeing everyone at once, so it takes the whole width and the log goes under it. */
     .fx-team.fx-batches[data-view="grid"] {

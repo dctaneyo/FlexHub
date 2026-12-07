@@ -98,16 +98,27 @@
   }
   .fx-daybanner {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-4);
     width: 100%;
-    max-width: 30rem;
-    padding: var(--space-2) var(--space-3);
+    min-height: var(--target-min);
+    padding: 0 calc(var(--space-4) + env(safe-area-inset-right)) 0
+      calc(var(--space-4) + env(safe-area-inset-left));
     background: var(--watch-tint);
-    border: var(--hairline) solid var(--watch);
-    border-radius: var(--radius-control);
+    border: 0;
+    border-top: var(--hairline) solid var(--watch);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+  .fx-daybanner:active {
+    background: var(--press);
+  }
+  .fx-daybanner__go {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
   }
   /* A roster row with its quick menu beside it. */
   .fx-roster__item {

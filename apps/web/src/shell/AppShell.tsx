@@ -8,6 +8,8 @@ import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
 import { ThemeSwitch } from '../design/ThemeSwitch'
 import { useTheme } from '../design/useTheme'
+import { DayBanner, DayControl } from '../team/DayBar'
+import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
@@ -32,6 +34,11 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
   const { path, navigate } = useRouter()
   const alerts = useTabAlerts()
   const tab = tabFor(path)
+  const [date, setDate] = useSelectedDay()
+  const settingsPage = normalizePath(path) === '/settings'
+  // A team member's own page is not about a day, and neither is Settings.
+  const personPage = /^\/team\/[0-9a-f-]{36}$/.test(normalizePath(path))
+  const showDay = tab !== null && !settingsPage && !personPage
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { preference, setPreference } = useTheme()
 
@@ -42,13 +49,23 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
       </a>
 
       <header className="fx-shell__header">
-        <Text as="h1" variant="title3">
-          {normalizePath(path) === '/settings' ? 'Settings' : (tab?.label ?? 'FlexHub')}
-        </Text>
-        <div className="fx-shell__tools">
-          <SyncStatus state={status} pending={pending} />
-          <IconButton icon="settings" label="Settings" onClick={() => setSettingsOpen(true)} />
+        <div className="fx-shell__bar">
+          {showDay ? <DayControl date={date} onChange={setDate} /> : null}
+          {/* The tab bar already says which screen this is, so on a phone the title makes way for the
+              day. It stays for screen readers, and shows again on a wider screen. */}
+          <Text
+            as="h1"
+            variant="title3"
+            className={showDay ? 'fx-shell__title fx-shell__title--aside' : 'fx-shell__title'}
+          >
+            {settingsPage ? 'Settings' : (tab?.label ?? 'FlexHub')}
+          </Text>
+          <div className="fx-shell__tools">
+            <SyncStatus state={status} pending={pending} />
+            <IconButton icon="settings" label="Settings" onClick={() => setSettingsOpen(true)} />
+          </div>
         </div>
+        {showDay ? <DayBanner date={date} onChange={setDate} /> : null}
       </header>
 
       <nav className="fx-tabs" aria-label="Main">

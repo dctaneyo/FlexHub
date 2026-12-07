@@ -19,7 +19,6 @@ import {
   saveMember,
   setSfs,
 } from './actions'
-import { DayBar } from './DayBar'
 import { importAvailable } from './import/api'
 import { ImportSheet } from './import/ImportSheet'
 import { MemberSheet } from './MemberSheet'
@@ -85,8 +84,6 @@ export function TeamScreen() {
 
   return (
     <div className="fx-team">
-      <DayBar date={date} onChange={setDate} />
-
       {!ready ? null : members.length === 0 ? (
         <>
           <EmptyState

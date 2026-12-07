@@ -53,6 +53,10 @@ async function addTheTeam(page: Page) {
   await page.getByRole('button', { name: /^Add 5 to / }).click()
   await expect(page.getByRole('button').filter({ hasText: 'Tia' })).toBeVisible()
 }
+const fromMenu = async (page: Page, item: string | RegExp) => {
+  await page.getByRole('button', { name: 'Schedule options' }).click()
+  await page.getByRole('menuitem', { name: item }).click()
+}
 const rowsOf = (page: Page, text: string) => page.getByRole('button').filter({ hasText: text })
 
 test('builds a day’s breaks and meals, plans around a spike, and keeps what you move', async ({
@@ -78,7 +82,7 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await page.getByRole('radio', { name: 'By time' }).click()
 
   // A spike at 8:00 is avoided on a rebuild.
-  await page.getByRole('button', { name: 'Spikes' }).click()
+  await fromMenu(page, 'Spikes')
   await page.getByRole('button', { name: 'Add spike' }).click()
   // Three taps: the hour, how many, and save.
   await page
@@ -93,9 +97,12 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await expect(rowsOf(page, 'more needed')).toContainText('8:00a to 9:00a')
   await expect(rowsOf(page, 'more needed')).toContainText('15 more needed')
   await page.getByRole('button', { name: 'Close' }).click()
-  await expect(page.getByRole('button', { name: 'Spikes (1)' })).toBeVisible()
-  await page.getByRole('button', { name: 'Rebuild' }).click()
+  await page.getByRole('button', { name: 'Schedule options' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Spikes (1)' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Rebuild' }).click()
   await expect(page.getByText('Schedule built.')).toBeVisible()
+  // A toast fading out has no stable colours to measure, so let it go first.
+  await expect(page.getByText('Schedule built.')).toBeHidden({ timeout: 10_000 })
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
@@ -110,7 +117,7 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Kept')).toHaveCount(1)
   const kept = await rowsOf(page, 'Kept').textContent()
-  await page.getByRole('button', { name: 'Rebuild' }).click()
+  await fromMenu(page, 'Rebuild')
   await expect(page.getByText('Schedule built.')).toBeVisible()
   expect(await rowsOf(page, 'Kept').textContent()).toBe(kept)
 
