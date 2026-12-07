@@ -11,14 +11,14 @@ export function DayControl({ date, onChange }: { date: string; onChange: (date: 
       <IconButton
         icon="chevron-left"
         label="Previous day"
-        variant="secondary"
+        variant="quiet"
         onClick={() => onChange(addDays(date, -1))}
       />
       <DateField label="Day" value={date} onChange={(next) => next && onChange(next)} />
       <IconButton
         icon="chevron-right"
         label="Next day"
-        variant="secondary"
+        variant="quiet"
         onClick={() => onChange(addDays(date, 1))}
       />
     </div>

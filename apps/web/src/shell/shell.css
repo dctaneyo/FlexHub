@@ -60,25 +60,33 @@
     padding: 0 calc(var(--space-2) + env(safe-area-inset-right)) 0
       calc(var(--space-4) + env(safe-area-inset-left));
   }
+  /* The day: two arrows and the date as plain type, with no boxes. Each is still a full-size target. */
   .fx-shell__bar .fx-team__day {
-    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
     width: auto;
+    gap: 0;
     min-width: 0;
     max-width: 20rem;
   }
-  /* Tight, and on one line: the date should never take two rows of the header. */
-  .fx-shell__bar .fx-team__day {
-    gap: var(--space-1);
+  .fx-shell__bar .fx-team__day .fx-icon-button {
+    color: var(--graphite);
+  }
+  .fx-shell__bar .fx-team__day .fx-field {
+    width: auto;
+    min-width: 0;
   }
   .fx-shell__bar .fx-picker__trigger {
-    padding-inline: var(--space-2);
-    gap: var(--space-1);
-  }
-  .fx-shell__bar .fx-picker__value {
-    white-space: nowrap;
-  }
-  .fx-shell__bar .fx-picker__trigger {
+    width: auto;
     justify-content: center;
+    padding: 0 var(--space-2);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    font-size: var(--text-lead);
+    font-weight: var(--weight-label);
+    white-space: nowrap;
   }
   .fx-shell__bar .fx-picker__trigger > svg,
   .fx-shell__bar .fx-picker__trigger > .fx-icon {
