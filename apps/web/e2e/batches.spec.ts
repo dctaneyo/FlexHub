@@ -3,6 +3,16 @@ import { expect, type Page, test } from '@playwright/test'
 
 const DAY = '2031-05-05'
 const OTHER_DAY = '2031-05-06'
+// Grid is the default now. These tests were written for the list, so they ask for it, unless a
+// test has already chosen a view (the grid test does, and checks the choice is remembered).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      if (!localStorage.getItem('flexhub.batchView'))
+        localStorage.setItem('flexhub.batchView', 'list')
+    } catch {}
+  })
+})
 test.beforeEach(({ browserName }, testInfo) => {
   test.skip(
     testInfo.project.name !== 'phone-light' || browserName !== 'chromium',
@@ -85,7 +95,7 @@ test('times a batch up from zero, warns at 25 minutes, goes over after 30, and k
 
   await page.getByRole('button', { name: 'Stop timer for Ren' }).click()
   await expect(page.getByText('Stopped Ren at 30:02')).toBeVisible()
-  await expect(page.getByText('Nobody is timing a batch')).toBeVisible()
+  await expect(page.getByText(/^0 timing/)).toBeVisible()
   await expect(page.getByText('1 done, last 30:02')).toBeVisible()
 
   // Undo puts it back, still counting from the original start.

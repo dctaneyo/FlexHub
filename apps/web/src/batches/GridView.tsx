@@ -146,10 +146,7 @@ export function GridView(props: GridViewProps) {
     </div>
   )
   return (
-    <section className="fx-batches__section" aria-labelledby="grid-h">
-      <Text as="h2" variant="title3" id="grid-h">
-        {props.running.size === 0 ? 'Nobody is timing a batch' : `${props.running.size} timing`}
-      </Text>
+    <section className="fx-batches__section" aria-label="Team">
       {props.tiles.length === 0 ? (
         <Text tone="graphite">Nobody is on shift right now.</Text>
       ) : (

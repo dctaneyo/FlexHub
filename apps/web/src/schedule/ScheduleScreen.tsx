@@ -122,6 +122,16 @@ export function ScheduleScreen() {
     }
   }
 
+  /** One tap marks a break or meal as started, from any view, with Undo. */
+  const take = (entry: EntryRow, member: Member) => {
+    void markTaken(entry.id)
+    toast({
+      message: `${member.name} ${entry.kind} taken`,
+      duration: 3000,
+      actionLabel: 'Undo',
+      onAction: () => void markNotTaken(entry.id),
+    })
+  }
   const open = (e: EntryRow) => {
     const member = byId.get(e.shiftId)
     if (member) setTarget({ entry: e, member, kind: e.kind, startMin: e.startMin })
@@ -197,14 +207,7 @@ export function ScheduleScreen() {
             <DueView
               due={due}
               away={awayNow(members, shown, now)}
-              onTaken={(item) => {
-                void markTaken(item.entry.id)
-                toast({
-                  message: `${item.member.name} ${item.entry.kind} taken`,
-                  actionLabel: 'Undo',
-                  onAction: () => void markNotTaken(item.entry.id),
-                })
-              }}
+              onTaken={(item) => take(item.entry, item.member)}
             />
           ) : shownView === 'plan' ? (
             <PlanView
@@ -212,9 +215,10 @@ export function ScheduleScreen() {
               onForecast={(opu, sfs) => void saveForecast({ date, opu, sfs })}
             />
           ) : shownView === 'time' ? (
-            <ByTime entries={shown} byId={byId} onOpen={open} />
+            <ByTime entries={shown} byId={byId} onOpen={open} onTake={isToday ? take : undefined} />
           ) : (
             <ByPerson
+              onTake={isToday ? take : undefined}
               rules={rules}
               members={members}
               entries={shown}
@@ -341,10 +345,13 @@ function ByTime({
   entries,
   byId,
   onOpen,
+  onTake,
 }: {
   entries: readonly EntryRow[]
   byId: ReadonlyMap<string, Member>
   onOpen: (e: EntryRow) => void
+  /** Given on today only, when a break or meal can be marked as started. */
+  onTake?: (e: EntryRow, member: Member) => void
 }) {
   const sorted = [...entries].sort(
     (a, b) => a.startMin - b.startMin || a.kind.localeCompare(b.kind),
@@ -352,7 +359,7 @@ function ByTime({
   return (
     <ul className="fx-roster fx-roster--columns">
       {sorted.map((e) => (
-        <li key={e.id}>
+        <li key={e.id} className="fx-roster__item">
           <button
             type="button"
             className="fx-roster__row fx-schedule__entry"
@@ -376,6 +383,14 @@ function ByTime({
               <Tag tone="accent">Kept</Tag>
             ) : null}
           </button>
+          {onTake && e.takenAt === null && byId.get(e.shiftId) ? (
+            <Button
+              aria-label={`${byId.get(e.shiftId)?.name} ${e.kind} taken`}
+              onClick={() => onTake(e, byId.get(e.shiftId) as Member)}
+            >
+              Taken
+            </Button>
+          ) : null}
           <Rule />
         </li>
       ))}
@@ -384,12 +399,14 @@ function ByTime({
 }
 
 function ByPerson({
+  onTake,
   rules,
   members,
   entries,
   onOpen,
   onAdd,
 }: {
+  onTake?: (e: EntryRow, member: Member) => void
   rules: Rules
   members: readonly Member[]
   entries: readonly EntryRow[]
@@ -421,10 +438,17 @@ function ByPerson({
                   const e = mine.find((x) => x.kind === kind)
                   const label = kind === 'break' ? 'Break' : 'Meal'
                   return e ? (
-                    <Button key={kind} variant="quiet" onClick={() => onOpen(e)}>
-                      {label} {formatTime(e.startMin)}
-                      {e.takenAt !== null ? ', taken' : ''}
-                    </Button>
+                    <div key={kind} className="fx-schedule__pick">
+                      <Button variant="quiet" onClick={() => onOpen(e)}>
+                        {label} {formatTime(e.startMin)}
+                        {e.takenAt !== null ? ', taken' : ''}
+                      </Button>
+                      {onTake && e.takenAt === null ? (
+                        <Button aria-label={`${m.name} ${kind} taken`} onClick={() => onTake(e, m)}>
+                          Taken
+                        </Button>
+                      ) : null}
+                    </div>
                   ) : (
                     <Button key={kind} variant="quiet" icon="plus" onClick={() => onAdd(m, kind)}>
                       Add {label.toLowerCase()}

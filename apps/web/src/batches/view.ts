@@ -5,9 +5,9 @@ const KEY = 'flexhub.batchView'
 
 function read(): BatchView {
   try {
-    return localStorage.getItem(KEY) === 'grid' ? 'grid' : 'list'
+    return localStorage.getItem(KEY) === 'list' ? 'list' : 'grid'
   } catch {
-    return 'list'
+    return 'grid'
   }
 }
 

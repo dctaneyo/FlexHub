@@ -178,6 +178,7 @@ export function BatchesScreen() {
     const id = await startBatch(date, member.id)
     toast({
       message: `Started ${member.name}`,
+      duration: 2500,
       actionLabel: 'Undo',
       onAction: () => void discardBatch(id),
     })
@@ -205,16 +206,21 @@ export function BatchesScreen() {
           />
         ) : (
           <div className="fx-batches__main">
-            <Segmented
-              label="Batches view"
-              value={view}
-              onChange={setView}
-              fullWidth
-              options={[
-                { value: 'list', label: 'List' },
-                { value: 'grid', label: 'Grid' },
-              ]}
-            />
+            {/* The day's count is the first thing to see, with the view switch beside it. */}
+            <div className="fx-batches__top">
+              <Text as="h2" variant="lead" data>
+                {running.length} timing, {log.finished} done
+              </Text>
+              <Segmented
+                label="Batches view"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: 'list', label: 'List' },
+                  { value: 'grid', label: 'Grid' },
+                ]}
+              />
+            </div>
             {view === 'grid' ? (
               <GridView
                 tiles={gridTiles}
@@ -238,10 +244,7 @@ export function BatchesScreen() {
               />
             ) : (
               <>
-                <section className="fx-batches__section" aria-labelledby="running-h">
-                  <Text as="h2" variant="title3" id="running-h">
-                    {running.length === 0 ? 'Nobody is timing a batch' : `${running.length} timing`}
-                  </Text>
+                <section className="fx-batches__section" aria-label="Timing now">
                   <ul className="fx-batches__list">
                     {running.map(({ member, ids, batch, ms }) => {
                       const status = statusOf(ms, limits)

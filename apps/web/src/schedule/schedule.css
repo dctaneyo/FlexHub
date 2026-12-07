@@ -121,4 +121,9 @@
   .fx-due__away {
     padding: var(--space-1) 0;
   }
+  .fx-schedule__pick {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
 }

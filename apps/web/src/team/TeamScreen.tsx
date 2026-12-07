@@ -34,6 +34,7 @@ export function TeamScreen() {
   const { navigate } = useRouter()
   const { date, setDate, dayId, members, known, ready } = useDayRoster()
   const rebuild = useRebuild(date, dayId, members)
+  const minutesNowOrNull = () => (date === todayIso() ? minutesIntoDay(date, Date.now()) : null)
   const [editing, setEditing] = useState<Member | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -158,13 +159,15 @@ export function TeamScreen() {
                 </button>
                 <Menu
                   label={`Quick actions for ${m.name}`}
-                  items={quickActions(
-                    m,
-                    date === todayIso() ? minutesIntoDay(date, Date.now()) : null,
-                  ).map((a) => ({
+                  items={quickActions(m, minutesNowOrNull()).map((a) => ({
                     label: a.label,
                     destructive: a.destructive,
-                    onSelect: () => void runQuick(m, a),
+                    // The time is read when you tap, not when the screen was last drawn.
+                    onSelect: () =>
+                      void runQuick(
+                        m,
+                        quickActions(m, minutesNowOrNull()).find((x) => x.id === a.id) ?? a,
+                      ),
                   }))}
                 />
                 <Rule />

@@ -291,4 +291,11 @@
   .fx-tile[data-away] {
     border-style: dashed;
   }
+  .fx-batches__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
 }
