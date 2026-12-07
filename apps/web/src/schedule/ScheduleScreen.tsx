@@ -378,11 +378,6 @@ function ByPerson({
                   )
                 })
             )}
-            {!need.reason && !need.meal ? (
-              <Text variant="label" tone="graphite">
-                Meal --- (under 6 hours)
-              </Text>
-            ) : null}
             <Rule />
           </li>
         )

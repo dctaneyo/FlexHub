@@ -70,10 +70,11 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   // The team lead is named but gets nothing.
   await page.getByRole('radio', { name: 'By person' }).click()
   await expect(page.getByText('Team lead, no schedule needed')).toBeVisible()
-  // The length of each shift is shown with its times, meal included, and a short one says it has no meal.
+  // The length of each shift is shown with its times, meal included, and a short one just has no meal line.
   await expect(page.getByText('6:00a to 2:30p (8.5 hrs)').first()).toBeVisible()
   await expect(page.getByText('10:00a to 3:00p (5 hrs)')).toBeVisible()
-  await expect(page.getByText('Meal --- (under 6 hours)')).toBeVisible()
+  // A short shift has no meal line at all: nothing is shown where a meal would be.
+  await expect(page.getByText(/under 6 hours/)).toHaveCount(0)
   await page.getByRole('radio', { name: 'By time' }).click()
 
   // A spike at 8:00 is avoided on a rebuild.
