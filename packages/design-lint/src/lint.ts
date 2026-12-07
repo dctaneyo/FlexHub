@@ -106,8 +106,9 @@ const rules: Rule[] = [
     kinds: ['css', 'ts', 'html'],
     check: ({ text }) =>
       matches(
-        /(?:repeating-)?(?:linear|radial|conic)-gradient\(/,
-        'Gradients are not part of this design.',
+        // Hard-edged stripes (repeating-linear-gradient) are a pattern, used for "away" tiles.
+        /(?<!repeating-)linear-gradient\(|(?:repeating-)?(?:radial|conic)-gradient\(/,
+        'Gradients are not part of this design. Hard-edged stripes use repeating-linear-gradient.',
         text,
       ),
   },

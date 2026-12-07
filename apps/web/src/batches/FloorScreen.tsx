@@ -235,6 +235,8 @@ export function FloorScreen() {
     const info = infoById.get(m.id)
     const next = isToday ? (info?.next ?? null) : null
     const out = isToday ? (info?.away ?? null) : null
+    // When their break or meal is due, that is the likeliest thing to want.
+    const due = info?.line?.kind === 'due'
     // The time is read when you tap, not when the screen was last drawn.
     const quick = (id: 'leaving' | 'call-out') => {
       const action = quickActions(m, isToday ? minutesIntoDay(date, Date.now()) : null).find(
@@ -261,9 +263,15 @@ export function FloorScreen() {
     }
     return [
       ...(out ? [{ label: `Back from ${out.kind}`, onSelect: () => bringBack(m, out) }] : []),
-      { label: 'Start timer', onSelect: () => void start(m) },
+      { label: 'Start timer', primary: !due, onSelect: () => void start(m) },
       ...(!out && next
-        ? [{ label: `Send ${kindWord(next.kind)}`, onSelect: () => sendOut(m, next, Date.now()) }]
+        ? [
+            {
+              label: `Send ${kindWord(next.kind)}`,
+              primary: due,
+              onSelect: () => sendOut(m, next, Date.now()),
+            },
+          ]
         : []),
       { label: 'More…', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'more' }) },
     ]

@@ -5,6 +5,17 @@ import { lintPaths, lintSource } from './lint.ts'
 const ids = (file: string, text: string) => lintSource(file, text).map((v) => v.rule)
 
 describe('CSS rules', () => {
+  it('allows hard-edged stripes but not soft gradients', () => {
+    expect(
+      ids(
+        'a.css',
+        '.x { background: repeating-linear-gradient(135deg, red 0 8px, blue 8px 16px); }',
+      ),
+    ).not.toContain('no-gradient')
+    expect(ids('a.css', '.x { background: repeating-radial-gradient(red, blue); }')).toContain(
+      'no-gradient',
+    )
+  })
   it('rejects glass, gradients, blur and shadows', () => {
     expect(ids('a.css', '.x { backdrop-filter: blur(8px); }')).toContain('no-backdrop-filter')
     expect(ids('a.css', '.x { background: linear-gradient(red, blue); }')).toContain('no-gradient')

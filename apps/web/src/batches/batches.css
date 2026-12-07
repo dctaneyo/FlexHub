@@ -45,10 +45,10 @@
     min-height: 5.5rem;
     min-width: 0;
     margin: 0;
-    padding: var(--space-2) var(--space-3);
-    border: var(--hairline) solid var(--edge);
+    padding: var(--space-3);
+    border: 0;
     border-radius: var(--radius-control);
-    background: var(--sheet);
+    background: var(--tile);
     color: var(--ink);
     font: inherit;
     text-align: left;
@@ -59,7 +59,7 @@
     touch-action: manipulation;
   }
   .fx-tile:active {
-    background: var(--press);
+    filter: brightness(0.93);
   }
   .fx-tile__name {
     display: -webkit-box;
@@ -69,17 +69,17 @@
     max-width: 100%;
     /* Whole words stay whole; only a word wider than the tile is broken. */
     overflow-wrap: break-word;
-    font-size: var(--text-body);
-    font-weight: var(--weight-label);
+    font-size: var(--text-lead);
+    font-weight: var(--weight-title);
     line-height: var(--leading-title);
   }
   .fx-tile[data-running] .fx-tile__name {
     font-size: var(--text-label);
-    color: var(--graphite);
   }
   .fx-tile__clock {
     font-family: var(--font-data);
-    font-size: var(--text-title-3);
+    font-size: var(--text-title-2);
+    letter-spacing: var(--tracking-numeral);
     font-weight: var(--weight-data);
     font-variant-numeric: tabular-nums;
     line-height: var(--leading-numeral);
@@ -89,20 +89,18 @@
     font-weight: var(--weight-label);
     line-height: var(--leading-body);
   }
-  /* Running: a heavier outline. The color tints and the words back each other up. */
+  /* Solid blocks: green while timing, amber from 25 minutes or when a break is due, red past 30. */
   .fx-tile[data-running] {
-    border: var(--stroke) solid var(--spruce);
+    background: var(--tile-run);
+    color: var(--on-tile-run);
   }
   .fx-tile[data-status="watch"] {
-    border-color: var(--watch);
-    background: var(--watch-tint);
+    background: var(--tile-watch);
+    color: var(--on-tile-watch);
   }
   .fx-tile[data-status="over"] {
-    border-color: var(--over);
-    background: var(--over-tint);
-  }
-  .fx-tile[data-running] .fx-tile__name {
-    color: var(--ink);
+    background: var(--tile-over);
+    color: var(--on-tile-over);
   }
   /* The log: a row per person, a small block per batch. */
   .fx-log__list,
@@ -184,13 +182,14 @@
     color: var(--ink);
   }
 
-  /* Out on a break or meal: dashed and quiet, so nobody times a batch for them by mistake. */
+  /* Out on a break or meal: striped and quiet, so nobody times a batch for them by mistake. */
   .fx-tile[data-away] {
-    border-style: dashed;
-    color: var(--graphite);
-  }
-  .fx-tile[data-away] .fx-tile__name {
-    color: var(--graphite);
+    background: repeating-linear-gradient(
+      135deg,
+      var(--tile-away-a) 0 0.5rem,
+      var(--tile-away-b) 0.5rem 1rem
+    );
+    color: var(--on-tile-dim);
   }
   .fx-batches__top > .fx-button {
     margin-inline-start: auto;

@@ -22,8 +22,8 @@ function fakeMedia(initialDark: boolean) {
 
 function setup(options: { stored?: string; dark?: boolean } = {}) {
   document.head.innerHTML = `
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f5f4">
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111715">`
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0e2a25">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a1a17">`
   document.documentElement.removeAttribute('data-theme')
   const storage = new Map<string, string>()
   if (options.stored) storage.set(THEME_KEY, options.stored)
@@ -177,9 +177,9 @@ describe('theme-color meta tags', () => {
 })
 
 describe('THEME_COLORS', () => {
-  it('matches the --paper token so the browser chrome blends with the page', () => {
+  it('matches the --frame token so the browser chrome blends with the header', () => {
     const css = readFileSync(resolve(import.meta.dirname, 'tokens.css'), 'utf8')
-    const match = css.match(/--paper:\s*light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)/i)
+    const match = css.match(/--frame:\s*light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)/i)
     expect(match?.[1]).toBe(THEME_COLORS.light)
     expect(match?.[2]).toBe(THEME_COLORS.dark)
   })

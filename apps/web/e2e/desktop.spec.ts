@@ -100,6 +100,7 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
 
   // Floor: a grid of six or more across, and the log one tap away.
   await page.getByRole('link', { name: 'Floor' }).click()
+  await expect(page.locator('.fx-tile').first()).toBeVisible()
   const tiles = await page
     .locator('.fx-tile')
     .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)))

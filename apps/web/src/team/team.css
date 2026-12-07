@@ -108,7 +108,7 @@
     background: var(--watch-tint);
     border: 0;
     border-top: var(--hairline) solid var(--watch);
-    color: inherit;
+    color: var(--ink);
     font: inherit;
     text-align: start;
   }

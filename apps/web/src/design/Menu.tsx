@@ -10,6 +10,8 @@ export interface MenuItem {
   label: string
   icon?: IconName
   destructive?: boolean
+  /** The likeliest choice: shown in the accent color. */
+  primary?: boolean
   /** Leave the menu open after this is chosen, for an item that swaps the list. */
   keepOpen?: boolean
   onSelect: () => void
@@ -126,6 +128,7 @@ export function MenuPopover({
             role="menuitem"
             tabIndex={-1}
             data-destructive={item.destructive ? 'true' : undefined}
+            data-primary={item.primary ? 'true' : undefined}
             className="fx-menu__item"
             onClick={() => {
               item.onSelect()

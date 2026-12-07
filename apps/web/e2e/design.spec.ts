@@ -67,7 +67,9 @@ test.describe('/system style guide', () => {
               walk((rule as CSSGroupingRule).cssRules)
             const text = rule.cssText
             if (/:hover/.test(text)) bad.push(`hover: ${text.slice(0, 60)}`)
-            if (/gradient\(/.test(text)) bad.push(`gradient: ${text.slice(0, 60)}`)
+            // Hard-edged stripes (repeating-linear-gradient) are allowed; soft gradients are not.
+            if (/gradient\(/.test(text.replace(/repeating-linear-gradient\(/g, '')))
+              bad.push(`gradient: ${text.slice(0, 60)}`)
             if (/backdrop-filter/.test(text)) bad.push(`glass: ${text.slice(0, 60)}`)
             if (/box-shadow:\s*(?!none)/.test(text)) bad.push(`shadow: ${text.slice(0, 60)}`)
           }
@@ -188,7 +190,7 @@ test.describe('theme', () => {
     )
     await page.getByRole('radio', { name: 'Light' }).tap()
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(242, 245, 244)',
+      'rgb(238, 242, 241)',
     )
     await page.getByRole('radio', { name: 'Auto' }).tap()
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
