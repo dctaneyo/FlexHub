@@ -26,6 +26,7 @@ import {
   buildDay,
   markNotTaken,
   markTaken,
+  markTakenEarlier,
   removeEntry,
   removeSpike,
   restoreEntry,
@@ -43,6 +44,7 @@ import {
   missingEntries,
   needs,
   peaks,
+  plannedAt,
   type SpikeRow,
   spikesFor,
   staleEntries,
@@ -123,8 +125,8 @@ export function ScheduleScreen() {
     }
   }
 
-  const record = (entry: EntryRow, member: Member, at: number) => {
-    void markTaken(entry.id, at)
+  const record = (entry: EntryRow, member: Member, at: number, already = false) => {
+    void (already ? markTakenEarlier(entry, at) : markTaken(entry.id, at))
     toast({
       message: `${member.name} ${entry.kind} taken`,
       duration: 3000,
@@ -280,7 +282,7 @@ export function ScheduleScreen() {
                 onClick={() => {
                   const { entry, member } = ask
                   setAsk(null)
-                  record(entry, member, plannedAt(date, entry))
+                  record(entry, member, plannedAt(date, entry), true)
                 }}
               >
                 Already taken
@@ -394,11 +396,6 @@ export function ScheduleScreen() {
   )
 }
 
-/** The moment a break or meal was planned to start, on its day. */
-function plannedAt(date: string, entry: EntryRow): number {
-  const [y, m, d] = date.split('-').map(Number)
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).getTime() + entry.startMin * 60_000
-}
 function SpikeList({
   spikes,
   onOpen,

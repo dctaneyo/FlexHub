@@ -34,7 +34,7 @@ describe('normalizePath', () => {
 
 describe('tabs', () => {
   it('lists the four screens in the order they appear', () => {
-    expect(TABS.map((t) => t.label)).toEqual(['Schedule', 'Batches', 'Notes', 'Team'])
+    expect(TABS.map((t) => t.label)).toEqual(['Floor', 'Schedule', 'Notes', 'Team'])
   })
 
   it('finds the tab for a path, including paths below it', () => {

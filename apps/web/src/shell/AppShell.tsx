@@ -132,7 +132,7 @@ function TabBadge({ path, alerts }: { path: string; alerts: TabAlerts }) {
     count = alerts.due
     tone = alerts.dueLate > 0 ? 'over' : 'watch'
     words = 'due now'
-  } else if (path === '/batches' && alerts.over + alerts.watch > 0) {
+  } else if (path === '/floor' && alerts.over + alerts.watch > 0) {
     count = alerts.over > 0 ? alerts.over : alerts.watch
     tone = alerts.over > 0 ? 'over' : 'watch'
     words = alerts.over > 0 ? 'over the limit' : 'getting long'

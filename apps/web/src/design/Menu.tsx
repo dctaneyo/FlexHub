@@ -10,6 +10,8 @@ export interface MenuItem {
   label: string
   icon?: IconName
   destructive?: boolean
+  /** Leave the menu open after this is chosen, for an item that swaps the list. */
+  keepOpen?: boolean
   onSelect: () => void
 }
 
@@ -44,7 +46,8 @@ export function Menu({ label, items }: MenuProps) {
   )
 }
 
-function MenuPopover({
+/** The menu itself, for a trigger that manages its own open state (a tile, a row). */
+export function MenuPopover({
   label,
   items,
   anchor,
@@ -126,7 +129,7 @@ function MenuPopover({
             className="fx-menu__item"
             onClick={() => {
               item.onSelect()
-              onClose()
+              if (!item.keepOpen) onClose()
             }}
           >
             {item.icon ? <Icon name={item.icon} size="sm" /> : null}

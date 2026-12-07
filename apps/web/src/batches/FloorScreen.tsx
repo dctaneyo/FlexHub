@@ -1,0 +1,373 @@
+import { type RefObject, useEffect, useMemo, useState } from 'react'
+import { Button } from '../design/Button'
+import { todayIso } from '../design/date'
+import { type MenuItem, MenuPopover } from '../design/Menu'
+import { Sheet } from '../design/Sheet'
+import { Text } from '../design/Text'
+import { useToast } from '../design/Toast'
+import {
+  markNotReturned,
+  markNotTaken,
+  markReturned,
+  markTaken,
+  markTakenEarlier,
+} from '../schedule/actions'
+import { entriesFor, plannedAt } from '../schedule/model'
+import { useSettings } from '../settings/useSettings'
+import { EmptyState } from '../shell/EmptyState'
+import { useRouter } from '../shell/router'
+import { useRows } from '../sync/useRows'
+import { saveMember } from '../team/actions'
+import { quickActions } from '../team/quick'
+import { type Member, working } from '../team/roster'
+import { useDayRoster } from '../team/useDayRoster'
+import { useQuickRun } from '../team/useQuickRun'
+import { useWakeLock } from '../useWakeLock'
+import {
+  discardBatch,
+  restoreBatch,
+  resumeBatches,
+  setBatchMinutes,
+  shiftStart,
+  startBatch,
+  stopBatches,
+} from './actions'
+import { BatchLog } from './BatchLog'
+import { type FloorInfo, floorInfo } from './floor'
+import { GridView, type RunningInfo } from './GridView'
+import { LimitsProvider } from './limits'
+import { buildLog } from './log'
+import { QuickAddSheet } from './QuickAddSheet'
+import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
+import {
+  type Batch,
+  batchesFor,
+  elapsedMs,
+  formatElapsed,
+  limitsFromMinutes,
+  minutesIntoDay,
+  onDuty,
+} from './timer'
+import './batches.css'
+
+/** The current time: every second while a timer runs, and every 30 seconds otherwise. */
+function useNow(running: boolean): number {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const tick = () => setNow(Date.now())
+    tick()
+    const id = setInterval(tick, running ? 1000 : 30_000)
+    // A phone that slept catches up the moment the app is seen again.
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [running])
+  return now
+}
+
+/**
+ * The floor: everyone on shift at a glance. Tap a name to start a batch, send them on a break or
+ * meal, or mark them back. Tap a running timer to stop it.
+ */
+export function FloorScreen() {
+  const { settings } = useSettings()
+  const limits = useMemo(
+    () => limitsFromMinutes(settings.timer.watchMin, settings.timer.overMin),
+    [settings.timer.watchMin, settings.timer.overMin],
+  )
+  const { navigate } = useRouter()
+  const { toast } = useToast()
+  const { date, dayId, members, known, ready } = useDayRoster()
+  const runQuick = useQuickRun(date, dayId, members)
+  const [adding, setAdding] = useState(false)
+  const [showOthers, setShowOthers] = useState(false)
+  const [logOpen, setLogOpen] = useState(false)
+  const [menu, setMenu] = useState<{
+    member: Member
+    anchor: RefObject<HTMLButtonElement | null>
+    page: 'main' | 'more'
+  } | null>(null)
+  const rows = useRows('batchEvents')
+  const entryRows = useRows('scheduleEntries')
+  const batches = useMemo(() => batchesFor(dayId, rows.rows), [dayId, rows.rows])
+
+  // Team leads do not run batches, and called-out team members are not here.
+  const crew = members.filter((m) => !m.isTl && !m.callOut)
+  const byMember = useMemo(() => {
+    const map = new Map<string, Batch[]>()
+    for (const b of batches) map.set(b.shiftId, [...(map.get(b.shiftId) ?? []), b])
+    return map
+  }, [batches])
+  const runningOf = (m: Member) => (byMember.get(m.id) ?? []).filter((b) => b.stoppedAt === null)
+  const anyRunning = crew.some((m) => runningOf(m).length > 0)
+  const now = useNow(anyRunning)
+  // A locked phone stops showing the timers, so keep the screen on while one is running.
+  useWakeLock(settings.keepAwake && anyRunning)
+
+  const running = crew
+    .filter((m) => runningOf(m).length > 0)
+    .map((m) => {
+      const mine = runningOf(m)
+      const oldest = mine.reduce((a, b) => (a.startedAt <= b.startedAt ? a : b))
+      return {
+        member: m,
+        ids: mine.map((b) => b.id),
+        batch: oldest,
+        ms: elapsedMs(oldest, now),
+      }
+    })
+    .sort((a, b) => b.ms - a.ms)
+  const idle = crew.filter((m) => runningOf(m).length === 0)
+
+  // Today, the people on shift now come first and the rest are one tap away. On any other day
+  // "on shift now" means nothing, so everyone is listed together.
+  const isToday = date === todayIso()
+  const minutesNow = isToday ? minutesIntoDay(date, now) : null
+  const dutyMode = minutesNow !== null
+  const nowOnShift = dutyMode ? idle.filter((m) => onDuty(working(m), minutesNow)) : idle
+  const others = dutyMode ? idle.filter((m) => !onDuty(working(m), minutesNow)) : []
+  // The grid keeps everyone in roster order, so a tile never moves when a timer starts or stops.
+  const runningById = new Map<string, RunningInfo & { batchId: string }>(
+    running.map((r) => [
+      r.member.id,
+      { member: r.member, ids: r.ids, startedAt: r.batch.startedAt, ms: r.ms, batchId: r.batch.id },
+    ]),
+  )
+  const gridTiles = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
+  const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
+  const log = buildLog(crew, byMember, now, limits)
+  const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
+  const infoById = new Map<string, FloorInfo>(
+    crew.map((m) => [m.id, floorInfo(m, entries, minutesNow, now)]),
+  )
+  const onDayIds = useMemo(() => new Set(members.map((m) => m.personId)), [members])
+
+  const stop = async (member: Member, ids: string[], ms: number) => {
+    await stopBatches(ids)
+    toast({
+      message: `Stopped ${member.name} at ${formatElapsed(ms)}`,
+      actionLabel: 'Undo',
+      onAction: () => void resumeBatches(ids),
+    })
+  }
+
+  /** A name is all that is needed: the shift starts now, and Team can change anything else. */
+  const quickAdd = async (who: {
+    gridName: string
+    preferredName?: string
+    employeeId?: string
+    personId?: string
+  }) => {
+    setAdding(false)
+    await saveMember({
+      date,
+      personId: who.personId,
+      knownPeople: known,
+      members,
+      form: {
+        gridName: who.gridName,
+        preferredName: who.preferredName ?? '',
+        employeeId: who.employeeId ?? '',
+        startMin: startingMinute,
+        endMin: startingMinute + QUICK_SHIFT_MIN,
+        badges: '',
+        isTl: false,
+        callOut: false,
+        sfs: false,
+        training: false,
+        partnerId: null,
+        arrivedMin: null,
+        leftMin: null,
+      },
+    })
+    toast({ message: `Added ${who.gridName} to the day` })
+  }
+  const start = async (member: Member) => {
+    const id = await startBatch(date, member.id)
+    toast({
+      message: `Started ${member.name}`,
+      duration: 2500,
+      actionLabel: 'Undo',
+      onAction: () => void discardBatch(id),
+    })
+  }
+  const discard = (info: RunningInfo) => {
+    for (const id of info.ids) void discardBatch(id)
+    toast({
+      message: `Discarded the timer for ${info.member.name}`,
+      actionLabel: 'Undo',
+      onAction: () => {
+        for (const id of info.ids) void restoreBatch(id)
+      },
+    })
+  }
+  const kindWord = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
+  /** Sends someone on their break or meal, or records one that already happened, with Undo. */
+  const sendOut = (
+    member: Member,
+    entry: { id: string; kind: 'break' | 'meal'; startMin: number; lengthMin: number },
+    at: number,
+    already = false,
+  ) => {
+    void (already ? markTakenEarlier(entry, at) : markTaken(entry.id, at))
+    toast({
+      message: `${member.name} ${entry.kind} taken`,
+      duration: 3000,
+      actionLabel: 'Undo',
+      onAction: () => void markNotTaken(entry.id),
+    })
+  }
+  const bringBack = (member: Member, entry: { id: string; kind: 'break' | 'meal' }) => {
+    void markReturned(entry.id)
+    toast({
+      message: `${member.name} is back from ${entry.kind}`,
+      duration: 3000,
+      actionLabel: 'Undo',
+      onAction: () => void markNotReturned(entry.id),
+    })
+  }
+  /** What the menu offers for the tapped name: the two likeliest things, then the rest. */
+  const menuItems = (): MenuItem[] => {
+    if (!menu) return []
+    const m = menu.member
+    const info = infoById.get(m.id)
+    const next = isToday ? (info?.next ?? null) : null
+    const out = isToday ? (info?.away ?? null) : null
+    // The time is read when you tap, not when the screen was last drawn.
+    const quick = (id: 'leaving' | 'call-out') => {
+      const action = quickActions(m, isToday ? minutesIntoDay(date, Date.now()) : null).find(
+        (a) => a.id === id,
+      )
+      return action ? () => void runQuick(m, action) : null
+    }
+    if (menu.page === 'more') {
+      const leaving = quick('leaving')
+      const callOut = quick('call-out')
+      return [
+        ...(leaving ? [{ label: 'Went home', onSelect: leaving }] : []),
+        ...(callOut ? [{ label: 'Called out', destructive: true, onSelect: callOut }] : []),
+        ...(next
+          ? [
+              {
+                label: `${kindWord(next.kind)} already taken`,
+                onSelect: () => sendOut(m, next, plannedAt(date, next), true),
+              },
+            ]
+          : []),
+        { label: 'Back', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'main' }) },
+      ]
+    }
+    return [
+      ...(out ? [{ label: `Back from ${out.kind}`, onSelect: () => bringBack(m, out) }] : []),
+      { label: 'Start timer', onSelect: () => void start(m) },
+      ...(!out && next
+        ? [{ label: `Send ${kindWord(next.kind)}`, onSelect: () => sendOut(m, next, Date.now()) }]
+        : []),
+      { label: 'More…', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'more' }) },
+    ]
+  }
+  return (
+    <LimitsProvider value={limits}>
+      <div className="fx-team fx-batches">
+        {!ready ? null : crew.length === 0 ? (
+          <EmptyState
+            icon="batches"
+            title="Nobody on the floor yet"
+            message="Once today's team is added, tap a name to start timing their batch."
+            action={{ label: 'Go to Team', onClick: () => navigate('/team') }}
+          />
+        ) : (
+          <>
+            <div className="fx-batches__top">
+              <Text as="h2" variant="lead" data>
+                {running.length} timing, {log.finished} done
+              </Text>
+              <Button variant="quiet" onClick={() => setLogOpen(true)}>
+                Log
+              </Button>
+            </div>
+            <GridView
+              tiles={gridTiles}
+              others={others}
+              running={runningById}
+              info={infoById}
+              showOthers={showOthers}
+              onToggleOthers={() => setShowOthers((open) => !open)}
+              onAdd={() => setAdding(true)}
+              onOpen={(member, anchor) =>
+                setMenu({ member, anchor: { current: anchor }, page: 'main' })
+              }
+              onStop={(info) => void stop(info.member, info.ids, info.ms)}
+              onEarlier={(info) => {
+                const r = runningById.get(info.member.id)
+                if (r) void shiftStart(r.batchId, r.startedAt, -60_000)
+              }}
+              onLater={(info) => {
+                const r = runningById.get(info.member.id)
+                if (r) void shiftStart(r.batchId, r.startedAt, 60_000)
+              }}
+              onDiscard={discard}
+            />
+          </>
+        )}
+        {menu ? (
+          <MenuPopover
+            // A new list is a new menu, so it is placed again and focus goes to its first item.
+            key={`${menu.member.id}-${menu.page}`}
+            label={`Actions for ${menu.member.name}`}
+            items={menuItems()}
+            anchor={menu.anchor}
+            onClose={() => setMenu(null)}
+          />
+        ) : null}
+        <Sheet open={logOpen} title="Log" onClose={() => setLogOpen(false)}>
+          <BatchLog
+            log={log}
+            onSetMinutes={(entry, minutes) =>
+              void setBatchMinutes(entry.id, entry.startedAt, minutes)
+            }
+            onDelete={(entry, who) => {
+              void discardBatch(entry.id)
+              toast({
+                message: `Deleted a batch for ${who}`,
+                actionLabel: 'Undo',
+                onAction: () => void restoreBatch(entry.id),
+              })
+            }}
+          />
+        </Sheet>
+        {adding ? (
+          <QuickAddSheet
+            people={known}
+            onDay={onDayIds}
+            onClose={() => setAdding(false)}
+            onAddNew={(name) => {
+              // Typing the name of someone already known adds that person, not a second copy.
+              const same = sameName(name, known, onDayIds)
+              void quickAdd(
+                same
+                  ? {
+                      gridName: same.gridName,
+                      preferredName: same.preferredName ?? '',
+                      employeeId: same.employeeId ?? '',
+                      personId: same.id,
+                    }
+                  : { gridName: name },
+              )
+            }}
+            onAddKnown={(p) =>
+              void quickAdd({
+                gridName: p.gridName,
+                preferredName: p.preferredName ?? '',
+                employeeId: p.employeeId ?? '',
+                personId: p.id,
+              })
+            }
+          />
+        ) : null}
+      </div>
+    </LimitsProvider>
+  )
+}

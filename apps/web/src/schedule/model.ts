@@ -23,6 +23,8 @@ export interface EntryRow {
   reason: string | null
   /** When it was actually started, in epoch milliseconds, once it has been. */
   takenAt: number | null
+  /** When they came back from it, once that is recorded. Until then it is assumed by its length. */
+  returnedAt?: number | null
 }
 export interface SpikeRow extends Spike {
   id: string
@@ -41,9 +43,15 @@ export function entriesFor(dayId: string | null, rows: readonly StoredRow[]): En
       locked: r.fields.locked === true,
       reason: (r.fields.reason as string | null) ?? null,
       takenAt: typeof r.fields.takenAt === 'number' ? r.fields.takenAt : null,
+      returnedAt: typeof r.fields.returnedAt === 'number' ? r.fields.returnedAt : null,
     }))
 }
 
+/** The moment a break or meal was planned to start, on its day. */
+export function plannedAt(date: string, entry: Pick<EntryRow, 'startMin'>): number {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).getTime() + entry.startMin * 60_000
+}
 export function spikesFor(dayId: string | null, rows: readonly StoredRow[]): SpikeRow[] {
   if (!dayId) return []
   return rows

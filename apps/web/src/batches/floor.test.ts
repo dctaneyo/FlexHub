@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import type { EntryRow } from '../schedule/model'
+import type { Member } from '../team/roster'
+import { floorInfo } from './floor'
+
+const member = (extra: Partial<Member> = {}): Member => ({
+  id: 'a',
+  personId: 'p-a',
+  gridName: 'Ren',
+  preferredName: '',
+  employeeId: '',
+  name: 'Ren',
+  startMin: 360,
+  endMin: 870,
+  badges: [],
+  isTl: false,
+  callOut: false,
+  sfs: false,
+  training: false,
+  partnerId: null,
+  arrivedMin: null,
+  leftMin: null,
+  ...extra,
+})
+const entry = (
+  id: string,
+  kind: 'break' | 'meal',
+  startMin: number,
+  extra: Partial<EntryRow> = {},
+): EntryRow => ({
+  id,
+  shiftId: 'a',
+  kind,
+  startMin,
+  lengthMin: kind === 'break' ? 15 : 30,
+  locked: false,
+  reason: null,
+  takenAt: null,
+  ...extra,
+})
+const h = (hours: number, minutes = 0) => hours * 60 + minutes
+const at = (hours: number, minutes = 0) => new Date(2031, 0, 5, hours, minutes).getTime()
+describe('floorInfo', () => {
+  const brk = entry('b', 'break', h(9, 30))
+  it('is quiet when nothing is close', () => {
+    expect(floorInfo(member(), [brk], h(8), at(8)).line).toBeNull()
+  })
+  it('says a break or meal is coming within half an hour, with its time', () => {
+    expect(floorInfo(member(), [brk], h(9), at(9)).line).toEqual({
+      kind: 'soon',
+      text: 'Break soon @ 9:30a',
+    })
+  })
+  it('says a break is due from its time on', () => {
+    expect(floorInfo(member(), [brk], h(9, 30), at(9, 30)).line).toEqual({
+      kind: 'due',
+      text: 'Break due',
+    })
+    expect(floorInfo(member(), [brk], h(10, 5), at(10, 5)).line?.kind).toBe('due')
+  })
+  it('names the one that comes first as the next', () => {
+    const meal = entry('m', 'meal', h(11))
+    expect(floorInfo(member(), [meal, brk], h(8), at(8)).next?.id).toBe('b')
+    expect(floorInfo(member(), [brk, meal], h(8), at(8)).next?.kind).toBe('break')
+  })
+  it('skips what was already taken when finding the next', () => {
+    const taken = entry('b', 'break', h(9, 30), { takenAt: at(9, 30) })
+    const meal = entry('m', 'meal', h(11))
+    expect(floorInfo(member(), [taken, meal], h(12), at(12)).next?.id).toBe('m')
+  })
+  it('says who is out and when they are due back, until they are marked back', () => {
+    const out = entry('b', 'break', h(9), { takenAt: at(9, 5) })
+    expect(floorInfo(member(), [out], h(9, 10), at(9, 10))).toMatchObject({
+      line: { kind: 'away', text: 'On break, back 9:20a' },
+      away: { id: 'b' },
+    })
+    const back = { ...out, returnedAt: at(9, 12) }
+    expect(floorInfo(member(), [back], h(9, 13), at(9, 13)).line).toBeNull()
+    expect(floorInfo(member(), [out], h(9, 30), at(9, 30)).line).toBeNull()
+  })
+  it('says a shift ends within half an hour when nothing more pressing is going on', () => {
+    expect(floorInfo(member(), [], h(14), at(14)).line).toEqual({
+      kind: 'ends',
+      text: 'Shift ends @ 2:30p',
+    })
+    expect(floorInfo(member(), [], h(13), at(13)).line).toBeNull()
+    expect(floorInfo(member(), [], h(14, 30), at(14, 30)).line).toBeNull()
+  })
+  it('puts a break coming up ahead of the end of the shift', () => {
+    const late = entry('b', 'break', h(14, 15))
+    expect(floorInfo(member(), [late], h(14), at(14)).line?.kind).toBe('soon')
+  })
+  it('says nothing about timing on a day that is not today', () => {
+    expect(floorInfo(member(), [brk], null, at(9)).line).toBeNull()
+  })
+})

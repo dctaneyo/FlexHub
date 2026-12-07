@@ -98,7 +98,7 @@ describe('AppShell', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Schedule', 'Batches', 'Notes', 'Team'])
+    ).toEqual(['Floor', 'Schedule', 'Notes', 'Team'])
   })
 
   it('marks the current tab and titles the screen with it', () => {

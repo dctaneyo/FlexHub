@@ -80,8 +80,8 @@ export interface AwayItem {
 }
 
 /**
- * Who is off the floor right now: started a break or meal and not yet past its length. Coming back
- * is not recorded, so someone counts as away until the time they were due back.
+ * Who is off the floor right now: started a break or meal and not yet past its length. Someone
+ * counts as away until they are marked back, or until the time they were due back.
  */
 export function awayNow(
   members: readonly Member[],
@@ -92,7 +92,7 @@ export function awayNow(
   const away: AwayItem[] = []
   for (const entry of entries) {
     const member = byId.get(entry.shiftId)
-    if (!member || entry.takenAt === null) continue
+    if (!member || entry.takenAt === null || entry.returnedAt != null) continue
     const backBy = entry.takenAt + entry.lengthMin * 60_000
     // A screen's clock can lag a few seconds behind a tap, so "just started" still counts.
     if (now < backBy) away.push({ entry, member, since: entry.takenAt, backBy })

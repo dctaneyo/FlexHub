@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSignOut } from './auth/AuthGate'
-import { BatchesScreen } from './batches/BatchesScreen'
+import { FloorScreen } from './batches/FloorScreen'
 import { ConfirmDialog } from './design/ConfirmDialog'
 import { StyleGuide } from './design/StyleGuide'
 import { NotesScreen } from './notes/NotesScreen'
@@ -16,7 +16,7 @@ import { TeamScreen } from './team/TeamScreen'
 
 const screens: Record<string, () => React.ReactElement> = {
   '/schedule': ScheduleScreen,
-  '/batches': BatchesScreen,
+  '/floor': FloorScreen,
   '/notes': NotesScreen,
   '/team': TeamScreen,
 }
@@ -34,9 +34,11 @@ export function App() {
   // Signing out clears the device, so anything not yet sent would be lost: say so first.
   const requestSignOut = () => (pending > 0 ? setAsking(true) : void leave())
 
-  // The bare address opens the first screen.
+  // The bare address opens the first screen. Batches is now Floor, so an old link still lands.
   useEffect(() => {
-    if (normalizePath(path) === '/') navigate('/schedule', { replace: true })
+    const here = normalizePath(path)
+    if (here === '/') navigate('/floor', { replace: true })
+    else if (here === '/batches') navigate('/floor', { replace: true })
   }, [path, navigate])
 
   if (path === '/system') return <StyleGuide />

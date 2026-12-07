@@ -3,16 +3,6 @@ import { expect, type Page, test } from '@playwright/test'
 
 const DAY = '2031-05-05'
 const OTHER_DAY = '2031-05-06'
-// Grid is the default now. These tests were written for the list, so they ask for it, unless a
-// test has already chosen a view (the grid test does, and checks the choice is remembered).
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    try {
-      if (!localStorage.getItem('flexhub.batchView'))
-        localStorage.setItem('flexhub.batchView', 'list')
-    } catch {}
-  })
-})
 test.beforeEach(({ browserName }, testInfo) => {
   test.skip(
     testInfo.project.name !== 'phone-light' || browserName !== 'chromium',
@@ -20,6 +10,15 @@ test.beforeEach(({ browserName }, testInfo) => {
   )
 })
 
+const tileOf = (page: Page, name: string) =>
+  page
+    .locator('.fx-tile')
+    .filter({ has: page.locator('.fx-tile__name', { hasText: new RegExp(`^${name}$`) }) })
+/** Tap a name, then choose what to do for them. */
+const choose = async (page: Page, name: string, item: string | RegExp) => {
+  await tileOf(page, name).click()
+  await page.getByRole('menuitem', { name: item }).click()
+}
 const row = (extra: Record<string, unknown>) => ({
   group: 'FULFILLMENT',
   badges: [],
@@ -61,59 +60,54 @@ async function addTheTeam(page: Page, day = DAY) {
   await expect(page.getByRole('button').filter({ hasText: 'Sam' })).toBeVisible()
 }
 
-test('times a batch up from zero, warns at 25 minutes, goes over after 30, and keeps the record', async ({
+test('times a batch up from zero, tints at 25 minutes, goes red after 30, and keeps the record', async ({
   page,
 }) => {
   await addTheTeam(page)
-  await page.getByRole('link', { name: 'Batches' }).click()
+  await page.getByRole('link', { name: 'Floor' }).click()
   // The team lead does not run batches.
-  await expect(page.getByRole('button', { name: /Start timer for/ })).toHaveCount(2)
-  await expect(page.getByRole('button', { name: 'Start timer for Lead' })).toHaveCount(0)
-
+  await expect(page.locator('.fx-tile')).toHaveCount(2)
+  await expect(tileOf(page, 'Lead')).toHaveCount(0)
   await page.clock.install()
-  await page.getByRole('button', { name: 'Start timer for Ren' }).click()
-  const clock = page.getByRole('timer')
+  await choose(page, 'Ren', 'Start timer')
+  const ren = tileOf(page, 'Ren')
+  const clock = ren.locator('.fx-tile__clock')
   await expect(clock).toHaveText('0:00')
   await expect(page.getByText('1 timing')).toBeVisible()
-
   await page.clock.runFor('24:00')
   await expect(clock).toHaveText('24:00')
-  await expect(page.getByText('Check', { exact: true })).toHaveCount(0)
-
+  await expect(ren).toHaveAttribute('data-status', 'ok')
   await page.clock.runFor('01:00')
   await expect(clock).toHaveText('25:00')
-  await expect(page.getByText('Check', { exact: true })).toBeVisible()
-
+  await expect(ren).toHaveAttribute('data-status', 'watch')
   await page.clock.runFor('05:00')
   await expect(clock).toHaveText('30:00')
-  await expect(page.getByText('Over 30')).toHaveCount(0) // exactly 30:00 is not over yet
+  await expect(ren).toHaveAttribute('data-status', 'watch') // exactly 30:00 is not over yet
   await page.clock.runFor('00:02')
   await expect(clock).toHaveText('30:02')
-  await expect(page.getByText('Over 30')).toBeVisible()
+  await expect(ren).toHaveAttribute('data-status', 'over')
+  // Color does the warning: no words are added to the tile.
+  await expect(ren).toHaveText('Ren 30:02')
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-
-  await page.getByRole('button', { name: 'Stop timer for Ren' }).click()
+  await ren.click()
   await expect(page.getByText('Stopped Ren at 30:02')).toBeVisible()
-  await expect(page.getByText(/^0 timing/)).toBeVisible()
-  await expect(page.getByText('1 done, last 30:02')).toBeVisible()
-
+  await expect(page.getByText(/^0 timing, 1 done/)).toBeVisible()
   // Undo puts it back, still counting from the original start.
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByRole('timer')).toBeVisible()
+  await expect(ren.locator('.fx-tile__clock')).toBeVisible()
 })
-
 test('timers keep their place across a reload', async ({ page }) => {
   await addTheTeam(page, OTHER_DAY)
-  await page.getByRole('link', { name: 'Batches' }).click()
-  await page.getByRole('button', { name: 'Start timer for Sam' }).click()
-  await expect(page.getByRole('timer')).toBeVisible()
+  await page.getByRole('link', { name: 'Floor' }).click()
+  await choose(page, 'Sam', 'Start timer')
+  const clock = tileOf(page, 'Sam').locator('.fx-tile__clock')
+  await expect(clock).toBeVisible()
   await page.waitForTimeout(2200)
-  await page.goto(`/batches?day=${OTHER_DAY}`)
-  await expect(page.getByRole('timer')).not.toHaveText('0:00')
-  await expect(page.getByRole('timer')).not.toHaveText('0:01')
+  await page.goto(`/floor?day=${OTHER_DAY}`)
+  await expect(clock).not.toHaveText('0:00')
+  await expect(clock).not.toHaveText('0:01')
 })
-
 test('today, shows who is on shift now, keeps the rest one tap away, and adds a last-minute team member', async ({
   page,
 }) => {
@@ -144,16 +138,14 @@ test('today, shows who is on shift now, keeps the rest one tap away, and adds a 
   await page.getByRole('button', { name: 'Read the grid' }).click()
   await page.getByRole('button', { name: /^Add 3 to / }).click()
   await expect(page.getByRole('button').filter({ hasText: 'Lee' })).toBeVisible()
-  await page.getByRole('link', { name: 'Batches' }).click()
-
+  await page.getByRole('link', { name: 'Floor' }).click()
   // Ren is on shift; Lee starts at 2:00p, so is not listed until asked for.
-  await expect(page.getByRole('heading', { name: 'On shift now' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Start timer for Ren' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Start timer for Lee' })).toHaveCount(0)
+  await expect(tileOf(page, 'Ren')).toBeVisible()
+  await expect(tileOf(page, 'Lee')).toHaveCount(0)
   await page.getByRole('button', { name: 'Show 1 not on shift now' }).click()
-  await expect(page.getByText('2:00p to 10:30p')).toBeVisible()
+  await expect(tileOf(page, 'Lee')).toBeVisible()
   // Someone who comes in early can still be timed.
-  await page.getByRole('button', { name: 'Start timer for Lee' }).click()
+  await choose(page, 'Lee', 'Start timer')
   await expect(page.getByText('2 timing').or(page.getByText('1 timing'))).toBeVisible()
 
   // Support from another work center, or a pickup shift, is added on the spot, starting now.
@@ -168,23 +160,20 @@ test('today, shows who is on shift now, keeps the rest one tap away, and adds a 
   await sheet.getByRole('button', { name: 'Add Pickup, Jo' }).click()
   await expect(page.getByText('Added Pickup, Jo to the day')).toBeVisible()
   // Their shift starts now, and they can be timed straight away.
-  await expect(page.getByRole('button', { name: 'Start timer for Jo' })).toBeVisible()
+  await expect(tileOf(page, 'Jo')).toBeVisible()
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // At 2:30p Ren's shift ends, and Ren moves to the others without anyone touching the screen.
-  await expect(page.getByRole('button', { name: 'Start timer for Ren' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /not on shift now|Hide the others/ })).toHaveCount(
-    0,
-  )
+  await expect(tileOf(page, 'Ren')).toBeVisible()
   await page.clock.runFor('07:30:00')
   await expect(page.getByRole('button', { name: 'Hide the others' })).toBeVisible()
   await page.getByRole('button', { name: 'Hide the others' }).click()
-  await expect(page.getByRole('button', { name: 'Start timer for Ren' })).toHaveCount(0)
+  await expect(tileOf(page, 'Ren')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Show 1 not on shift now' })).toBeVisible()
 })
 
-test('grid view: names only until timed, three across, stable places, colors at 25 and 30, tap to start and stop, hold to adjust', async ({
+test('the floor: names only until timed, three across, stable places, colors at 25 and 30, tap to start and stop, hold to adjust', async ({
   page,
 }) => {
   const today = '2031-05-09'
@@ -216,14 +205,8 @@ test('grid view: names only until timed, three across, stable places, colors at 
   await page.getByRole('button', { name: 'Read the grid' }).click()
   await page.getByRole('button', { name: /^Add 6 to / }).click()
   await expect(page.getByRole('button').filter({ hasText: 'Uma' })).toBeVisible()
-  await page.getByRole('link', { name: 'Batches' }).click()
-
-  // The choice is a toggle, and it is remembered.
-  await page.getByRole('radio', { name: 'Grid' }).click()
-  const tile = (name: string) =>
-    page
-      .locator('.fx-tile')
-      .filter({ has: page.locator('.fx-tile__name', { hasText: new RegExp(`^${name}$`) }) })
+  await page.getByRole('link', { name: 'Floor' }).click()
+  const tile = (name: string) => tileOf(page, name)
   await expect(tile('Ren')).toHaveText('Ren')
   await expect(tile('Lee')).toHaveCount(0)
   await expect(tile('Boss')).toHaveCount(0)
@@ -243,6 +226,7 @@ test('grid view: names only until timed, three across, stable places, colors at 
 
   // Tap to start. Nobody moves.
   await tile('Ren').click()
+  await page.getByRole('menuitem', { name: 'Start timer' }).click()
   await expect(page.getByText('Started Ren')).toBeVisible()
   await expect(tile('Ren')).toContainText('0:00')
   const after = await Promise.all(['Sam', 'Tia', 'Uma'].map((n) => tile(n).boundingBox()))
@@ -255,10 +239,9 @@ test('grid view: names only until timed, three across, stable places, colors at 
   await page.clock.runFor('25:00')
   await expect(tile('Ren')).toContainText('25:00')
   await expect(tile('Ren')).toHaveAttribute('data-status', 'watch')
-  await expect(tile('Ren')).toContainText('Check')
+  await expect(tile('Ren')).toHaveText('Ren 25:00')
   await page.clock.runFor('05:02')
   await expect(tile('Ren')).toHaveAttribute('data-status', 'over')
-  await expect(tile('Ren')).toContainText('Over 30')
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
@@ -278,10 +261,6 @@ test('grid view: names only until timed, three across, stable places, colors at 
   await tile('Ren').click()
   await expect(page.getByText(/Stopped Ren at 31:/)).toBeVisible()
   await expect(tile('Ren')).toHaveText('Ren')
-
-  // The choice sticks when the screen is opened again.
-  await page.goto(`/batches?day=${today}`)
-  await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
 })
 
 test('adding by name offers people you have added before, and keeps their record', async ({
@@ -334,7 +313,7 @@ test('adding by name offers people you have added before, and keeps their record
   }
 
   // On the second day, Mo is a regular who is not on today's grid.
-  await page.getByRole('link', { name: 'Batches' }).click()
+  await page.getByRole('link', { name: 'Floor' }).click()
   await page.getByRole('button', { name: 'Add team member' }).click()
   const sheet = page.getByRole('dialog', { name: 'Add team member' })
   await sheet.getByLabel('Name').fill('keal')
@@ -376,7 +355,7 @@ test('typing the name of someone known adds them, not a second copy', async ({ p
     await expect(page.getByRole('button').filter({ hasText: /^(Ren|Lani)/ })).toBeVisible()
   }
   // Ren is on the first day. On the second, type Ren's grid name exactly.
-  await page.getByRole('link', { name: 'Batches' }).click()
+  await page.getByRole('link', { name: 'Floor' }).click()
   await page.getByRole('button', { name: 'Add team member' }).click()
   await page.getByRole('dialog', { name: 'Add team member' }).getByLabel('Name').fill('alva, ren')
   await page.getByRole('button', { name: 'Add alva, ren' }).click()
@@ -389,23 +368,21 @@ test('the batch log shows every batch per person with its length and times, and 
 }) => {
   const day = '2031-05-27'
   await addTheTeam(page, day)
-  await page.getByRole('link', { name: 'Batches' }).click()
-  await expect(page.getByRole('heading', { name: 'Batch log' })).toHaveCount(0)
-
+  await page.getByRole('link', { name: 'Floor' }).click()
   await page.clock.install()
-  const ren = () => page.getByRole('button', { name: /Start timer for Ren|Stop timer for Ren/ })
   // First batch: 27 minutes. Second: 31 minutes.
-  await ren().click()
+  await choose(page, 'Ren', 'Start timer')
   await page.clock.runFor('27:00')
-  await ren().click()
-  await page.getByRole('button', { name: 'Start timer for Ren' }).click()
+  await tileOf(page, 'Ren').click()
+  await expect(tileOf(page, 'Ren').locator('.fx-tile__clock')).toHaveCount(0)
+  await choose(page, 'Ren', 'Start timer')
   await page.clock.runFor('31:00')
-  await page.getByRole('button', { name: 'Stop timer for Ren' }).click()
-
-  await expect(page.getByRole('heading', { name: 'Batch log' })).toBeVisible()
-  await expect(page.getByText(/2 batches finished, average 29:\d\d, 1 over 30/)).toBeVisible()
-  await expect(page.getByText(/2 done, average 29:\d\d/)).toBeVisible()
-  const block = (text: RegExp) => page.locator('.fx-log__block').filter({ hasText: text })
+  await tileOf(page, 'Ren').click()
+  await page.getByRole('button', { name: 'Log' }).click()
+  const log = page.getByRole('dialog', { name: 'Log' })
+  await expect(log.getByRole('heading', { name: 'Batch log' })).toBeVisible()
+  await expect(log.getByText(/2 batches finished, average 29:\d\d, 1 over 30/)).toBeVisible()
+  const block = (text: RegExp) => log.locator('.fx-log__block').filter({ hasText: text })
   const first = block(/^27:/)
   const second = block(/^31:/)
   await expect(first).toBeVisible()
@@ -415,15 +392,13 @@ test('the batch log shows every batch per person with its length and times, and 
   await expect(second).toContainText('Over 30')
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-
   // Stop was late on the second: fix its length.
   await second.click()
   const sheet = page.getByRole('dialog', { name: 'Ren, batch 2' })
   for (let i = 0; i < 5; i++) await sheet.getByRole('button', { name: 'Decrease Minutes' }).click()
   await sheet.getByRole('button', { name: 'Save' }).click()
   await expect(block(/^26:00/)).toBeVisible()
-  await expect(page.getByText(/1 over 30/)).toHaveCount(0)
-
+  await expect(log.getByText(/1 over 30/)).toHaveCount(0)
   // Delete one, and take it back.
   await first.click()
   await page
@@ -431,7 +406,7 @@ test('the batch log shows every batch per person with its length and times, and 
     .getByRole('button', { name: 'Delete batch' })
     .click()
   await expect(page.getByText('Deleted a batch for Ren')).toBeVisible()
-  await expect(page.getByText(/1 batch finished/)).toBeVisible()
+  await expect(log.getByText(/1 batch finished/)).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByText(/2 batches finished/)).toBeVisible()
+  await expect(log.getByText(/2 batches finished/)).toBeVisible()
 })

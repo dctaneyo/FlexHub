@@ -85,18 +85,15 @@ test('a break that was missed earlier can be marked taken without sending them o
   await expect(page.getByRole('button', { name: 'Ren break taken' })).toHaveCount(0)
 })
 
-test('Batches opens on the grid, with the day’s count up top and a quiet start', async ({
-  page,
-}) => {
-  await page.addInitScript(() => localStorage.removeItem('flexhub.batchView'))
+test('the Floor opens with the day’s count up top and a quiet start', async ({ page }) => {
   await today(page, '2031-11-11', ['9921', '9922', '9923'])
-  await page.getByRole('link', { name: /^Batches/ }).click()
-  await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
+  await page.getByRole('link', { name: /^Floor/ }).click()
   const heading = page.getByRole('heading', { level: 2 }).first()
   await expect(heading).toHaveText('0 timing, 0 done')
 
   const sam = page.locator('.fx-tile').filter({ hasText: /^Sam/ })
   await sam.click()
+  await page.getByRole('menuitem', { name: 'Start timer' }).click()
   await expect(heading).toHaveText('1 timing, 0 done')
   await expect(page.getByText('Started Sam')).toBeVisible()
   // The tile already shows it started, so the note does not hang around.

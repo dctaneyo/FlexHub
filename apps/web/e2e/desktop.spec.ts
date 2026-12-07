@@ -98,29 +98,24 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
-  // Batches: a grid of six or more across, and the log beside it.
-  await page.getByRole('link', { name: 'Batches' }).click()
-  await page.getByRole('radio', { name: 'Grid' }).click()
+  // Floor: a grid of six or more across, and the log one tap away.
+  await page.getByRole('link', { name: 'Floor' }).click()
   const tiles = await page
     .locator('.fx-tile')
     .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)))
   expect(tiles.filter((y) => y === tiles[0]).length).toBeGreaterThanOrEqual(6)
+  // The grid takes the whole width.
+  const gridBox = await box(page, '.fx-batches')
+  expect(gridBox.width).toBeGreaterThan(800)
+  await noSidewaysScroll(page)
   await page.locator('.fx-tile').first().click()
+  await page.getByRole('menuitem', { name: 'Start timer' }).click()
+  await expect(page.locator('.fx-tile__clock')).toHaveCount(1)
+  await page.locator('.fx-tile__clock').click()
+  await expect(page.locator('.fx-tile__clock')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Log' }).click()
   await expect(page.getByRole('heading', { name: 'Batch log' })).toBeVisible()
-  // The grid takes the whole width, and the log goes under it.
-  const gridBox = await box(page, '.fx-batches__main')
-  const logBox = await box(page, '.fx-batches__aside')
-  expect(gridBox.width).toBeGreaterThan(1000)
-  expect(logBox.y).toBeGreaterThanOrEqual(gridBox.y + gridBox.height)
-  await noSidewaysScroll(page)
-  await page.getByRole('radio', { name: 'List' }).click()
-  await expect(page.getByRole('button', { name: 'Stop timer for Kai' })).toBeVisible()
-  // The list is narrow, so the log sits beside it.
-  const listBox = await box(page, '.fx-batches__main')
-  const besideLog = await box(page, '.fx-batches__aside')
-  expect(besideLog.x).toBeGreaterThanOrEqual(listBox.x + listBox.width)
-  expect(besideLog.y - listBox.y).toBeLessThan(120)
-  await noSidewaysScroll(page)
+  await page.getByRole('button', { name: 'Close' }).click()
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 

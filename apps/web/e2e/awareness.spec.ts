@@ -66,24 +66,23 @@ test('tabs say what needs you, and who is away is visible on both screens', asyn
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
-  // On Batches, Ren's tile says so, so nobody times a batch for someone on break.
-  await page.getByRole('link', { name: /^Batches/ }).click()
-  await page.getByRole('radio', { name: 'Grid' }).click()
+  // On the Floor, Ren's tile says so, so nobody times a batch for someone on break.
+  await page.getByRole('link', { name: /^Floor/ }).click()
   const tile = (name: string) =>
     page
       .locator('.fx-tile')
       .filter({ has: page.locator('.fx-tile__name', { hasText: new RegExp(`^${name}$`) }) })
-  await expect(tile('Ren')).toContainText('On break')
+  await expect(tile('Ren')).toContainText('On break, back')
   await expect(tile('Sam')).not.toContainText('On break')
-
-  // A long timer shows on the Batches tab from anywhere.
+  // A long timer shows on the Floor tab from anywhere.
   await tile('Sam').click()
+  await page.getByRole('menuitem', { name: 'Start timer' }).click()
   await page.clock.runFor('26:00')
-  const batches = page.getByRole('link', { name: /^Batches/ })
+  const batches = page.getByRole('link', { name: /^Floor/ })
   await expect(batches).toContainText('getting long')
   await page.getByRole('link', { name: /^Notes/ }).click()
   await expect(batches).toContainText('getting long')
-  await page.getByRole('link', { name: /^Batches/ }).click()
+  await page.getByRole('link', { name: /^Floor/ }).click()
   await page.clock.runFor('05:00')
   await expect(batches).toContainText('over the limit')
   await page.waitForFunction(() => document.getAnimations().length === 0)

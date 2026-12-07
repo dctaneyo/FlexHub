@@ -19,8 +19,8 @@ export interface Tab {
 
 /** The four screens, in the order they appear in the navigation. */
 export const TABS: readonly Tab[] = [
+  { path: '/floor', label: 'Floor', icon: 'batches' },
   { path: '/schedule', label: 'Schedule', icon: 'schedule' },
-  { path: '/batches', label: 'Batches', icon: 'batches' },
   { path: '/notes', label: 'Notes', icon: 'notes' },
   { path: '/team', label: 'Team', icon: 'team' },
 ]

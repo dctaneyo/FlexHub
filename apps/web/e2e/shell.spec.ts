@@ -56,7 +56,7 @@ async function ready(page: Page, path = '/schedule') {
   await page.evaluate(() => document.fonts.ready)
 }
 
-const tabs = ['Schedule', 'Batches', 'Notes', 'Team']
+const tabs = ['Floor', 'Schedule', 'Notes', 'Team']
 
 test.describe('navigation layout', () => {
   test('is a bar at the bottom of a phone and a rail beside the content on a tablet or desktop', async ({
@@ -253,10 +253,10 @@ test.describe('moving between screens', () => {
   test('the browser back button returns to the previous screen', async ({ page }) => {
     await ready(page)
     const nav = page.getByRole('navigation', { name: 'Main' })
-    await nav.getByRole('link', { name: 'Batches' }).click()
+    await nav.getByRole('link', { name: 'Floor' }).click()
     await nav.getByRole('link', { name: 'Team' }).click()
     await page.goBack()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Batches')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Floor')
     await page.goBack()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Schedule')
   })
@@ -267,10 +267,15 @@ test.describe('moving between screens', () => {
     await expect(page.getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page')
   })
 
-  test('the bare address opens the schedule', async ({ page }) => {
+  test('the bare address opens the floor', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Schedule')
-    expect(new URL(page.url()).pathname).toBe('/schedule')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Floor')
+    expect(new URL(page.url()).pathname).toBe('/floor')
+  })
+  test('an old Batches link still lands on the floor', async ({ page }) => {
+    await page.goto('/batches')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Floor')
+    expect(new URL(page.url()).pathname).toBe('/floor')
   })
 
   test('an unknown address says so and offers a way back', async ({ page }) => {

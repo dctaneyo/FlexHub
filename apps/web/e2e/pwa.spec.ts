@@ -29,7 +29,7 @@ test.describe('installability', () => {
     expect(manifest).toMatchObject({
       name: 'FlexHub',
       short_name: 'FlexHub',
-      start_url: '/schedule',
+      start_url: '/floor',
       scope: '/',
       display: 'standalone',
     })
@@ -123,7 +123,7 @@ test.describe('working without a connection', () => {
     await offline(context, true)
     try {
       await expect(page.getByRole('banner').getByRole('status')).toHaveText(/Offline/)
-      for (const label of ['Batches', 'Notes', 'Team', 'Schedule']) {
+      for (const label of ['Floor', 'Notes', 'Team', 'Schedule']) {
         await page
           .getByRole('navigation', { name: 'Main' })
           .getByRole('link', { name: label })

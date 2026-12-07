@@ -64,7 +64,29 @@ export async function markTaken(id: string, now = Date.now()): Promise<void> {
   await (await engine()).update('scheduleEntries', id, { takenAt: now })
 }
 export async function markNotTaken(id: string): Promise<void> {
-  await (await engine()).update('scheduleEntries', id, { takenAt: null })
+  await (await engine()).update('scheduleEntries', id, { takenAt: null, returnedAt: null })
+}
+/**
+ * A break or meal that already happened: taken at its planned time and over, so they never show
+ * as away, even if it is only a few minutes past the planned time now.
+ */
+export async function markTakenEarlier(
+  entry: { id: string; startMin: number; lengthMin: number },
+  at: number,
+  now = Date.now(),
+): Promise<void> {
+  const took = Math.min(at, now)
+  await (await engine()).update('scheduleEntries', entry.id, {
+    takenAt: took,
+    returnedAt: Math.min(now, took + entry.lengthMin * 60_000),
+  })
+}
+/** They are back from a break or meal; until this, they count as away for its planned length. */
+export async function markReturned(id: string, now = Date.now()): Promise<void> {
+  await (await engine()).update('scheduleEntries', id, { returnedAt: now })
+}
+export async function markNotReturned(id: string): Promise<void> {
+  await (await engine()).update('scheduleEntries', id, { returnedAt: null })
 }
 
 const entryFields = (dayId: string, p: PlannedEntry) => ({

@@ -32,7 +32,7 @@ export default defineConfig({
         description:
           'Break and meal schedule, batch timers and notes for fulfillment team leaders.',
         lang: 'en',
-        start_url: '/schedule',
+        start_url: '/floor',
         scope: '/',
         display: 'standalone',
         orientation: 'any',

@@ -4,6 +4,7 @@ import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
 import type { Member } from '../team/roster'
+import type { FloorInfo } from './floor'
 import { useLimits } from './limits'
 import { formatElapsed, statusOf, statusWord } from './timer'
 
@@ -17,20 +18,23 @@ export interface RunningInfo {
 
 const HOLD_MS = 500
 
-/** One team member. A name alone until a timer runs; then the clock, tinted as it gets long. */
+/**
+ * One team member: the name, and what matters about them. A running timer shows its clock, tinted
+ * amber and then red as it gets long. Otherwise a single line says what is coming, or nothing.
+ */
 function Tile({
   member,
   running,
-  away,
-  onStart,
+  info,
+  onOpen,
   onStop,
   onHold,
 }: {
   member: Member
   running: RunningInfo | undefined
-  /** What they are away on right now, if anything: shown so nobody times a batch for them. */
-  away?: 'break' | 'meal'
-  onStart: () => void
+  info: FloorInfo | undefined
+  /** Someone with no timer running: open what can be done for them. */
+  onOpen: (anchor: HTMLButtonElement) => void
   onStop: () => void
   onHold: () => void
 }) {
@@ -51,79 +55,77 @@ function Tile({
   }
   const limits = useLimits()
   const status = running ? statusOf(running.ms, limits) : null
+  const line = info?.line ?? null
+  // An idle tile whose break or meal is due is tinted; a running one is tinted by its clock alone.
+  const tint = status ?? (line?.kind === 'due' ? 'watch' : null)
+  const sayStatus = status ? statusWord(status, limits) : ''
   return (
     <button
       type="button"
       className="fx-tile"
       data-running={running ? 'true' : undefined}
-      data-away={!running && away ? away : undefined}
-      data-status={status ?? undefined}
+      data-away={!running && line?.kind === 'away' ? 'true' : undefined}
+      data-status={tint ?? undefined}
       // The name starts with what is shown, so saying what you see (for voice control) works.
       aria-label={
         running
-          ? `${member.name} ${formatElapsed(running.ms)} ${status ? statusWord(status, limits) : ''}. Stop timer`.replace(
-              /\s+\./,
-              '.',
-            )
-          : away
-            ? `${member.name} On ${away}. Start timer`
-            : `${member.name}. Start timer`
+          ? `${member.name} ${formatElapsed(running.ms)}${line ? ` ${line.text}` : ''}${sayStatus ? `. ${sayStatus}` : ''}. Stop timer`
+          : `${member.name}${line ? ` ${line.text}` : ''}. Choose an action`
       }
       onPointerDown={down}
       onPointerUp={clear}
       onPointerCancel={clear}
       onContextMenu={(e) => running && e.preventDefault()}
-      onClick={() => {
+      onClick={(event) => {
         // A press-and-hold has already opened the sheet; the lift of the finger is not a tap.
         if (held.current) {
           held.current = false
           return
         }
         if (running) onStop()
-        else onStart()
+        else onOpen(event.currentTarget)
       }}
     >
       <span className="fx-tile__name">{member.name}</span>
-      {!running && away ? (
-        <>
-          {' '}
-          <span className="fx-tile__word">On {away}</span>
-        </>
-      ) : null}
       {running ? (
         <>
           {' '}
           <span className="fx-tile__clock" aria-hidden="true">
             {formatElapsed(running.ms)}
-          </span>{' '}
+          </span>
+        </>
+      ) : null}
+      {line ? (
+        <>
+          {' '}
           <span className="fx-tile__word" aria-hidden="true">
-            {status ? statusWord(status, limits) : ''}
+            {line.text}
           </span>
         </>
       ) : null}
     </button>
   )
 }
-
 export interface GridViewProps {
   /** Who is shown, in a fixed order so a tile stays where the thumb expects it. */
   tiles: readonly Member[]
   /** The rest of the team, one tap away. */
   others: readonly Member[]
   running: ReadonlyMap<string, RunningInfo>
-  /** Who is on a break or meal now, by shift. */
-  away: ReadonlyMap<string, 'break' | 'meal'>
+  /** What each tile says besides the name, by shift. */
+  info: ReadonlyMap<string, FloorInfo>
   showOthers: boolean
   onToggleOthers: () => void
   onAdd: () => void
-  onStart: (member: Member) => void
+  /** Tapped a name with no timer running; `anchor` is the tile, for the menu to open beside. */
+  onOpen: (member: Member, anchor: HTMLButtonElement) => void
   onStop: (info: RunningInfo) => void
   onEarlier: (info: RunningInfo) => void
   onLater: (info: RunningInfo) => void
   onDiscard: (info: RunningInfo) => void
 }
 
-/** Everyone at once: tap a name to start their timer, tap again to stop it. */
+/** Everyone at once: tap a name to choose what to do, tap a running timer to stop it. */
 export function GridView(props: GridViewProps) {
   const [adjusting, setAdjusting] = useState<string | null>(null)
   const info = adjusting ? props.running.get(adjusting) : undefined
@@ -134,8 +136,8 @@ export function GridView(props: GridViewProps) {
           key={m.id}
           member={m}
           running={props.running.get(m.id)}
-          away={props.away.get(m.id)}
-          onStart={() => props.onStart(m)}
+          info={props.info.get(m.id)}
+          onOpen={(anchor) => props.onOpen(m, anchor)}
           onStop={() => {
             const r = props.running.get(m.id)
             if (r) props.onStop(r)
@@ -153,7 +155,7 @@ export function GridView(props: GridViewProps) {
         grid(props.tiles)
       )}
       <Text tone="graphite" variant="label">
-        Tap a name to start or stop. Press and hold a running timer to change it.
+        Tap a name for actions. Hold a running timer to change it.
       </Text>
       <div className="fx-batches__more">
         <Button icon="plus" onClick={props.onAdd}>

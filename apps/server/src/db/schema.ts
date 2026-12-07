@@ -171,6 +171,8 @@ export const scheduleEntries = pgTable(
     locked: boolean('locked').notNull().default(false),
     /** When the break or meal was actually started, in epoch milliseconds. Null until it is. */
     takenAt: bigint('taken_at', { mode: 'number' }),
+    /** When they came back from it, in epoch milliseconds. Null until recorded. */
+    returnedAt: bigint('returned_at', { mode: 'number' }),
     /** Why it landed here, for example "during spike, no other slot". */
     reason: text('reason'),
   },
