@@ -49,7 +49,7 @@ export function DueView({ due, onTaken }: { due: DueNow; onTaken: (item: DueItem
       ) : null}
       {due.due.length > 0 ? (
         <section aria-labelledby="due-now-h">
-          <Text as="h3" variant="title3" id="due-now-h">
+          <Text as="h2" variant="title3" id="due-now-h">
             Due now ({due.due.length})
           </Text>
           <ul className="fx-due__list">{due.due.map(row)}</ul>
@@ -57,7 +57,7 @@ export function DueView({ due, onTaken }: { due: DueNow; onTaken: (item: DueItem
       ) : null}
       {due.soon.length > 0 ? (
         <section aria-labelledby="due-soon-h">
-          <Text as="h3" variant="title3" id="due-soon-h">
+          <Text as="h2" variant="title3" id="due-soon-h">
             Next 30 minutes ({due.soon.length})
           </Text>
           <ul className="fx-due__list">{due.soon.map(row)}</ul>

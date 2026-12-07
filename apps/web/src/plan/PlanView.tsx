@@ -118,7 +118,7 @@ export function PlanView({ data, onForecast }: PlanViewProps) {
         </Text>
       ) : null}
 
-      <Text as="h3" variant="title3">
+      <Text as="h2" variant="title3">
         Daily Plan, {formatPlanDate(data.date)}
       </Text>
       <table className="fx-plan__table">

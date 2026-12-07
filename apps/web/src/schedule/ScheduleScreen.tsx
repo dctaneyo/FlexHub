@@ -6,6 +6,7 @@ import { Button } from '../design/Button'
 import { todayIso } from '../design/date'
 import { Rule } from '../design/Rule'
 import { Segmented } from '../design/Segmented'
+import { Sheet } from '../design/Sheet'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
@@ -76,6 +77,7 @@ export function ScheduleScreen() {
   const [target, setTarget] = useState<EntryTarget | null>(null)
   const [spikeEdit, setSpikeEdit] = useState<SpikeRow | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
+  const [spikesOpen, setSpikesOpen] = useState(false)
 
   const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
   const spikes = useMemo(() => spikesFor(dayId, spikeRows.rows), [dayId, spikeRows.rows])
@@ -139,80 +141,58 @@ export function ScheduleScreen() {
           />
         ) : (
           <>
-            <section className="fx-schedule__section" aria-labelledby="spikes-h">
-              <div className="fx-schedule__head">
-                <Text as="h2" variant="title3" id="spikes-h">
-                  Spikes
-                </Text>
-                <Button icon="plus" onClick={() => setSpikeEdit('new')}>
-                  Add spike
-                </Button>
-              </div>
-              {spikes.length === 0 ? (
-                <Text tone="graphite">
-                  None. Add the times that need extra help, so breaks stay out of them.
-                </Text>
-              ) : (
-                <SpikeList spikes={spikes} onOpen={setSpikeEdit} />
-              )}
-            </section>
-
-            <div className="fx-schedule__section">
-              <div className="fx-schedule__head">
-                <Text as="h2" variant="title3" id="plan-h">
-                  {shown.length === 0
-                    ? 'Breaks and meals'
-                    : `${most.breaks} on break, ${most.meals} on meal at most`}
-                </Text>
-                <Button
-                  variant="primary"
-                  disabled={busy || planned === 0}
-                  onClick={() => void build()}
-                >
-                  {shown.length === 0 ? 'Build schedule' : 'Rebuild'}
-                </Button>
-              </div>
-              {shown.length === 0 ? (
-                <Text tone="graphite">
-                  {planned === 0
-                    ? 'Nobody on this day needs a schedule.'
-                    : `${planned} team ${planned === 1 ? 'member needs' : 'members need'} a break or meal.`}
-                </Text>
-              ) : missing > 0 || stale > 0 ? (
-                <Text role="status" className="fx-schedule__warning">
-                  {missing > 0
-                    ? `${missing} ${missing === 1 ? 'person has' : 'people have'} no break or meal yet. `
-                    : ''}
-                  {stale > 0
-                    ? `${stale} ${stale === 1 ? 'break or meal no longer fits' : 'breaks and meals no longer fit'} the hours someone is working. `
-                    : ''}
-                  Rebuild to fix {missing + stale === 1 ? 'it' : 'them'}.
-                </Text>
-              ) : (
-                <Text tone="graphite">
-                  Tap a break or meal to move it. Moved ones stay put when you rebuild.
-                </Text>
-              )}
-              {shown.length > 0 ? (
-                <Segmented
-                  label="Schedule view"
-                  value={shownView}
-                  onChange={setView}
-                  fullWidth
-                  options={[
-                    ...(isToday ? [{ value: 'due' as const, label: 'Due' }] : []),
-                    { value: 'time' as const, label: 'By time' },
-                    { value: 'person' as const, label: 'By person' },
-                    { value: 'plan' as const, label: 'Plan' },
-                  ]}
-                />
-              ) : null}
+            {shown.length > 0 ? (
+              <Segmented
+                label="Schedule view"
+                value={shownView}
+                onChange={setView}
+                fullWidth
+                options={[
+                  ...(isToday ? [{ value: 'due' as const, label: 'Due' }] : []),
+                  { value: 'time' as const, label: 'By time' },
+                  { value: 'person' as const, label: 'By person' },
+                  { value: 'plan' as const, label: 'Plan' },
+                ]}
+              />
+            ) : null}
+            <div className="fx-schedule__tools">
+              <Button
+                variant={shown.length === 0 || missing + stale > 0 ? 'primary' : 'secondary'}
+                disabled={busy || planned === 0}
+                onClick={() => void build()}
+              >
+                {shown.length === 0 ? 'Build schedule' : 'Rebuild'}
+              </Button>
+              <Button onClick={() => setSpikesOpen(true)}>
+                {spikes.length === 0 ? 'Spikes' : `Spikes (${spikes.length})`}
+              </Button>
             </div>
+            {shown.length === 0 ? (
+              <Text tone="graphite">
+                {planned === 0
+                  ? 'Nobody on this day needs a schedule.'
+                  : `${planned} team ${planned === 1 ? 'member needs' : 'members need'} a break or meal.`}
+              </Text>
+            ) : missing > 0 || stale > 0 ? (
+              <Text role="status" className="fx-schedule__warning">
+                {missing > 0
+                  ? `${missing} ${missing === 1 ? 'person has' : 'people have'} no break or meal yet. `
+                  : ''}
+                {stale > 0
+                  ? `${stale} ${stale === 1 ? 'break or meal no longer fits' : 'breaks and meals no longer fit'} the hours someone is working. `
+                  : ''}
+                Rebuild to fix {missing + stale === 1 ? 'it' : 'them'}.
+              </Text>
+            ) : (
+              <Text tone="graphite" variant="label" data>
+                At most {most.breaks} on break and {most.meals} on meal at once
+              </Text>
+            )}
           </>
         )}
       </div>
       {ready && members.length > 0 && shown.length > 0 ? (
-        <section className="fx-schedule__main" aria-labelledby="plan-h">
+        <section className="fx-schedule__main" aria-label="Schedule">
           {shownView === 'due' && due ? (
             <DueView
               due={due}
@@ -246,6 +226,26 @@ export function ScheduleScreen() {
         </section>
       ) : null}
 
+      {spikesOpen ? (
+        <Sheet
+          open
+          title="Spikes"
+          onClose={() => setSpikesOpen(false)}
+          footer={
+            <Button variant="primary" icon="plus" onClick={() => setSpikeEdit('new')}>
+              Add spike
+            </Button>
+          }
+        >
+          {spikes.length === 0 ? (
+            <Text tone="graphite">
+              None. Add the times that need extra help, so breaks stay out of them.
+            </Text>
+          ) : (
+            <SpikeList spikes={spikes} onOpen={setSpikeEdit} />
+          )}
+        </Sheet>
+      ) : null}
       {spikeEdit ? (
         <SpikeSheet
           key={spikeEdit === 'new' ? 'new' : spikeEdit.id}

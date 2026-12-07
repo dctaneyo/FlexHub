@@ -63,7 +63,7 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await expect(page.getByText('4 team members need a break or meal.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Build schedule' }).click()
-  await expect(page.getByText(/\d on break, \d on meal at most/)).toBeVisible()
+  await expect(page.getByText(/At most \d on break and \d on meal at once/)).toBeVisible()
   await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(4)
   await expect(rowsOf(page, 'Meal, 30 min')).toHaveCount(3)
 
@@ -78,6 +78,7 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await page.getByRole('radio', { name: 'By time' }).click()
 
   // A spike at 8:00 is avoided on a rebuild.
+  await page.getByRole('button', { name: 'Spikes' }).click()
   await page.getByRole('button', { name: 'Add spike' }).click()
   await page.getByRole('button', { name: 'Starts' }).click()
   await page.getByRole('button', { name: 'Back 1 hour' }).click()
@@ -85,6 +86,8 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await page.getByRole('button', { name: 'Set time' }).click()
   await page.getByRole('button', { name: 'Save spike' }).click()
   await expect(rowsOf(page, 'more needed')).toContainText('8:00a to 9:00a')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('button', { name: 'Spikes (1)' })).toBeVisible()
   await page.getByRole('button', { name: 'Rebuild' }).click()
   await expect(page.getByText('Schedule built.')).toBeVisible()
   await page.waitForFunction(() => document.getAnimations().length === 0)

@@ -11,6 +11,7 @@ import { AppShell } from './shell/AppShell'
 import { normalizePath, tabFor, useRouter } from './shell/router'
 import { NotFoundScreen } from './shell/screens'
 import { useSync, wipeLocalData } from './sync/runtime'
+import { useDayRollover } from './team/selectedDay'
 import { TeamScreen } from './team/TeamScreen'
 
 const screens: Record<string, () => React.ReactElement> = {
@@ -23,6 +24,7 @@ const screens: Record<string, () => React.ReactElement> = {
 export function App() {
   const { path, navigate } = useRouter()
   const { state, pending } = useSync()
+  useDayRollover()
   const signOut = useSignOut()
   const [asking, setAsking] = useState(false)
   const leave = async () => {

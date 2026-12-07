@@ -2,6 +2,7 @@ import { Button } from '../design/Button'
 import { DateField } from '../design/DateField'
 import { addDays, todayIso } from '../design/date'
 import { IconButton } from '../design/IconButton'
+import { Text } from '../design/Text'
 
 /** Moves between days. Shared by Team and Schedule: they always show the same day. */
 export function DayBar({ date, onChange }: { date: string; onChange: (date: string) => void }) {
@@ -23,9 +24,14 @@ export function DayBar({ date, onChange }: { date: string; onChange: (date: stri
         />
       </div>
       {date === todayIso() ? null : (
-        <Button variant="quiet" onClick={() => onChange(todayIso())}>
-          Back to today
-        </Button>
+        <div className="fx-daybanner" role="status">
+          <Text as="span" variant="label">
+            Not today
+          </Text>
+          <Button variant="primary" onClick={() => onChange(todayIso())}>
+            Back to today
+          </Button>
+        </div>
       )}
     </>
   )
