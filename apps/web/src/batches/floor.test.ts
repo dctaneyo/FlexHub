@@ -63,10 +63,32 @@ describe('floorInfo', () => {
     expect(floorInfo(member(), [meal, brk], h(8), at(8)).next?.id).toBe('b')
     expect(floorInfo(member(), [brk, meal], h(8), at(8)).next?.kind).toBe('break')
   })
+  it('asks about a break planned an hour or more ago, and moves on to the next one', () => {
+    const meal = entry('m', 'meal', h(11))
+    const info = floorInfo(member(), [brk, meal], h(10, 45), at(10, 45))
+    expect(info.missed.map((e) => e.id)).toEqual(['b'])
+    expect(info.next?.id).toBe('m')
+    expect(info.line).toEqual({ kind: 'soon', text: 'Meal soon @ 11:00a' })
+    expect(floorInfo(member(), [brk], h(10, 30), at(10, 30)).line).toEqual({
+      kind: 'missed',
+      text: 'Break missed?',
+    })
+    expect(floorInfo(member(), [brk], h(10, 29), at(10, 29)).line?.kind).toBe('due')
+  })
+  it('lets the end of the shift speak ahead of a missed break', () => {
+    expect(floorInfo(member(), [brk], h(14), at(14)).line?.kind).toBe('ends')
+  })
+  it('treats a skipped break as done', () => {
+    const skipped = entry('b', 'break', h(9, 30), { skippedAt: at(9, 40) })
+    const info = floorInfo(member(), [skipped], h(10), at(10))
+    expect(info.line).toBeNull()
+    expect(info.next).toBeNull()
+    expect(info.missed).toEqual([])
+  })
   it('skips what was already taken when finding the next', () => {
     const taken = entry('b', 'break', h(9, 30), { takenAt: at(9, 30) })
     const meal = entry('m', 'meal', h(11))
-    expect(floorInfo(member(), [taken, meal], h(12), at(12)).next?.id).toBe('m')
+    expect(floorInfo(member(), [taken, meal], h(11, 20), at(11, 20)).next?.id).toBe('m')
   })
   it('says who is out and when they are due back, until they are marked back', () => {
     const out = entry('b', 'break', h(9), { takenAt: at(9, 5) })

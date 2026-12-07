@@ -22,7 +22,16 @@ export function syncLabel(state: ConnectionState, pending: number): string {
  */
 export function SyncStatus({ state, pending = 0 }: SyncStatusProps) {
   return (
-    <span role="status" aria-live="polite" className="fx-sync" data-state={state}>
+    <span
+      role="status"
+      aria-live="polite"
+      className="fx-sync"
+      data-state={state}
+      // All is well: nothing to look at, but still announced to a screen reader.
+      data-quiet={
+        state !== 'offline' && state !== 'connecting' && pending === 0 ? 'true' : undefined
+      }
+    >
       {state === 'offline' ? <Icon name="offline" size="sm" /> : null}
       {syncLabel(state, pending)}
     </span>

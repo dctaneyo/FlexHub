@@ -1,6 +1,6 @@
 import { DEFAULT_RULES, type Rules } from '@flexhub/shared'
 import { type Member, working } from '../team/roster'
-import type { EntryRow } from './model'
+import { type EntryRow, isDone } from './model'
 
 export interface DueItem {
   entry: EntryRow
@@ -20,6 +20,8 @@ export interface DueNow {
 }
 
 const SOON_MIN = 30
+/** Planned this long ago and still not taken: no longer "due", more likely missed. */
+export const MISSED_MIN = 60
 
 /**
  * What needs doing about breaks and meals right now, for someone on the floor: who is due, who is
@@ -41,7 +43,7 @@ export function dueNow(
     const member = byId.get(entry.shiftId)
     if (!member || member.callOut || member.isTl) continue
     total++
-    if (entry.takenAt !== null) {
+    if (isDone(entry)) {
       taken++
       continue
     }
@@ -61,14 +63,6 @@ export function dueNow(
     a.entry.startMin - b.entry.startMin || a.member.name.localeCompare(b.member.name)
   return { due: due.sort(byTime), soon: soon.sort(byTime), taken, total }
 }
-
-/** How a late entry reads: "due now", "12 min late". */
-export const lateText = (lateBy: number): string =>
-  lateBy <= 0
-    ? 'due now'
-    : lateBy < 60
-      ? `${lateBy} min late`
-      : `${Math.floor(lateBy / 60)}h ${lateBy % 60} min late`
 
 export interface AwayItem {
   entry: EntryRow

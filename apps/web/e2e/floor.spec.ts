@@ -10,6 +10,7 @@ test.beforeEach(({ browserName }, testInfo) => {
 const ids = [
   { day: '2031-12-02', ids: ['9801', '9802', '9803'] },
   { day: '2031-12-03', ids: ['9811', '9812', '9813'] },
+  { day: '2031-12-04', ids: ['9821', '9822', '9823'] },
 ]
 const row = (gridName: string, employeeId: string) => ({
   group: 'FULFILLMENT',
@@ -22,7 +23,7 @@ const row = (gridName: string, employeeId: string) => ({
   endMin: 870,
 })
 /** Three people on 6:00a to 2:30p, 7:00 by the clock, with the day's breaks and meals built. */
-async function setup(page: Page, which: 0 | 1) {
+async function setup(page: Page, which: 0 | 1 | 2) {
   const { day, ids: who } = ids[which] as (typeof ids)[number]
   await page.clock.install({ time: new Date(2031, 11, 2 + which, 7, 0) })
   const rows = [
@@ -120,4 +121,34 @@ test('a break that was missed can be marked taken, and someone can be sent home 
   await expect(tile(page, who)).toContainText('Shift ends @')
   await page.clock.runFor('00:16:00')
   await expect(tile(page, who)).toHaveCount(0)
+})
+test('the menu shows the whole day, and a break missed an hour ago is asked about and can be skipped', async ({
+  page,
+}) => {
+  await setup(page, 2)
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  await page.clock.runFor('01:10:00')
+  const due = page.locator('.fx-tile', { hasText: 'Break due' }).first()
+  await expect(due).toBeVisible()
+  // Tapping a name shows their break, meal and when the shift ends, above the choices.
+  await due.click()
+  const day = page.getByRole('group', { name: /'s day$/ })
+  await expect(day).toContainText('Break')
+  await expect(day).toContainText('Meal')
+  await expect(day).toContainText('Shift ends')
+  await expect(day).toContainText('2:30p')
+  await page.keyboard.press('Escape')
+  // An hour later that break is no longer "due": the tile asks, and the menu can skip it.
+  await page.clock.runFor('01:00:00')
+  const asked = page.locator('.fx-tile', { hasText: 'Break missed?' }).first()
+  await expect(asked).toBeVisible()
+  const who = (await asked.locator('.fx-tile__name').textContent()) ?? ''
+  await expect(asked).not.toHaveAttribute('data-flag', 'due')
+  await asked.click()
+  await page.getByRole('menuitem', { name: 'More…' }).click()
+  await page.getByRole('menuitem', { name: 'Skip break' }).click()
+  await expect(page.getByText(`${who} break skipped`)).toBeVisible()
+  await expect(tile(page, who)).not.toContainText('Break missed?')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(tile(page, who)).toContainText('Break missed?')
 })

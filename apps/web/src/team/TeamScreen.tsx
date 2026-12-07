@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { minutesIntoDay } from '../batches/timer'
 import { Button } from '../design/Button'
+import { ConfirmDialog } from '../design/ConfirmDialog'
 import { formatLong, todayIso } from '../design/date'
 import { Menu } from '../design/Menu'
 import { Rule } from '../design/Rule'
+import { Switch } from '../design/Switch'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
@@ -11,6 +13,7 @@ import { formatTime } from '../design/time'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { applyImport, removeMember, restoreMember, saveMember, setSfs } from './actions'
+import { clearDay, type DayClear, describeClear, inspectDay, restoreDay } from './clearDay'
 import { importAvailable } from './import/api'
 import { ImportSheet } from './import/ImportSheet'
 import { MemberSheet } from './MemberSheet'
@@ -30,6 +33,8 @@ export function TeamScreen() {
   const [editing, setEditing] = useState<Member | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [clearing, setClearing] = useState<DayClear | null>(null)
+  const [alsoPeople, setAlsoPeople] = useState(true)
   const [canImport, setCanImport] = useState<boolean | null>(null)
   const { toast } = useToast()
 
@@ -40,6 +45,20 @@ export function TeamScreen() {
   const onDay = useMemo(() => new Set(members.map((m) => m.personId)), [members])
   const isToday = date === todayIso()
 
+  /** Starts the day over: everything on it goes, and Undo brings it all back. */
+  const confirmClear = async () => {
+    if (!clearing) return
+    const c = clearing
+    const withPeople = alsoPeople && c.people.length > 0
+    setClearing(null)
+    await clearDay(c, { people: withPeople })
+    toast({
+      message: `Cleared ${formatLong(date)}`,
+      duration: 8000,
+      actionLabel: 'Undo',
+      onAction: () => void restoreDay(c, { people: withPeople }),
+    })
+  }
   const remove = async (member: Member) => {
     setEditing(null)
     await removeMember(member.id)
@@ -142,6 +161,40 @@ export function TeamScreen() {
         </>
       )}
 
+      {members.length > 0 ? (
+        <div className="fx-team__danger">
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setAlsoPeople(true)
+              void inspectDay(date).then(setClearing)
+            }}
+          >
+            Clear this day…
+          </Button>
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={clearing !== null}
+        title={`Clear ${formatLong(date)}?`}
+        message={
+          clearing
+            ? `This removes ${describeClear(clearing)}. It starts the day over; nothing on other days changes.`
+            : ''
+        }
+        confirmLabel="Clear day"
+        destructive
+        onConfirm={() => void confirmClear()}
+        onCancel={() => setClearing(null)}
+      >
+        {clearing && clearing.people.length > 0 ? (
+          <Switch
+            label={`Also remove ${clearing.people.length === 1 ? '1 person' : `${clearing.people.length} people`} who ${clearing.people.length === 1 ? 'is' : 'are'} on no other day`}
+            checked={alsoPeople}
+            onChange={setAlsoPeople}
+          />
+        ) : null}
+      </ConfirmDialog>
       {importing ? (
         <ImportSheet
           date={date}

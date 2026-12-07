@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Member } from '../team/roster'
-import { awayNow, dueNow, lateText } from './due'
+import { awayNow, dueNow } from './due'
 import type { EntryRow } from './model'
 
 const member = (id: string, name: string, extra: Partial<Member> = {}): Member => ({
@@ -110,14 +110,6 @@ describe('dueNow', () => {
     const r = dueNow([late], [entry('1', 'c', 'meal', h(11))], h(12, 15))
     // Arrived at 8:00, so the latest start is 1:30p, not 12:30p.
     expect(r.due[0]?.mealDeadlineIn).toBe(75)
-  })
-})
-
-describe('lateText', () => {
-  it('reads plainly', () => {
-    expect(lateText(0)).toBe('due now')
-    expect(lateText(12)).toBe('12 min late')
-    expect(lateText(75)).toBe('1h 15 min late')
   })
 })
 

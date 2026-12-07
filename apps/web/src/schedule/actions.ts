@@ -81,6 +81,13 @@ export async function markTakenEarlier(
     returnedAt: Math.min(now, took + entry.lengthMin * 60_000),
   })
 }
+/** Not taken today: it stops showing as due. Undo with markNotSkipped. */
+export async function markSkipped(id: string, now = Date.now()): Promise<void> {
+  await (await engine()).update('scheduleEntries', id, { skippedAt: now })
+}
+export async function markNotSkipped(id: string): Promise<void> {
+  await (await engine()).update('scheduleEntries', id, { skippedAt: null })
+}
 /** They are back from a break or meal; until this, they count as away for its planned length. */
 export async function markReturned(id: string, now = Date.now()): Promise<void> {
   await (await engine()).update('scheduleEntries', id, { returnedAt: now })

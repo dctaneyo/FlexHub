@@ -173,6 +173,8 @@ export const scheduleEntries = pgTable(
     takenAt: bigint('taken_at', { mode: 'number' }),
     /** When they came back from it, in epoch milliseconds. Null until recorded. */
     returnedAt: bigint('returned_at', { mode: 'number' }),
+    /** When it was marked skipped (not taken today), in epoch milliseconds. Null unless it was. */
+    skippedAt: bigint('skipped_at', { mode: 'number' }),
     /** Why it landed here, for example "during spike, no other slot". */
     reason: text('reason'),
   },

@@ -61,6 +61,19 @@
   .fx-tile:active {
     filter: brightness(0.93);
   }
+  /* A break or meal that is due: a bar down the side, so it never looks like a timer's color. */
+  .fx-tile {
+    position: relative;
+    overflow: hidden;
+  }
+  .fx-tile[data-flag="due"]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 0.5rem;
+    background: var(--accent);
+  }
   .fx-tile__name {
     display: -webkit-box;
     -webkit-line-clamp: 2;

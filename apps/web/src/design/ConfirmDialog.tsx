@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { type ReactNode, useId } from 'react'
 import { Button } from './Button'
 import { Modal } from './Modal'
 import { Text } from './Text'
@@ -12,6 +12,8 @@ export interface ConfirmDialogProps {
   cancelLabel?: string
   /** Style the confirm button as destructive. */
   destructive?: boolean
+  /** More to read or choose before confirming, shown under the message. */
+  children?: ReactNode
   onConfirm: () => void
   onCancel: () => void
 }
@@ -27,6 +29,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   destructive = false,
+  children,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -48,6 +51,7 @@ export function ConfirmDialog({
         <Text id={messageId} tone="graphite">
           {message}
         </Text>
+        {children}
       </div>
       <div className="fx-dialog__actions">
         <Button data-autofocus onClick={onCancel}>

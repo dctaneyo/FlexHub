@@ -1,14 +1,18 @@
 import { type RefObject, useEffect, useMemo, useState } from 'react'
 import { Button } from '../design/Button'
 import { todayIso } from '../design/date'
+import { Icon } from '../design/Icon'
 import { type MenuItem, MenuPopover } from '../design/Menu'
 import { Sheet } from '../design/Sheet'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
+import { formatTime } from '../design/time'
 import {
   markNotReturned,
+  markNotSkipped,
   markNotTaken,
   markReturned,
+  markSkipped,
   markTaken,
   markTakenEarlier,
 } from '../schedule/actions'
@@ -228,6 +232,15 @@ export function FloorScreen() {
       onAction: () => void markNotReturned(entry.id),
     })
   }
+  const skip = (member: Member, entry: { id: string; kind: 'break' | 'meal' }) => {
+    void markSkipped(entry.id)
+    toast({
+      message: `${member.name} ${entry.kind} skipped`,
+      duration: 3000,
+      actionLabel: 'Undo',
+      onAction: () => void markNotSkipped(entry.id),
+    })
+  }
   /** What the menu offers for the tapped name: the two likeliest things, then the rest. */
   const menuItems = (): MenuItem[] => {
     if (!menu) return []
@@ -247,17 +260,20 @@ export function FloorScreen() {
     if (menu.page === 'more') {
       const leaving = quick('leaving')
       const callOut = quick('call-out')
+      // Everything still open, from a missed one an hour ago to the next one coming.
+      const open = isToday ? [...(info?.missed ?? []), ...(next ? [next] : [])] : []
+      const clash = (kind: 'break' | 'meal') => open.filter((e) => e.kind === kind).length > 1
+      const when = (e: (typeof open)[number]) => (clash(e.kind) ? ` ${formatTime(e.startMin)}` : '')
       return [
         ...(leaving ? [{ label: 'Went home', onSelect: leaving }] : []),
         ...(callOut ? [{ label: 'Called out', destructive: true, onSelect: callOut }] : []),
-        ...(next
-          ? [
-              {
-                label: `${kindWord(next.kind)} already taken`,
-                onSelect: () => sendOut(m, next, plannedAt(date, next), true),
-              },
-            ]
-          : []),
+        ...open.flatMap((e) => [
+          {
+            label: `${kindWord(e.kind)}${when(e)} already taken`,
+            onSelect: () => sendOut(m, e, plannedAt(date, e), true),
+          },
+          { label: `Skip ${e.kind}${when(e)}`, onSelect: () => skip(m, e) },
+        ]),
         { label: 'Back', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'main' }) },
       ]
     }
@@ -275,6 +291,33 @@ export function FloorScreen() {
         : []),
       { label: 'More…', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'more' }) },
     ]
+  }
+  /** Their day at a glance: each break and meal with its time, and when the shift ends. */
+  const facts = (member: Member) => {
+    const info = infoById.get(member.id)
+    if (!info) return null
+    return (
+      <div role="group" aria-label={`${member.name}'s day`} className="fx-menu__facts">
+        {info.entries.map((e) => {
+          const done = e.takenAt !== null
+          return (
+            <span key={e.id} className="fx-menu__fact" data-done={done || e.skippedAt != null}>
+              <span className="fx-menu__fact-label">{kindWord(e.kind)}</span>
+              <span className="fx-menu__fact-time">
+                {formatTime(e.startMin)}
+                {done ? <Icon name="check" size="sm" /> : null}
+                {done ? <span className="fx-visually-hidden">taken</span> : null}
+                {e.skippedAt != null ? <span className="fx-menu__fact-label">skipped</span> : null}
+              </span>
+            </span>
+          )
+        })}
+        <span className="fx-menu__fact">
+          <span className="fx-menu__fact-label">Shift ends</span>
+          <span className="fx-menu__fact-time">{formatTime(info.endMin)}</span>
+        </span>
+      </div>
+    )
   }
   return (
     <LimitsProvider value={limits}>
@@ -326,6 +369,7 @@ export function FloorScreen() {
             key={`${menu.member.id}-${menu.page}`}
             label={`Actions for ${menu.member.name}`}
             items={menuItems()}
+            header={facts(menu.member)}
             anchor={menu.anchor}
             onClose={() => setMenu(null)}
           />

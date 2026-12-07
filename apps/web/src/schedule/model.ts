@@ -25,7 +25,12 @@ export interface EntryRow {
   takenAt: number | null
   /** When they came back from it, once that is recorded. Until then it is assumed by its length. */
   returnedAt?: number | null
+  /** When it was marked as skipped, so it stops asking for a break or meal that will not happen. */
+  skippedAt?: number | null
 }
+/** Taken or skipped: either way it no longer needs doing, and a rebuild leaves it as it is. */
+export const isDone = (e: Pick<EntryRow, 'takenAt' | 'skippedAt'>): boolean =>
+  e.takenAt !== null || e.skippedAt != null
 export interface SpikeRow extends Spike {
   id: string
 }
@@ -44,6 +49,7 @@ export function entriesFor(dayId: string | null, rows: readonly StoredRow[]): En
       reason: (r.fields.reason as string | null) ?? null,
       takenAt: typeof r.fields.takenAt === 'number' ? r.fields.takenAt : null,
       returnedAt: typeof r.fields.returnedAt === 'number' ? r.fields.returnedAt : null,
+      skippedAt: typeof r.fields.skippedAt === 'number' ? r.fields.skippedAt : null,
     }))
 }
 
@@ -114,7 +120,7 @@ export function staleEntries(
   const byId = new Map(members.map((m) => [m.id, m]))
   return entries.filter((e) => {
     const m = byId.get(e.shiftId)
-    if (!m || e.locked || e.takenAt !== null) return false
+    if (!m || e.locked || isDone(e)) return false
     if (!needs(m, rules)[e.kind]) return true
     return !fitsRules(e, working(m), rules)
   })
@@ -142,7 +148,7 @@ export function diffSchedule(
   for (const e of existing) {
     if (!scheduled.has(e.shiftId)) {
       // A break that was taken is a record of what happened, so it stays.
-      if (e.takenAt === null) diff.remove.push(e.id)
+      if (!isDone(e)) diff.remove.push(e.id)
       continue
     }
     const k = key(e.shiftId, e.kind)
@@ -160,7 +166,7 @@ export function diffSchedule(
       diff.update.push({ id: have.id, startMin: p.startMin, reason: p.reason })
   }
   for (const [k, e] of current)
-    if (!wanted.has(k) && !e.locked && e.takenAt === null) diff.remove.push(e.id)
+    if (!wanted.has(k) && !e.locked && !isDone(e)) diff.remove.push(e.id)
   return diff
 }
 
@@ -208,7 +214,7 @@ export function fixedForRebuild(entries: readonly EntryRow[], date: string, now:
     const actual = e.takenAt !== null ? minutesIntoDay(date, e.takenAt) : null
     const startMin = actual !== null ? Math.round(actual / 15) * 15 : e.startMin
     const past = inUse && e.startMin < (minutesNow as number)
-    return e.locked || e.takenAt !== null || past ? { ...e, locked: true, startMin } : e
+    return e.locked || isDone(e) || past ? { ...e, locked: true, startMin } : e
   })
   return {
     entries: fixed,

@@ -233,6 +233,14 @@
     color: var(--on-frame-dim);
     font-size: var(--text-label);
   }
+  .fx-sync[data-quiet="true"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .fx-sync[data-state="offline"] {
     color: var(--on-frame);
     font-weight: var(--weight-label);

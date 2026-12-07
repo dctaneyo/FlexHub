@@ -56,8 +56,9 @@ function Tile({
   const limits = useLimits()
   const status = running ? statusOf(running.ms, limits) : null
   const line = info?.line ?? null
-  // An idle tile whose break or meal is due is tinted; a running one is tinted by its clock alone.
-  const tint = status ?? (line?.kind === 'due' ? 'watch' : null)
+  // Only a timer tints a tile. A break or meal that is due gets a bar down the side instead, so the
+  // two never look alike.
+  const tint = status
   const sayStatus = status ? statusWord(status, limits) : ''
   return (
     <button
@@ -66,6 +67,7 @@ function Tile({
       data-running={running ? 'true' : undefined}
       data-away={!running && line?.kind === 'away' ? 'true' : undefined}
       data-status={tint ?? undefined}
+      data-flag={line?.kind === 'due' ? 'due' : undefined}
       // The name starts with what is shown, so saying what you see (for voice control) works.
       aria-label={
         running

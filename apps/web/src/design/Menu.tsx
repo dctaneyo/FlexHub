@@ -1,4 +1,11 @@
-import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
@@ -54,9 +61,12 @@ export function MenuPopover({
   items,
   anchor,
   onClose,
+  header,
 }: {
   label: string
   items: readonly MenuItem[]
+  /** Facts shown above the choices, for the thing the menu is about. Not a choice itself. */
+  header?: ReactNode
   anchor: React.RefObject<HTMLButtonElement | null>
   onClose: () => void
 }) {
@@ -121,6 +131,7 @@ export function MenuPopover({
         style={style}
         onKeyDown={onKeyDown}
       >
+        {header}
         {items.map((item) => (
           <button
             key={item.label}

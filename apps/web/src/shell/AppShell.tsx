@@ -125,19 +125,13 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
 
 /** A small count on a tab when something there needs you. The words are there for screen readers. */
 function TabBadge({ path, alerts }: { path: string; alerts: TabAlerts }) {
-  let count = 0
-  let tone: 'over' | 'watch' = 'watch'
-  let words = ''
-  if (path === '/schedule' && alerts.due > 0) {
-    count = alerts.due
-    tone = alerts.dueLate > 0 ? 'over' : 'watch'
-    words = 'due now'
-  } else if (path === '/floor' && alerts.over + alerts.watch > 0) {
-    count = alerts.over > 0 ? alerts.over : alerts.watch
-    tone = alerts.over > 0 ? 'over' : 'watch'
-    words = alerts.over > 0 ? 'over the limit' : 'getting long'
-  }
+  // One badge, on Floor, because that is where things get done: breaks and meals due, and timers
+  // that are long or over. Schedule is for the plan and shows none.
+  if (path !== '/floor') return null
+  const count = alerts.due + alerts.watch + alerts.over
   if (count === 0) return null
+  const tone: 'over' | 'watch' = alerts.over > 0 || alerts.dueLate > 0 ? 'over' : 'watch'
+  const words = 'need you'
   return (
     <span className="fx-tab__badge" data-tone={tone}>
       {count}

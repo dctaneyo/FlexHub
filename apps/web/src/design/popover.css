@@ -20,6 +20,35 @@
     color: var(--on-frame);
   }
 
+  /* The facts about who the menu is for: their break, meal and the end of their shift. */
+  .fx-menu__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: var(--hairline) solid var(--frame-rule);
+    color: var(--on-frame);
+  }
+  .fx-menu__fact {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .fx-menu__fact-label {
+    color: var(--on-frame-dim);
+    font-size: var(--text-caption);
+  }
+  .fx-menu__fact-time {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-family: var(--font-data);
+    font-size: var(--text-body);
+    font-weight: var(--weight-data);
+  }
+  .fx-menu__fact[data-done="true"] .fx-menu__fact-time {
+    color: var(--on-frame-dim);
+  }
   .fx-menu__item {
     display: flex;
     align-items: center;

@@ -20,7 +20,7 @@ const row = (gridName: string, employeeId: string) => ({
   endMin: 930,
 })
 
-test('tabs say what needs you, and who is away is visible on both screens', async ({ page }) => {
+test('Floor says what needs you, and who is away is visible on the tiles', async ({ page }) => {
   await page.clock.install({ time: new Date(2031, 7, 1, 7, 0) })
   const rows = [row('Alva, Ren', '9701'), row('Bock, Sam', '9702'), row('Cole, Tia', '9703')]
   await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
@@ -46,45 +46,44 @@ test('tabs say what needs you, and who is away is visible on both screens', asyn
   await page.getByRole('link', { name: 'Schedule' }).click()
   await page.getByRole('button', { name: 'Build schedule' }).click()
   await expect(page.getByText('Schedule built.')).toBeVisible()
+  const floor = page.getByRole('link', { name: /^Floor/ })
   const schedule = page.getByRole('link', { name: /^Schedule/ })
-  // At 7:00 nothing is due yet, so the tab is quiet.
-  await expect(schedule).not.toContainText('due now')
-
-  // Two hours on, breaks are due, and the tab says how many without opening it.
-  await page.clock.runFor('02:30:00')
-  await expect(schedule).toContainText('due now')
-  await expect(page.getByRole('heading', { name: /^Due now/ })).toBeVisible()
-
-  // One tap sends Ren on break; Ren is now away, and the screen says until when.
-  await page.getByRole('button', { name: 'Ren break taken' }).click()
-  // The break was planned over an hour ago, so it asks: going now, or already taken.
-  await page.getByRole('button', { name: 'Going now' }).click()
-  await expect(page.getByRole('heading', { name: 'On Break (1)' })).toBeVisible()
-  await expect(
-    page.getByRole('listitem').filter({ hasText: /^Ren/ }).filter({ hasText: 'back ' }),
-  ).toBeVisible()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-
-  // On the Floor, Ren's tile says so, so nobody times a batch for someone on break.
-  await page.getByRole('link', { name: /^Floor/ }).click()
   const tile = (name: string) =>
     page
       .locator('.fx-tile')
       .filter({ has: page.locator('.fx-tile__name', { hasText: new RegExp(`^${name}$`) }) })
-  await expect(tile('Ren')).toContainText('On break, back')
-  await expect(tile('Sam')).not.toContainText('On break')
+  // At 7:00 nothing needs anyone, so the tab is quiet.
+  await expect(floor).not.toContainText('need you')
+  // Two hours on, breaks are due: Floor says how many without opening it, and Schedule stays quiet.
+  await page.clock.runFor('02:30:00')
+  await expect(floor).toContainText('need you')
+  await expect(schedule).not.toContainText('need you')
+  await floor.click()
+  const due = page.locator('.fx-tile', { hasText: 'Break due' }).first()
+  await expect(due).toBeVisible()
+  const who = (await due.locator('.fx-tile__name').textContent()) ?? ''
+  // A due break is a bar down the side, never the amber of a timer.
+  await expect(due).toHaveAttribute('data-flag', 'due')
+  await expect(due).not.toHaveAttribute('data-status', /watch|over/)
+  // One tap sends them on break; their tile says until when, so nobody times a batch for them.
+  await due.click()
+  await page.getByRole('menuitem', { name: 'Send Break' }).click()
+  await expect(tile(who)).toContainText('On break, back')
+  await expect(tile(who)).toHaveAttribute('data-away', 'true')
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // A long timer shows on the Floor tab from anywhere.
-  await tile('Sam').click()
+  const other = page.locator('.fx-tile', { hasNotText: 'On break' }).first()
+  const name = (await other.locator('.fx-tile__name').textContent()) ?? ''
+  await other.click()
   await page.getByRole('menuitem', { name: 'Start timer' }).click()
   await page.clock.runFor('26:00')
-  const batches = page.getByRole('link', { name: /^Floor/ })
-  await expect(batches).toContainText('getting long')
+  await expect(floor).toContainText('need you')
   await page.getByRole('link', { name: /^Notes/ }).click()
-  await expect(batches).toContainText('getting long')
+  await expect(floor).toContainText('need you')
   await page.getByRole('link', { name: /^Floor/ }).click()
   await page.clock.runFor('05:00')
-  await expect(batches).toContainText('over the limit')
+  await expect(tile(name)).toHaveAttribute('data-status', 'over')
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })

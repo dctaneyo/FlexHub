@@ -26,7 +26,6 @@ import {
   buildDay,
   markNotTaken,
   markTaken,
-  markTakenEarlier,
   removeEntry,
   removeSpike,
   restoreEntry,
@@ -34,8 +33,6 @@ import {
   saveForecast,
   saveSpike,
 } from './actions'
-import { DueView } from './DueView'
-import { awayNow, dueNow } from './due'
 import { EntrySheet, type EntryTarget } from './EntrySheet'
 import {
   defaultStart,
@@ -52,7 +49,7 @@ import {
 import { SpikeSheet } from './SpikeSheet'
 import './schedule.css'
 
-type View = 'due' | 'time' | 'person' | 'plan'
+type View = 'time' | 'person' | 'plan'
 const SKIPPED = {
   'team-lead': 'Team lead, no schedule needed',
   'called-out': 'Called out',
@@ -73,13 +70,12 @@ export function ScheduleScreen() {
   const now = useClock()
   const isToday = date === todayIso()
   const minutesNow = isToday ? minutesIntoDay(date, now) : null
-  // Today opens on what is due; any other day opens on the whole schedule.
-  const [view, setView] = useState<View>(() => (date === todayIso() ? 'due' : 'time'))
-  const shownView: View = view === 'due' && !isToday ? 'time' : view
+  // Floor is where breaks and meals get sent out, so this screen is for the plan: opens by time.
+  const [view, setView] = useState<View>('time')
+  const shownView: View = view
   const [target, setTarget] = useState<EntryTarget | null>(null)
   const [spikeEdit, setSpikeEdit] = useState<SpikeRow | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
-  const [ask, setAsk] = useState<{ entry: EntryRow; member: Member } | null>(null)
   const [spikesOpen, setSpikesOpen] = useState(false)
 
   const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
@@ -90,10 +86,6 @@ export function ScheduleScreen() {
   const missing = missingEntries(members, shown, rules)
   const stale = staleEntries(members, shown, rules).length
   const planned = members.filter((m) => !needs(m, rules).reason).length
-  const due = useMemo(
-    () => (minutesNow === null ? null : dueNow(members, shown, minutesNow, rules)),
-    [members, shown, minutesNow, rules],
-  )
   const most = peaks(shown)
   const day = dayRows.rows.find((r) => r.id === dayId)
   const plan = useMemo(
@@ -125,26 +117,6 @@ export function ScheduleScreen() {
     }
   }
 
-  const record = (entry: EntryRow, member: Member, at: number, already = false) => {
-    void (already ? markTakenEarlier(entry, at) : markTaken(entry.id, at))
-    toast({
-      message: `${member.name} ${entry.kind} taken`,
-      duration: 3000,
-      actionLabel: 'Undo',
-      onAction: () => void markNotTaken(entry.id),
-    })
-  }
-  /**
-   * One tap marks a break or meal as started, from any view, with Undo. When it was planned long
-   * enough ago to be over by now, it asks whether they are going now or it was missed earlier, so
-   * a forgotten one does not show as someone on break.
-   */
-  const take = (entry: EntryRow, member: Member) => {
-    const at = Date.now()
-    const into = minutesIntoDay(date, at)
-    if (into !== null && into - entry.startMin >= entry.lengthMin) setAsk({ entry, member })
-    else record(entry, member, at)
-  }
   const open = (e: EntryRow) => {
     const member = byId.get(e.shiftId)
     if (member) setTarget({ entry: e, member, kind: e.kind, startMin: e.startMin })
@@ -171,7 +143,6 @@ export function ScheduleScreen() {
                   onChange={setView}
                   fullWidth
                   options={[
-                    ...(isToday ? [{ value: 'due' as const, label: 'Due' }] : []),
                     { value: 'time' as const, label: 'By time' },
                     { value: 'person' as const, label: 'By person' },
                     { value: 'plan' as const, label: 'Plan' },
@@ -238,22 +209,15 @@ export function ScheduleScreen() {
       </div>
       {ready && members.length > 0 && shown.length > 0 ? (
         <section className="fx-schedule__main" aria-label="Schedule">
-          {shownView === 'due' && due ? (
-            <DueView
-              due={due}
-              away={awayNow(members, shown, now)}
-              onTaken={(item) => take(item.entry, item.member)}
-            />
-          ) : shownView === 'plan' ? (
+          {shownView === 'plan' ? (
             <PlanView
               data={plan}
               onForecast={(opu, sfs) => void saveForecast({ date, opu, sfs })}
             />
           ) : shownView === 'time' ? (
-            <ByTime entries={shown} byId={byId} onOpen={open} onTake={isToday ? take : undefined} />
+            <ByTime entries={shown} byId={byId} onOpen={open} />
           ) : (
             <ByPerson
-              onTake={isToday ? take : undefined}
               rules={rules}
               members={members}
               entries={shown}
@@ -271,41 +235,6 @@ export function ScheduleScreen() {
         </section>
       ) : null}
 
-      {ask ? (
-        <Sheet
-          open
-          title={`${ask.member.name} ${ask.entry.kind}`}
-          onClose={() => setAsk(null)}
-          footer={
-            <>
-              <Button
-                onClick={() => {
-                  const { entry, member } = ask
-                  setAsk(null)
-                  record(entry, member, plannedAt(date, entry), true)
-                }}
-              >
-                Already taken
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  const { entry, member } = ask
-                  setAsk(null)
-                  record(entry, member, Date.now())
-                }}
-              >
-                Going now
-              </Button>
-            </>
-          }
-        >
-          <Text data>
-            Planned for {formatTime(ask.entry.startMin)}. Was it already taken, or are they going
-            now?
-          </Text>
-        </Sheet>
-      ) : null}
       {spikesOpen ? (
         <Sheet
           open
@@ -429,13 +358,10 @@ function ByTime({
   entries,
   byId,
   onOpen,
-  onTake,
 }: {
   entries: readonly EntryRow[]
   byId: ReadonlyMap<string, Member>
   onOpen: (e: EntryRow) => void
-  /** Given on today only, when a break or meal can be marked as started. */
-  onTake?: (e: EntryRow, member: Member) => void
 }) {
   const sorted = [...entries].sort(
     (a, b) => a.startMin - b.startMin || a.kind.localeCompare(b.kind),
@@ -463,18 +389,12 @@ function ByTime({
             </span>
             {e.takenAt !== null ? (
               <Tag>Taken {formatTime(minuteOfDay(e.takenAt))}</Tag>
+            ) : e.skippedAt != null ? (
+              <Tag>Skipped</Tag>
             ) : e.locked ? (
               <Tag tone="accent">Kept</Tag>
             ) : null}
           </button>
-          {onTake && e.takenAt === null && byId.get(e.shiftId) ? (
-            <Button
-              aria-label={`${byId.get(e.shiftId)?.name} ${e.kind} taken`}
-              onClick={() => onTake(e, byId.get(e.shiftId) as Member)}
-            >
-              Taken
-            </Button>
-          ) : null}
           <Rule />
         </li>
       ))}
@@ -483,14 +403,12 @@ function ByTime({
 }
 
 function ByPerson({
-  onTake,
   rules,
   members,
   entries,
   onOpen,
   onAdd,
 }: {
-  onTake?: (e: EntryRow, member: Member) => void
   rules: Rules
   members: readonly Member[]
   entries: readonly EntryRow[]
@@ -525,13 +443,8 @@ function ByPerson({
                     <div key={kind} className="fx-schedule__pick">
                       <Button variant="quiet" onClick={() => onOpen(e)}>
                         {label} {formatTime(e.startMin)}
-                        {e.takenAt !== null ? ', taken' : ''}
+                        {e.takenAt !== null ? ', taken' : e.skippedAt != null ? ', skipped' : ''}
                       </Button>
-                      {onTake && e.takenAt === null ? (
-                        <Button aria-label={`${m.name} ${kind} taken`} onClick={() => onTake(e, m)}>
-                          Taken
-                        </Button>
-                      ) : null}
                     </div>
                   ) : (
                     <Button key={kind} variant="quiet" icon="plus" onClick={() => onAdd(m, kind)}>

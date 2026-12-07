@@ -1,11 +1,11 @@
 import type { Rules } from '@flexhub/shared'
 import { type Batch, elapsedMs, type Limits, minutesIntoDay, statusOf } from '../batches/timer'
-import { dueNow } from '../schedule/due'
+import { dueNow, MISSED_MIN } from '../schedule/due'
 import type { EntryRow } from '../schedule/model'
 import type { Member } from '../team/roster'
 
 export interface TabAlerts {
-  /** Breaks and meals at or past their time and not yet taken. */
+  /** Breaks and meals at or past their time, not yet taken, and not long enough ago to be missed. */
   due: number
   /** Of those, how many are 15 minutes or more late. */
   dueLate: number
@@ -28,7 +28,11 @@ export function countAlerts(args: {
 }): TabAlerts {
   const { members, entries, batches, now, today, rules, limits } = args
   const minutesNow = minutesIntoDay(today, now)
-  const due = minutesNow === null ? [] : dueNow(members, entries, minutesNow, rules).due
+  // One planned an hour ago and never marked is a question for Floor's menu, not a count.
+  const due =
+    minutesNow === null
+      ? []
+      : dueNow(members, entries, minutesNow, rules).due.filter((d) => d.lateBy < MISSED_MIN)
   const onDay = new Set(members.filter((m) => !m.isTl && !m.callOut).map((m) => m.id))
   // One timer per person: their longest running one.
   const longest = new Map<string, number>()
