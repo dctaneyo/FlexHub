@@ -149,6 +149,14 @@
   .fx-team__search {
     width: 100%;
     max-width: 18rem;
+    margin-inline-start: auto;
+  }
+  /* The buttons are on the left as on every other screen, and the count sits between them and the
+     search. On a phone the count takes its own line under the buttons. */
+  .fx-team__count {
+    flex: 1 1 8rem;
+    margin: 0;
+    text-align: center;
   }
   .fx-team__search .fx-field__label {
     position: absolute;
@@ -259,6 +267,12 @@
     color: var(--graphite);
     font-family: var(--font-ui);
     font-size: var(--text-caption);
+  }
+  .fx-table tr[data-pickable] {
+    cursor: pointer;
+  }
+  .fx-table tr[data-pickable]:active > * {
+    background: var(--press);
   }
   .fx-table tr[data-selected="true"] > * {
     background: var(--rail-active);

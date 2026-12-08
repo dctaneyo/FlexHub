@@ -38,6 +38,10 @@ test('writes notes, carries pinned notes and open tasks to the next day, and let
   await expect(item(page, 'pallet jack')).toContainText('Task')
   await expect(item(page, 'dock reset')).toContainText('Recognition')
   await expect(item(page, 'dock reset')).toContainText('Pinned')
+  // The tags come first, and the note itself is under them.
+  const tags = await item(page, 'dock reset').locator('.fx-notes__meta').boundingBox()
+  const text = await item(page, 'dock reset').locator('.fx-notes__text').boundingBox()
+  expect(tags?.y).toBeLessThan(text?.y ?? 0)
 
   // The next day: the task and the pinned note come forward; the plain note does not.
   await page.getByRole('button', { name: 'Next day' }).click()

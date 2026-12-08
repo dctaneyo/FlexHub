@@ -189,12 +189,25 @@ test('the team is a table you can search, and on a wide screen tick, pick and ch
   await page.getByRole('searchbox', { name: 'Search team' }).fill('zzz')
   await expect(page.getByText('No one matches')).toBeVisible()
   await page.getByRole('searchbox', { name: 'Search team' }).fill('')
+  // The buttons are on the left like every other screen, with the count after them.
+  const buttons = await page.getByRole('button', { name: 'Import from photos' }).boundingBox()
+  const count = await page.getByRole('heading', { name: /working/ }).boundingBox()
+  expect(buttons?.x).toBeLessThan(200)
+  expect((count?.x ?? 0) + (count?.width ?? 0) / 2).toBeGreaterThan(buttons?.x ?? 0)
+  expect(count?.x).toBeGreaterThan((buttons?.x ?? 0) + (buttons?.width ?? 0))
   if (tablet) {
-    // Without a panel, a name opens the editor, as on a phone.
-    await page.getByRole('button', { name: /^Ren$/ }).click()
+    // Without a panel, tapping anywhere on a row opens the editor, as on a phone.
+    await page.getByRole('row').filter({ hasText: 'Ren' }).getByText('6:00a to 2:30p').click()
     await expect(page.getByRole('dialog')).toBeVisible()
     return
   }
+  // Anywhere on a row picks the person, not only the name.
+  await page.getByRole('row').filter({ hasText: 'Tia' }).getByText('6:00a to 2:30p').click()
+  await expect(page.getByRole('complementary', { name: 'Team details' })).toContainText('Tia')
+  await expect(page.getByRole('row').filter({ hasText: 'Tia' })).toHaveAttribute(
+    'data-selected',
+    'true',
+  )
   const panel = page.getByRole('complementary', { name: 'Team details' })
   // Ticking two puts the panel on them together.
   await page.getByRole('checkbox', { name: 'Select Ren' }).click()
@@ -206,7 +219,7 @@ test('the team is a table you can search, and on a wide screen tick, pick and ch
   await expect(page.getByRole('row').filter({ hasText: 'Tia' })).not.toContainText('SFS')
   await panel.getByRole('button', { name: 'Clear selection' }).click()
   // Picking one shows their day and what can be done.
-  await page.getByRole('button', { name: /^Tia$/ }).click()
+  // Tia was picked by the row click above, and is still the one shown.
   await expect(panel.getByRole('button', { name: 'Called out' })).toBeVisible()
   await panel.getByRole('button', { name: 'Called out' }).click()
   await expect(page.getByRole('row').filter({ hasText: 'Tia' })).toContainText('Called out')

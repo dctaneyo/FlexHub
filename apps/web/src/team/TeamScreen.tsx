@@ -168,9 +168,6 @@ export function TeamScreen() {
         ) : (
           <>
             <div className="fx-team__head">
-              <Text as="h2" variant="title3">
-                {summary(members)}
-              </Text>
               <div className="fx-team__actions">
                 {/* The daily start is reading the grid, so that is the main button when it is there. */}
                 {canImport === false ? null : (
@@ -192,6 +189,9 @@ export function TeamScreen() {
                 </Button>
                 <Button onClick={() => setPicking(true)}>SFS team</Button>
               </div>
+              <Text as="h2" variant="title3" className="fx-team__count">
+                {summary(members)}
+              </Text>
               {table ? (
                 <div className="fx-team__search">
                   <TextField

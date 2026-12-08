@@ -121,13 +121,18 @@ export function TeamTable(props: TeamTableProps) {
           const hours = working(m)
           const partner = props.all.find((o) => o.id === m.partnerId)?.name
           return (
+            // The whole row picks the person; the name is a button inside it for the keyboard.
             <tr
               key={m.id}
+              data-pickable="true"
+              onClick={() => props.onPick(m)}
               data-called-out={m.callOut || undefined}
               data-selected={wide && props.selectedId === m.id ? 'true' : undefined}
             >
               {wide ? (
-                <td className="fx-table__check">
+                // A tick is its own choice, not picking the person.
+                // biome-ignore lint/a11y/useKeyWithClickEvents: the checkbox inside handles keys
+                <td className="fx-table__check" onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     label={<span className="fx-visually-hidden">Select {m.name}</span>}
                     checked={props.checked.has(m.id)}
@@ -140,7 +145,6 @@ export function TeamTable(props: TeamTableProps) {
                   type="button"
                   className="fx-table__pick"
                   aria-pressed={wide ? props.selectedId === m.id : undefined}
-                  onClick={() => props.onPick(m)}
                 >
                   {m.name}
                 </button>
@@ -160,7 +164,8 @@ export function TeamTable(props: TeamTableProps) {
               {wide ? (
                 <td className="fx-table__id fx-table__time">{m.employeeId}</td>
               ) : (
-                <td className="fx-table__menu">
+                // biome-ignore lint/a11y/useKeyWithClickEvents: the menu button inside handles keys
+                <td className="fx-table__menu" onClick={(e) => e.stopPropagation()}>
                   <Menu label={`Quick actions for ${m.name}`} items={props.quickItems(m)} />
                 </td>
               )}

@@ -79,9 +79,6 @@ export function NotesScreen() {
             aria-pressed={inline ? n.id === pickedId : undefined}
             onClick={() => (inline ? setPickedId(n.id) : setEditing(n))}
           >
-            <Text as="span" className="fx-notes__text">
-              {n.body}
-            </Text>
             <span className="fx-notes__meta">
               {n.pinned ? <Tag tone="accent">Pinned</Tag> : null}
               {n.isTask ? (
@@ -101,6 +98,9 @@ export function NotesScreen() {
                 </Text>
               ) : null}
             </span>
+            <Text as="span" className="fx-notes__text">
+              {n.body}
+            </Text>
           </button>
           {n.isTask ? (
             <Button
