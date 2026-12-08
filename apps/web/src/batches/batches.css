@@ -301,4 +301,230 @@
     align-items: center;
     gap: var(--space-1);
   }
+
+  /* ---- The Floor on bigger screens ---- */
+  .fx-floor {
+    /* Buttons in the panel: comfortable under a mouse, large under a finger. */
+    --panel-target: 2.75rem;
+    --panel-w: 22.5rem;
+  }
+  @media (pointer: coarse) {
+    .fx-floor {
+      --panel-target: 3.5rem;
+      --panel-w: 21rem;
+    }
+  }
+  .fx-floor__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  /* The tile that is picked: a ring inside its edge, so it never fights a pulse or a bar. */
+  .fx-tile[data-selected]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 0.1875rem solid var(--ink);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .fx-panel__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .fx-panel__title {
+    margin: 0;
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-title);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .fx-needs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fx-need {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    position: relative;
+    padding: var(--space-2) 0 var(--space-2) var(--space-4);
+    border-bottom: var(--hairline) solid var(--rule);
+  }
+  /* The same bar as on a tile: amber for a break or a long timer, red for a meal or an over timer. */
+  .fx-need::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--space-2);
+    inset-inline-start: 0;
+    width: 0.25rem;
+    background: var(--accent);
+  }
+  .fx-need[data-tone="over"]::before {
+    background: var(--tile-over);
+  }
+  .fx-need__who {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: var(--panel-target);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: start;
+  }
+  .fx-need__who span {
+    color: var(--graphite);
+    font-size: var(--text-label);
+  }
+  .fx-need .fx-button {
+    min-height: var(--panel-target);
+  }
+  .fx-selected {
+    gap: var(--space-4);
+  }
+  .fx-selected__head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .fx-selected__name {
+    margin: 0;
+  }
+  .fx-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+  }
+  .fx-fact {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .fx-fact__label {
+    color: var(--graphite);
+    font-size: var(--text-caption);
+  }
+  .fx-fact__time {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-family: var(--font-data);
+    font-weight: var(--weight-data);
+  }
+  .fx-fact[data-done="true"] .fx-fact__time {
+    color: var(--graphite);
+  }
+  .fx-selected__clock {
+    font-family: var(--font-data);
+    font-size: var(--text-numeral);
+    font-weight: var(--weight-data);
+    letter-spacing: var(--tracking-numeral);
+    line-height: var(--leading-numeral);
+  }
+  .fx-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .fx-actions .fx-button {
+    width: 100%;
+    min-height: var(--panel-target);
+  }
+  .fx-actions .fx-button[data-variant="quiet"] {
+    justify-content: flex-start;
+    min-height: 2.5rem;
+  }
+  /* A needs-you bar across the top of a tablet held upright, and a sheet for the picked person. */
+  .fx-needsbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 3.5rem;
+    margin: 0;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--watch-tint);
+    color: var(--ink);
+    font: inherit;
+    text-align: start;
+  }
+  .fx-needsbar span:not(.fx-needsbar__go) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--graphite);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fx-needsbar__go {
+    color: var(--spruce);
+    font-weight: var(--weight-title);
+  }
+  @media (min-width: 48rem) and (max-width: 63.99rem) {
+    .fx-floor__sheet {
+      position: sticky;
+      bottom: calc(var(--space-8) * -1);
+      z-index: 5;
+      margin: var(--space-4) calc(var(--space-4) * -1) calc(var(--space-8) * -1);
+      padding: var(--space-4) var(--space-6) var(--space-6);
+      border-top: var(--hairline) solid var(--rule);
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      background: var(--sheet);
+    }
+    .fx-selected[data-compact="true"] {
+      display: grid;
+      grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr);
+      align-items: start;
+      gap: var(--space-4) var(--space-6);
+    }
+    .fx-selected[data-compact="true"] .fx-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-column: 2;
+      grid-row: 1 / span 3;
+    }
+  }
+  /* A wide screen: the grid and one panel, each scrolling on its own, the panel flush to the edge. */
+  @media (min-width: 64rem) {
+    .fx-shell__main:has(.fx-floor__panel) {
+      padding: 0;
+      overflow: hidden;
+    }
+    .fx-shell__content:has(.fx-floor__panel) {
+      max-width: none;
+      height: 100%;
+      margin: 0;
+    }
+    .fx-team.fx-floor:has(.fx-floor__panel) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--panel-w);
+      gap: 0;
+      height: 100%;
+      max-width: none;
+    }
+    .fx-floor:has(.fx-floor__panel) > .fx-floor__main {
+      overflow-y: auto;
+      padding: var(--space-6) var(--space-8);
+    }
+    .fx-floor__panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      overflow-y: auto;
+      padding: var(--space-6);
+      border-inline-start: var(--hairline) solid var(--rule);
+      background: var(--sheet);
+    }
+  }
 }

@@ -98,23 +98,24 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
-  // Floor: a grid of six or more across, and the log one tap away.
+  // Floor: the grid fills the width beside a panel, and a click picks a person for the panel.
   await page.getByRole('link', { name: 'Floor' }).click()
   await expect(page.locator('.fx-tile').first()).toBeVisible()
   const tiles = await page
     .locator('.fx-tile')
     .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)))
-  expect(tiles.filter((y) => y === tiles[0]).length).toBeGreaterThanOrEqual(6)
-  // The grid takes the whole width.
-  const gridBox = await box(page, '.fx-batches')
-  expect(gridBox.width).toBeGreaterThan(800)
+  expect(tiles.filter((y) => y === tiles[0]).length).toBeGreaterThanOrEqual(4)
+  const gridBox = await box(page, '.fx-floor__main')
+  expect(gridBox.width).toBeGreaterThan(700)
+  await expect(page.getByRole('complementary', { name: 'Floor details' })).toBeVisible()
   await noSidewaysScroll(page)
   await page.locator('.fx-tile').first().click()
-  await page.getByRole('menuitem', { name: 'Start timer' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Start timer' }).click()
   await expect(page.locator('.fx-tile__clock')).toHaveCount(1)
-  await page.locator('.fx-tile__clock').click()
+  await page.getByRole('button', { name: 'Stop timer' }).click()
   await expect(page.locator('.fx-tile__clock')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Log' }).click()
+  await page.getByRole('button', { name: 'Log', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Batch log' })).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
   await page.waitForFunction(() => document.getAnimations().length === 0)

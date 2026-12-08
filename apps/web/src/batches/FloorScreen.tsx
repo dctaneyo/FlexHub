@@ -20,6 +20,7 @@ import { entriesFor, plannedAt } from '../schedule/model'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
+import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import { saveMember } from '../team/actions'
 import { quickActions } from '../team/quick'
@@ -37,11 +38,13 @@ import {
   stopBatches,
 } from './actions'
 import { BatchLog } from './BatchLog'
+import { BatchSummary, NeedsList, type SelectedActions, SelectedPanel } from './FloorInspector'
 import { bandOf, type FloorInfo, floorInfo } from './floor'
 import { GridView, type RunningInfo } from './GridView'
 import { useFadingHint } from './hint'
 import { LimitsProvider } from './limits'
 import { buildLog } from './log'
+import { type NeedItem, needsYou } from './needs'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
 import {
@@ -90,6 +93,9 @@ export function FloorScreen() {
   const [showOthers, setShowOthers] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const [showHint, hintUsed] = useFadingHint('flexhub.floorHint', 6)
+  const layout = useLayout()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [needsOpen, setNeedsOpen] = useState(false)
   const [menu, setMenu] = useState<{
     member: Member
     anchor: RefObject<HTMLButtonElement | null>
@@ -257,6 +263,13 @@ export function FloorScreen() {
       onAction: () => void markNotSkipped(entry.id),
     })
   }
+  /** One-tap changes to a person's day. The time is read when you tap, not when the screen was drawn. */
+  const quickFor = (m: Member, id: 'early-out' | 'call-out') => {
+    const action = quickActions(m, isToday ? minutesIntoDay(date, Date.now()) : null).find(
+      (a) => a.id === id,
+    )
+    return action ? () => void runQuick(m, action) : null
+  }
   /** What the menu offers for the tapped name: the two likeliest things, then the rest. */
   const menuItems = (): MenuItem[] => {
     if (!menu) return []
@@ -267,13 +280,7 @@ export function FloorScreen() {
     // When their break or meal is due, or a meal is within 15 minutes, that is what they need.
     const due =
       info?.line?.kind === 'due' || (info?.mealAlert === 'urgent' && next?.kind === 'meal')
-    // The time is read when you tap, not when the screen was last drawn.
-    const quick = (id: 'early-out' | 'call-out') => {
-      const action = quickActions(m, isToday ? minutesIntoDay(date, Date.now()) : null).find(
-        (a) => a.id === id,
-      )
-      return action ? () => void runQuick(m, action) : null
-    }
+    const quick = (id: 'early-out' | 'call-out') => quickFor(m, id)
     // What the first page already offers, so the second page does not repeat it.
     const surfaced = new Set([
       ...(info?.missed ?? []).map((e) => e.id),
@@ -370,9 +377,69 @@ export function FloorScreen() {
       </div>
     )
   }
+  // On a bigger screen a tap picks a person and the panel does the rest; the menu is for phones.
+  const selected = crew.find((m) => m.id === selectedId) ?? null
+  const select =
+    layout === 'phone'
+      ? undefined
+      : {
+          selectedId: selected?.id ?? null,
+          onSelect: (m: Member) => setSelectedId((cur) => (cur === m.id ? null : m.id)),
+        }
+  const needs = needsYou({
+    members: crew,
+    info: infoById,
+    timers: new Map(running.map((r) => [r.member.id, r.ms])),
+    limits,
+    nowMs: now,
+  })
+  const act = (item: NeedItem) => {
+    const r = runningById.get(item.member.id)
+    if (item.action === 'stop') {
+      if (r) void stop(item.member, r.ids, r.ms)
+    } else if (item.action === 'back') {
+      if (item.entry) bringBack(item.member, item.entry)
+    } else if (item.entry) sendOut(item.member, item.entry, Date.now())
+  }
+  const actionsFor = (m: Member): SelectedActions => {
+    const r = runningById.get(m.id)
+    return {
+      start: () => void start(m),
+      stop: () => {
+        if (r) void stop(m, r.ids, r.ms)
+      },
+      send: (e) => sendOut(m, e, Date.now()),
+      already: (e) => sendOut(m, e, plannedAt(date, e), true),
+      skip: (e) => skip(m, e),
+      back: (e) => bringBack(m, e),
+      earlyOut: isToday ? quickFor(m, 'early-out') : null,
+      calledOut: quickFor(m, 'call-out'),
+      earlier: () => {
+        if (r) void shiftStart(r.batchId, r.startedAt, -60_000)
+      },
+      later: () => {
+        if (r) void shiftStart(r.batchId, r.startedAt, 60_000)
+      },
+      discard: () => {
+        if (r) discard(r)
+      },
+    }
+  }
+  const selectedInfo = selected ? infoById.get(selected.id) : undefined
+  const selectedPanel =
+    selected && selectedInfo ? (
+      <SelectedPanel
+        member={selected}
+        info={selectedInfo}
+        timerMs={runningById.get(selected.id)?.ms ?? null}
+        today={isToday}
+        actions={actionsFor(selected)}
+        compact={layout === 'tablet'}
+      />
+    ) : null
   return (
     <LimitsProvider value={limits}>
-      <div className="fx-team fx-batches">
+      <div className="fx-team fx-batches fx-floor" data-layout={layout}>
         {!ready ? null : crew.length === 0 ? (
           <EmptyState
             icon="batches"
@@ -382,48 +449,98 @@ export function FloorScreen() {
           />
         ) : (
           <>
-            <div className="fx-batches__top">
-              <Text as="h2" variant="lead" data>
-                {running.length} timing, {awayCount > 0 ? `${awayCount} away, ` : ''}
-                {log.finished} done
-              </Text>
-              <Button variant="quiet" onClick={() => setLogOpen(true)}>
-                Log
-              </Button>
-              <Menu
-                label="Floor options"
-                items={[
-                  { label: 'Add team member', icon: 'plus', onSelect: () => setAdding(true) },
-                ]}
+            <div className="fx-floor__main">
+              {layout === 'tablet' && needs.length > 0 ? (
+                <button type="button" className="fx-needsbar" onClick={() => setNeedsOpen(true)}>
+                  <strong>Needs you: {needs.length}</strong>
+                  <span>
+                    {needs
+                      .slice(0, 3)
+                      .map((n) => n.member.name)
+                      .join(', ')}
+                    {needs.length > 3 ? ` and ${needs.length - 3} more` : ''}
+                  </span>
+                  <span className="fx-needsbar__go">Show</span>
+                </button>
+              ) : null}
+              <div className="fx-batches__top">
+                <Text as="h2" variant="lead" data>
+                  {running.length} timing, {awayCount > 0 ? `${awayCount} away, ` : ''}
+                  {log.finished} done
+                </Text>
+                <Button variant="quiet" onClick={() => setLogOpen(true)}>
+                  Log
+                </Button>
+                <Menu
+                  label="Floor options"
+                  items={[
+                    { label: 'Add team member', icon: 'plus', onSelect: () => setAdding(true) },
+                  ]}
+                />
+              </div>
+              <GridView
+                leaving={leaving}
+                onFloor={onFloor}
+                arriving={arriving}
+                others={others}
+                running={runningById}
+                info={infoById}
+                showOthers={showOthers}
+                onToggleOthers={() => setShowOthers((open) => !open)}
+                showHint={showHint}
+                select={select}
+                onOpen={(member, anchor) => {
+                  hintUsed()
+                  setMenu({ member, anchor: { current: anchor }, page: 'main' })
+                }}
+                onStop={(info) => void stop(info.member, info.ids, info.ms)}
+                onEarlier={(info) => {
+                  const r = runningById.get(info.member.id)
+                  if (r) void shiftStart(r.batchId, r.startedAt, -60_000)
+                }}
+                onLater={(info) => {
+                  const r = runningById.get(info.member.id)
+                  if (r) void shiftStart(r.batchId, r.startedAt, 60_000)
+                }}
+                onDiscard={discard}
               />
+              {layout === 'tablet' && selectedPanel ? (
+                <div className="fx-floor__sheet">{selectedPanel}</div>
+              ) : null}
             </div>
-            <GridView
-              leaving={leaving}
-              onFloor={onFloor}
-              arriving={arriving}
-              others={others}
-              running={runningById}
-              info={infoById}
-              showOthers={showOthers}
-              onToggleOthers={() => setShowOthers((open) => !open)}
-              showHint={showHint}
-              onOpen={(member, anchor) => {
-                hintUsed()
-                setMenu({ member, anchor: { current: anchor }, page: 'main' })
-              }}
-              onStop={(info) => void stop(info.member, info.ids, info.ms)}
-              onEarlier={(info) => {
-                const r = runningById.get(info.member.id)
-                if (r) void shiftStart(r.batchId, r.startedAt, -60_000)
-              }}
-              onLater={(info) => {
-                const r = runningById.get(info.member.id)
-                if (r) void shiftStart(r.batchId, r.startedAt, 60_000)
-              }}
-              onDiscard={discard}
-            />
+            {layout === 'wide' ? (
+              <aside className="fx-floor__panel" aria-label="Floor details">
+                <NeedsList items={needs} onAct={act} onSelect={(m) => setSelectedId(m.id)} />
+                {selectedPanel ?? (
+                  <Text tone="graphite">
+                    Select a person to see their day and what can be done.
+                  </Text>
+                )}
+                <BatchSummary
+                  log={log}
+                  running={running.length}
+                  onOpenLog={() => setLogOpen(true)}
+                />
+              </aside>
+            ) : null}
           </>
         )}
+        <Sheet
+          open={needsOpen && layout === 'tablet'}
+          title="Needs you"
+          onClose={() => setNeedsOpen(false)}
+        >
+          <NeedsList
+            items={needs}
+            onAct={(item) => {
+              act(item)
+            }}
+            onSelect={(m) => {
+              setSelectedId(m.id)
+              setNeedsOpen(false)
+            }}
+          />
+        </Sheet>
         {menu ? (
           <MenuPopover
             // A new list is a new menu, so it is placed again and focus goes to its first item.

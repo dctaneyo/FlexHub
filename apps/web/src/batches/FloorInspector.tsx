@@ -170,6 +170,15 @@ export function SelectedPanel(props: {
             {when(e)}
           </Button>,
         ])}
+        {props.today
+          ? info.entries
+              .filter((e) => e.skippedAt != null && e.takenAt === null)
+              .map((e) => (
+                <Button key={`${e.id}-t`} variant="quiet" onClick={() => actions.already(e)}>
+                  {kindWord(e.kind)} was taken
+                </Button>
+              ))
+          : null}
         {props.timerMs !== null ? (
           <>
             <Button variant="quiet" onClick={actions.earlier}>
