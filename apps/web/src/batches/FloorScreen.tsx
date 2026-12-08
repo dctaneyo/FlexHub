@@ -264,8 +264,9 @@ export function FloorScreen() {
     const info = infoById.get(m.id)
     const next = isToday ? (info?.next ?? null) : null
     const out = isToday ? (info?.away ?? null) : null
-    // When their break or meal is due, that is the likeliest thing to want.
-    const due = info?.line?.kind === 'due'
+    // When their break or meal is due, or a meal is within 15 minutes, that is what they need.
+    const due =
+      info?.line?.kind === 'due' || (info?.mealAlert === 'urgent' && next?.kind === 'meal')
     // The time is read when you tap, not when the screen was last drawn.
     const quick = (id: 'leaving' | 'call-out') => {
       const action = quickActions(m, isToday ? minutesIntoDay(date, Date.now()) : null).find(
@@ -273,17 +274,21 @@ export function FloorScreen() {
       )
       return action ? () => void runQuick(m, action) : null
     }
+    // What the first page already offers, so the second page does not repeat it.
+    const surfaced = new Set([
+      ...(info?.missed ?? []).map((e) => e.id),
+      ...(due && next ? [next.id] : []),
+    ])
     if (menu.page === 'more') {
       const leaving = quick('leaving')
       const callOut = quick('call-out')
-      // Everything still open, from a missed one an hour ago to the next one coming.
-      const open = isToday ? [...(info?.missed ?? []), ...(next ? [next] : [])] : []
-      const clash = (kind: 'break' | 'meal') => open.filter((e) => e.kind === kind).length > 1
-      const when = (e: (typeof open)[number]) => (clash(e.kind) ? ` ${formatTime(e.startMin)}` : '')
+      const rest = isToday && next && !surfaced.has(next.id) ? [next] : []
+      const clash = (kind: 'break' | 'meal') => rest.filter((e) => e.kind === kind).length > 1
+      const when = (e: (typeof rest)[number]) => (clash(e.kind) ? ` ${formatTime(e.startMin)}` : '')
       return [
         ...(leaving ? [{ label: 'Went home', onSelect: leaving }] : []),
         ...(callOut ? [{ label: 'Called out', destructive: true, onSelect: callOut }] : []),
-        ...open.flatMap((e) => [
+        ...rest.flatMap((e) => [
           {
             label: `${kindWord(e.kind)}${when(e)} already taken`,
             onSelect: () => sendOut(m, e, plannedAt(date, e), true),
@@ -293,20 +298,48 @@ export function FloorScreen() {
         { label: 'Back', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'main' }) },
       ]
     }
-    return [
-      ...(out ? [{ label: `Back from ${out.kind}`, onSelect: () => bringBack(m, out) }] : []),
-      { label: 'Start timer', primary: !due, onSelect: () => void start(m) },
-      ...(!out && next
-        ? [
-            {
-              label: `Send ${kindWord(next.kind)}`,
-              primary: due,
-              onSelect: () => sendOut(m, next, Date.now()),
-            },
-          ]
-        : []),
-      { label: 'More…', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'more' }) },
-    ]
+    // The first page is what this person needs now, most urgent first. A break or meal that is due
+    // gets its button and "already taken" (it may have happened and not been marked); one that was
+    // planned an hour ago and never marked asks the same. Everything else waits behind More.
+    const missed = isToday ? (info?.missed ?? []) : []
+    const urgent = [...(due && next ? [next] : []), ...missed]
+    const kinds = (kind: 'break' | 'meal') => urgent.filter((e) => e.kind === kind).length
+    const at = (e: (typeof urgent)[number]) =>
+      kinds(e.kind) > 1 ? ` ${formatTime(e.startMin)}` : ''
+    const items: MenuItem[] = []
+    let hasPrimary = false
+    const add = (item: Omit<MenuItem, 'primary'> & { urgent?: boolean }) => {
+      const { urgent: isUrgent, ...rest } = item
+      const primary = Boolean(isUrgent) && !hasPrimary
+      if (primary) hasPrimary = true
+      items.push({ ...rest, primary })
+    }
+    if (out)
+      add({ label: `Back from ${out.kind}`, urgent: true, onSelect: () => bringBack(m, out) })
+    else {
+      if (due && next)
+        add({
+          label: `Send ${kindWord(next.kind)}${at(next)}`,
+          urgent: true,
+          onSelect: () => sendOut(m, next, Date.now()),
+        })
+      for (const e of urgent)
+        add({
+          label: `${kindWord(e.kind)}${at(e)} already taken`,
+          urgent: true,
+          onSelect: () => sendOut(m, e, plannedAt(date, e), true),
+        })
+      for (const e of missed) add({ label: `Skip ${e.kind}${at(e)}`, onSelect: () => skip(m, e) })
+    }
+    add({ label: 'Start timer', urgent: true, onSelect: () => void start(m) })
+    // Coming up but not due: still one tap, after the timer.
+    if (!out && next && !due)
+      add({
+        label: `Send ${kindWord(next.kind)}`,
+        onSelect: () => sendOut(m, next, Date.now()),
+      })
+    add({ label: 'More…', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'more' }) })
+    return items
   }
   /** Their day at a glance: each break and meal with its time, and when the shift ends. */
   const facts = (member: Member) => {

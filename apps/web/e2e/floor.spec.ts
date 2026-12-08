@@ -113,17 +113,18 @@ test('a break that was missed can be marked taken, and someone can be sent home 
   const due = page.locator('.fx-tile', { hasText: 'Break due' }).first()
   await expect(due).toBeVisible()
   const who = (await due.locator('.fx-tile__name').textContent()) ?? ''
+  // A due break offers "already taken" right away, with no More: it may have happened unmarked.
   // Marking it taken after the fact does not send them on a break.
   await due.click()
-  await page.getByRole('menuitem', { name: 'More…' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Went home' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Called out' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Send Break' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Break already taken' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Break already taken' }).click()
   await expect(tile(page, who)).not.toContainText('Break due')
   await expect(tile(page, who)).not.toContainText('On break')
   // Called out: they come off the floor, and Undo brings them back.
   await tile(page, who).click()
   await page.getByRole('menuitem', { name: 'More…' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Went home' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Called out' }).click()
   await expect(tile(page, who)).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -158,8 +159,9 @@ test('the menu shows the whole day, and a break missed an hour ago is asked abou
   await expect(asked).toBeVisible()
   const who = (await asked.locator('.fx-tile__name').textContent()) ?? ''
   await expect(asked).not.toHaveAttribute('data-flag', 'due')
+  // A break that looks missed asks right away, with both answers on the first page.
   await asked.click()
-  await page.getByRole('menuitem', { name: 'More…' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Break already taken' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Skip break' }).click()
   await expect(page.getByText(`${who} break skipped`)).toBeVisible()
   await expect(tile(page, who)).not.toContainText('Break missed?')
@@ -207,6 +209,14 @@ test('a meal is red from 30 minutes out and pulses from 15, with or without a ti
   await page.clock.runFor('00:12:00')
   await expect(near).toContainText(/Meal due @ \d+:\d\da/)
   await expect(near).toHaveAttribute('data-pulse', 'true')
+  // Stop the timer, and the menu leads with the meal: send it, or say it already happened.
+  await near.click()
+  await expect(near.locator('.fx-tile__clock')).toHaveCount(0)
+  await near.click()
+  const menuItems = page.getByRole('menuitem')
+  await expect(menuItems.first()).toHaveText('Send Meal')
+  await expect(page.getByRole('menuitem', { name: 'Meal already taken' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Start timer' })).toBeVisible()
 })
 test('those going home within the hour sit above a line, those coming in below it, and a start is 5 minutes early', async ({
   page,

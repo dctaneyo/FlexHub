@@ -30,12 +30,17 @@ function Tile({
   onOpen,
   onStop,
   onHold,
+  onSelect,
+  selected,
 }: {
   member: Member
   running: RunningInfo | undefined
   info: FloorInfo | undefined
   /** Someone with no timer running: open what can be done for them. */
   onOpen: (anchor: HTMLButtonElement) => void
+  /** On a bigger screen a tap picks the person, and the panel beside the grid does the rest. */
+  onSelect?: () => void
+  selected?: boolean
   onStop: () => void
   onHold: () => void
 }) {
@@ -74,11 +79,13 @@ function Tile({
       // whether or not a timer is running.
       data-flag={info?.mealAlert ? 'meal' : line?.kind === 'due' ? 'due' : undefined}
       data-pulse={info?.mealAlert === 'urgent' ? 'true' : undefined}
+      data-selected={selected ? 'true' : undefined}
+      aria-pressed={onSelect ? Boolean(selected) : undefined}
       // The name starts with what is shown, so saying what you see (for voice control) works.
       aria-label={
         running
-          ? `${member.name} ${formatElapsed(running.ms)}${line ? ` ${line.text}` : ''}${sayStatus ? `. ${sayStatus}` : ''}. Stop timer`
-          : `${member.name}${line ? ` ${line.text}` : ''}. Choose an action`
+          ? `${member.name} ${formatElapsed(running.ms)}${line ? ` ${line.text}` : ''}${sayStatus ? `. ${sayStatus}` : ''}. ${onSelect ? 'Show details' : 'Stop timer'}`
+          : `${member.name}${line ? ` ${line.text}` : ''}. ${onSelect ? 'Show details' : 'Choose an action'}`
       }
       onPointerDown={down}
       onPointerUp={clear}
@@ -90,7 +97,8 @@ function Tile({
           held.current = false
           return
         }
-        if (running) onStop()
+        if (onSelect) onSelect()
+        else if (running) onStop()
         else onOpen(event.currentTarget)
       }}
     >
@@ -130,6 +138,8 @@ export interface GridViewProps {
   onToggleOthers: () => void
   /** Whether to show the line that explains the taps. It goes away once they are known. */
   showHint: boolean
+  /** Given on a bigger screen: a tap picks a person instead of opening a menu or stopping a timer. */
+  select?: { selectedId: string | null; onSelect: (member: Member) => void }
   /** Tapped a name with no timer running; `anchor` is the tile, for the menu to open beside. */
   onOpen: (member: Member, anchor: HTMLButtonElement) => void
   onStop: (info: RunningInfo) => void
@@ -151,6 +161,8 @@ export function GridView(props: GridViewProps) {
           running={props.running.get(m.id)}
           info={props.info.get(m.id)}
           onOpen={(anchor) => props.onOpen(m, anchor)}
+          onSelect={props.select ? () => props.select?.onSelect(m) : undefined}
+          selected={props.select?.selectedId === m.id}
           onStop={() => {
             const r = props.running.get(m.id)
             if (r) props.onStop(r)
@@ -182,7 +194,7 @@ export function GridView(props: GridViewProps) {
           {grid(props.arriving)}
         </>
       ) : null}
-      {props.showHint ? (
+      {props.showHint && !props.select ? (
         <Text tone="graphite" variant="label">
           Tap a name for actions. Hold a running timer to change it.
         </Text>
