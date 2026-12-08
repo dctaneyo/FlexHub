@@ -61,7 +61,9 @@ async function setup(
   if (build) {
     await page.getByRole('link', { name: /^Schedule/ }).click()
     await page.getByRole('button', { name: 'Build schedule' }).click()
-    await expect(page.getByText('Schedule built.')).toBeVisible()
+    // A crowd on the same shift cannot all fit the rules, so the message can differ: what matters is
+    // that the schedule now exists.
+    await expect(page.getByRole('button', { name: 'Build schedule' })).toHaveCount(0)
   }
 }
 const blocks = (page: Page) => page.locator('.fx-timeline__block')
@@ -342,4 +344,42 @@ test('By person marks what has happened with an icon, and quiets it', async ({
   await expect(done.locator('.fx-icon')).toHaveCount(1)
   await expect(done.getByRole('button')).toHaveAccessibleName(/taken/)
   await expect(done).not.toContainText('taken, ')
+})
+
+test('with many people the hours stay at the top of the timeline while it scrolls', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  await setup(
+    page,
+    tablet ? '2032-03-26' : '2032-03-25',
+    tablet ? ['9954', '9955', '9956'] : ['9951', '9952', '9953'],
+    true,
+    undefined,
+    undefined,
+    30,
+  )
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  const scroller = page.locator('.fx-timeline__scroll')
+  await expect(scroller).toBeVisible()
+  // Everyone has arrived, so there is a long list to scroll.
+  await expect(
+    page.getByRole('list', { name: 'Breaks and meals by person' }).getByRole('listitem'),
+  ).toHaveCount(33)
+  // The timeline fits the window and scrolls inside it; the page itself does not move.
+  const fits = await scroller.evaluate((el) => ({
+    scrolls: el.scrollHeight > el.clientHeight + 100,
+    bottom: el.getBoundingClientRect().bottom,
+    inner: window.innerHeight,
+  }))
+  expect(fits.scrolls).toBe(true)
+  expect(fits.bottom).toBeLessThanOrEqual(fits.inner)
+  await scroller.evaluate((el) => el.scrollTo({ top: 600 }))
+  const axis = await page.locator('.fx-timeline__row--axis').boundingBox()
+  const box = await scroller.boundingBox()
+  expect(Math.abs((axis?.y ?? -99) - (box?.y ?? 0))).toBeLessThan(2)
+  // The last person is reachable, and the page behind did not scroll.
+  await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+  await expect(page.getByRole('listitem').filter({ hasText: 'Pat' }).last()).toBeInViewport()
+  expect(await page.locator('#main').evaluate((el) => el.scrollTop)).toBe(0)
 })

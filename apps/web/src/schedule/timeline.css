@@ -8,8 +8,38 @@
     gap: var(--space-3);
   }
   .fx-timeline__scroll {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  /* On a tablet or desktop the timeline fills what is left of the window and scrolls inside it, so
+     the hours have something to stay at the top of. */
+  @media (min-width: 48rem) {
+    .fx-shell__main:has(.fx-timeline) {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-bottom: var(--space-4);
+    }
+    .fx-shell__content:has(.fx-timeline) {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+    }
+    .fx-team.fx-schedule:has(.fx-timeline) {
+      height: 100%;
+    }
+    .fx-schedule__main:has(.fx-timeline) {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .fx-timeline {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .fx-timeline__scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
   }
   .fx-timeline__grid {
     position: relative;
@@ -27,9 +57,15 @@
     min-height: var(--target-min);
     border-bottom: var(--hairline) solid var(--rule);
   }
+  /* The hours stay at the top while the people scroll under them, and the names stay at the left
+     while the hours scroll past them. */
   .fx-timeline__row--axis {
+    position: sticky;
+    top: 0;
+    z-index: 6;
     min-height: 2.75rem;
     border-bottom: var(--hairline) solid var(--edge);
+    background: var(--paper);
   }
   .fx-timeline__who {
     position: sticky;
@@ -207,7 +243,7 @@
     pointer-events: none;
   }
   .fx-timeline__overlay[data-top="true"] {
-    z-index: 3;
+    z-index: 7;
   }
   .fx-timeline__overlay .fx-timeline__track {
     height: 100%;
