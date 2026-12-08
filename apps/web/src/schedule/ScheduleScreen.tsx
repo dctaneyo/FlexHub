@@ -17,6 +17,7 @@ import { PlanView } from '../plan/PlanView'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
+import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import type { Member } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
@@ -47,6 +48,8 @@ import {
   staleEntries,
 } from './model'
 import { SpikeSheet } from './SpikeSheet'
+import { timelineRange } from './span'
+import { Timeline } from './Timeline'
 import './schedule.css'
 
 type View = 'time' | 'person' | 'plan'
@@ -68,6 +71,8 @@ export function ScheduleScreen() {
   const { settings } = useSettings()
   const rules = settings.rules
   const now = useClock()
+  // A tablet or desktop has room for the day on one page; a phone keeps the list.
+  const roomy = useLayout() !== 'phone'
   const isToday = date === todayIso()
   const minutesNow = isToday ? minutesIntoDay(date, now) : null
   // Floor is where breaks and meals get sent out, so this screen is for the plan: opens by time.
@@ -117,6 +122,26 @@ export function ScheduleScreen() {
     }
   }
 
+  /** A block dragged to a new time: it is kept there, and Undo puts it back. */
+  const move = (entry: EntryRow, startMin: number) => {
+    const member = byId.get(entry.shiftId)
+    const save = (at: number, locked: boolean) =>
+      saveEntry({
+        date,
+        id: entry.id,
+        shiftId: entry.shiftId,
+        kind: entry.kind,
+        startMin: at,
+        lengthMin: entry.lengthMin,
+        locked,
+      })
+    void save(startMin, true)
+    toast({
+      message: `${member?.name ?? 'Team member'} ${entry.kind} moved to ${formatTime(startMin)}`,
+      actionLabel: 'Undo',
+      onAction: () => void save(entry.startMin, entry.locked),
+    })
+  }
   const open = (e: EntryRow) => {
     const member = byId.get(e.shiftId)
     if (member) setTarget({ entry: e, member, kind: e.kind, startMin: e.startMin })
@@ -143,7 +168,7 @@ export function ScheduleScreen() {
                   onChange={setView}
                   fullWidth
                   options={[
-                    { value: 'time' as const, label: 'By time' },
+                    { value: 'time' as const, label: roomy ? 'Timeline' : 'By time' },
                     { value: 'person' as const, label: 'By person' },
                     { value: 'plan' as const, label: 'Plan' },
                   ]}
@@ -215,7 +240,19 @@ export function ScheduleScreen() {
               onForecast={(opu, sfs) => void saveForecast({ date, opu, sfs })}
             />
           ) : shownView === 'time' ? (
-            <ByTime entries={shown} byId={byId} onOpen={open} />
+            roomy ? (
+              <Timeline
+                members={members}
+                entries={shown}
+                range={timelineRange(members, shown)}
+                spikes={spikeWindows(spikes as readonly Spike[], rules.spikeLength)}
+                nowMin={minutesNow}
+                onOpen={open}
+                onMove={move}
+              />
+            ) : (
+              <ByTime entries={shown} byId={byId} onOpen={open} />
+            )
           ) : (
             <ByPerson
               rules={rules}
@@ -230,6 +267,9 @@ export function ScheduleScreen() {
           {shownView !== 'plan' ? (
             <Text tone="graphite" variant="label" data>
               At most {most.breaks} on break and {most.meals} on meal at once
+              {roomy && shownView === 'time'
+                ? '. Click a block to edit it, or drag it to move it.'
+                : ''}
             </Text>
           ) : null}
         </section>

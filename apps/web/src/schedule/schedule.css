@@ -46,21 +46,16 @@
     color: var(--over);
   }
 
-  /* Controls in a column on the left, the schedule beside them. */
-  @media (min-width: 64rem) {
+  /* A tablet or desktop: the controls across the top and the schedule using the whole width. */
+  @media (min-width: 48rem) {
     .fx-team.fx-schedule {
-      display: grid;
-      grid-template-columns: minmax(19rem, 24rem) minmax(0, 1fr);
-      column-gap: var(--space-12);
-      align-items: start;
       max-width: none;
     }
-    .fx-schedule__side {
-      grid-column: 1;
+    .fx-schedule__switch > :first-child {
+      max-width: 28rem;
     }
-    .fx-schedule__main {
-      grid-column: 2;
-      grid-row: 1;
+    .fx-schedule__side {
+      max-width: 44rem;
     }
   }
 

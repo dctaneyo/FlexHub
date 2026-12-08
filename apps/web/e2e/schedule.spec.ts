@@ -79,7 +79,7 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await expect(page.getByText('10:00a to 3:00p (5 hrs)')).toBeVisible()
   // A short shift has no meal line at all: nothing is shown where a meal would be.
   await expect(page.getByText(/under 6 hours/)).toHaveCount(0)
-  await page.getByRole('radio', { name: 'By time' }).click()
+  await page.getByRole('radio', { name: /^(By time|Timeline)$/ }).click()
 
   // A spike at 8:00 is avoided on a rebuild.
   await fromMenu(page, 'Spikes')

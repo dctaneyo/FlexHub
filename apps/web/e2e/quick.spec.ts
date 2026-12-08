@@ -58,10 +58,13 @@ const quick = async (page: Page, who: string, item: string) => {
 }
 const entriesOf = async (page: Page, who: string) => {
   await page.getByRole('link', { name: /^Schedule/ }).click()
-  await page.getByRole('radio', { name: 'By time' }).click()
-  const texts = await page.locator('.fx-schedule__main .fx-roster__row').allTextContents()
+  await page.getByRole('radio', { name: /^(By time|Timeline)$/ }).click()
+  // A phone lists them by time; a tablet or desktop has blocks on a timeline.
+  const texts = await page
+    .locator('.fx-schedule__main .fx-roster__row, .fx-schedule__main .fx-timeline__block')
+    .allTextContents()
   await page.getByRole('link', { name: /^Team/ }).click()
-  return texts.filter((t) => new RegExp(`^\\d+:\\d\\d[ap]${who}`).test(t))
+  return texts.filter((t) => new RegExp(`^(\\d+:\\d\\d[ap])?${who}`).test(t))
 }
 
 test('a call-out is one tap, the schedule follows, and Undo puts it back', async ({ page }) => {

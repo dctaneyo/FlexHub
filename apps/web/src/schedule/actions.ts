@@ -1,4 +1,11 @@
-import { buildSchedule, type PlannedEntry, type Rules, uuidv7 } from '@flexhub/shared'
+import {
+  buildSchedule,
+  DEFAULT_RULES,
+  type PlannedEntry,
+  type Rules,
+  stableUuid,
+  uuidv7,
+} from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
 import { dayIdFor } from '../team/actions'
 import type { Member } from '../team/roster'
@@ -59,6 +66,29 @@ export async function buildDay(args: {
   }
 }
 
+/**
+ * Puts a meal on the schedule for someone who owes one and has none. The id comes from the person,
+ * so two devices doing this at once write the same row instead of two.
+ */
+export async function addOwedMeal(
+  date: string,
+  shiftId: string,
+  startMin: number,
+  lengthMin = DEFAULT_RULES.meal.length,
+): Promise<void> {
+  const e = await engine()
+  const dayId = await ensureDay(date)
+  await e.update('scheduleEntries', await stableUuid(`owed-meal:${shiftId}`), {
+    dayId,
+    dayTmId: shiftId,
+    kind: 'meal',
+    startMin,
+    lengthMin,
+    locked: false,
+    reason: null,
+    deletedAt: null,
+  })
+}
 /** Marks a break or meal as started now. Rebuilding then leaves it where it happened. */
 export async function markTaken(id: string, now = Date.now()): Promise<void> {
   await (await engine()).update('scheduleEntries', id, { takenAt: now })

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { minutesIntoDay } from '../batches/timer'
 import { todayIso } from '../design/date'
-import { markSkipped } from '../schedule/actions'
-import { missedBreaksToClear } from '../schedule/autoMissed'
+import { addOwedMeal, markSkipped } from '../schedule/actions'
+import { mealsToAdd, missedBreaksToClear } from '../schedule/autoMissed'
 import { entriesFor } from '../schedule/model'
 import { useRows } from '../sync/useRows'
 import { dayIdFor } from '../team/actions'
@@ -11,7 +11,8 @@ import { useClock } from '../useClock'
 /**
  * Keeps today's missed breaks from lingering as questions: when someone's break is long past and
  * their meal is within the hour, it is marked missed with no one asked. It runs wherever the app
- * is open, whichever screen is showing.
+ * is open, whichever screen is showing. It also adds a meal for anyone who owes one and has none,
+ * so the meal alerts never depend on the schedule having been built.
  */
 export function useAutoMissed(): void {
   const now = useClock(30_000)
@@ -42,6 +43,12 @@ export function useAutoMissed(): void {
       if (done.current.has(entry.id)) continue
       done.current.add(entry.id)
       void markSkipped(entry.id)
+    }
+    for (const { member, startMin } of mealsToAdd(members, entries, nowMin)) {
+      const key = `meal:${member.id}`
+      if (done.current.has(key)) continue
+      done.current.add(key)
+      void addOwedMeal(today, member.id, startMin)
     }
   }, [dayId, members, entries, now, today])
 }

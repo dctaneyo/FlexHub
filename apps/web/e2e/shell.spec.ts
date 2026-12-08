@@ -72,10 +72,14 @@ test.describe('navigation layout', () => {
       expect(Math.round(nav.y + nav.height)).toBe(view.height)
     } else {
       expect(Math.round(nav.x)).toBe(0)
-      expect(Math.round(nav.width)).toBe(80)
-      expect(Math.round(nav.height)).toBe(view.height)
+      // A light rail under a red bar that runs the full width, so the two never merge.
+      const header = await page.locator('.fx-shell__header').boundingBox()
+      expect(Math.round(nav.width)).toBe(88)
+      expect(Math.round(header?.width ?? 0)).toBe(view.width)
+      expect(Math.round(nav.y)).toBe(Math.round((header?.y ?? 0) + (header?.height ?? 0)))
+      expect(Math.round(nav.y + nav.height)).toBe(view.height)
       const main = await page.getByRole('main').boundingBox()
-      expect(main?.x).toBeGreaterThanOrEqual(80)
+      expect(main?.x).toBeGreaterThanOrEqual(88)
     }
   })
 
@@ -84,9 +88,13 @@ test.describe('navigation layout', () => {
     const colors = await page.evaluate(() => ({
       page: getComputedStyle(document.documentElement).backgroundColor,
       nav: getComputedStyle(document.querySelector('.fx-tabs') as Element).backgroundColor,
+      header: getComputedStyle(document.querySelector('.fx-shell__header') as Element)
+        .backgroundColor,
       position: getComputedStyle(document.querySelector('.fx-tabs') as Element).position,
     }))
-    expect(colors.page).toBe(colors.nav)
+    // The browser samples the bar at the bottom of a phone, and the red bar across the top otherwise.
+    const narrow = (page.viewportSize()?.width ?? 0) < 768
+    expect(colors.page).toBe(narrow ? colors.nav : colors.header)
     expect(colors.page).not.toBe('rgba(0, 0, 0, 0)')
     // On a phone the bar is fixed to the bottom edge, which is what the browser samples.
     if ((page.viewportSize()?.width ?? 0) < 768) expect(colors.position).toBe('fixed')

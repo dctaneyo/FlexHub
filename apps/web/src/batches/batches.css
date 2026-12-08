@@ -72,7 +72,7 @@
     inset-block: 0;
     inset-inline-start: 0;
     width: 0.5rem;
-    background: var(--accent);
+    background: var(--break);
   }
   /* A meal is red, and it must show against every tile color it can sit on. */
   .fx-tile[data-flag="meal"]::before {
@@ -403,7 +403,7 @@
     inset-block: var(--space-2);
     inset-inline-start: 0;
     width: 0.25rem;
-    background: var(--accent);
+    background: var(--break);
   }
   .fx-need[data-tone="over"]::before {
     background: var(--tile-over);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Member } from '../team/roster'
-import { missedBreaksToClear } from './autoMissed'
+import { mealsToAdd, missedBreaksToClear } from './autoMissed'
 import type { EntryRow } from './model'
 
 const member = (extra: Partial<Member> = {}): Member => ({
@@ -72,5 +72,24 @@ describe('missedBreaksToClear', () => {
     expect(ids([member({ callOut: true })], [brk, meal], h(10))).toEqual([])
     expect(ids([member({ isTl: true })], [brk, meal], h(10))).toEqual([])
     expect(ids([member()], [brk, meal], h(15))).toEqual([])
+  })
+})
+
+describe('mealsToAdd', () => {
+  const who = (m: Member[], e: EntryRow[], now: number) =>
+    mealsToAdd(m, e, now).map((x) => [x.member.id, x.startMin])
+  it('adds a meal for someone who owes one and has none, from 4 hours in', () => {
+    expect(who([member()], [], h(9, 59))).toEqual([])
+    expect(who([member()], [], h(10))).toEqual([['a', h(11, 30)]])
+  })
+  it('leaves people alone who already have a meal, taken or not', () => {
+    expect(who([member()], [entry('m', 'meal', h(11))], h(12))).toEqual([])
+    expect(who([member()], [entry('m', 'meal', h(11), { takenAt: 1 })], h(12))).toEqual([])
+  })
+  it('does not add for a short shift, a team leader, a call-out, or after the shift', () => {
+    expect(who([member({ endMin: h(11) })], [], h(10, 30))).toEqual([])
+    expect(who([member({ isTl: true })], [], h(12))).toEqual([])
+    expect(who([member({ callOut: true })], [], h(12))).toEqual([])
+    expect(who([member()], [], h(14, 30))).toEqual([])
   })
 })

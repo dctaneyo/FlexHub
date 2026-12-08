@@ -82,16 +82,16 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   expect((await columns(page, '.fx-roster__row')).length).toBe(2)
   await noSidewaysScroll(page)
 
-  // Schedule: the controls on the left and the schedule beside them.
+  // Schedule: the controls across the top, and the timeline using the whole width below them.
   await page.getByRole('link', { name: 'Schedule' }).click()
   await page.getByRole('button', { name: 'Build schedule' }).click()
   await expect(page.getByText('Schedule built.')).toBeVisible()
   const side = await box(page, '.fx-schedule__side')
   const main = await box(page, '.fx-schedule__main')
-  expect(main.x).toBeGreaterThanOrEqual(side.x + side.width)
-  expect(Math.abs(main.y - side.y)).toBeLessThan(40)
-  expect(main.width).toBeGreaterThan(600)
-  expect((await columns(page, '.fx-schedule__main .fx-roster__row')).length).toBe(2)
+  expect(main.y).toBeGreaterThanOrEqual(side.y + side.height)
+  expect(main.width).toBeGreaterThan(900)
+  await expect(page.locator('.fx-timeline')).toBeVisible()
+  expect((await box(page, '.fx-timeline__grid')).width).toBeGreaterThan(900)
   await page.getByRole('radio', { name: 'Plan' }).click()
   await expect(page.getByRole('table')).toBeVisible()
   await noSidewaysScroll(page)

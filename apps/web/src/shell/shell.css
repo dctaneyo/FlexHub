@@ -202,22 +202,45 @@
   @media (min-width: 48rem) {
     .fx-shell {
       grid-template-areas:
-        "nav header"
+        "header header"
         "nav main";
       grid-template-columns: var(--rail-w) minmax(0, 1fr);
-      grid-template-rows: auto 1fr;
+      grid-template-rows: auto minmax(0, 1fr);
     }
-
+    /* A light rail under the red bar: the two are never one block of red. The current screen is
+       a tinted pill with red type, not a color swap of the whole rail. */
     .fx-tabs {
       flex-direction: column;
+      align-items: stretch;
       align-self: stretch;
-      padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
-      border-top: 0;
+      gap: var(--space-1);
+      padding: var(--space-3) var(--space-2) 0 calc(var(--space-2) + env(safe-area-inset-left));
+      border-right: var(--hairline) solid var(--rule);
+      background: var(--sheet);
     }
-
     .fx-tab {
       flex: none;
-      min-height: 5rem;
+      min-height: 4.5rem;
+      border-radius: var(--radius-control);
+      color: var(--graphite);
+    }
+    .fx-tab:active {
+      background: var(--press);
+    }
+    .fx-tab[aria-current="page"] {
+      background: var(--rail-active);
+      color: var(--rail-active-ink);
+    }
+    .fx-tab[aria-current="page"]::before {
+      content: none;
+    }
+    .fx-tab:focus-visible {
+      outline-offset: 0;
+    }
+    .fx-tabs .fx-tab__badge[data-tone="over"] {
+      border-color: var(--over);
+      background: var(--over);
+      color: var(--on-over);
     }
 
     .fx-shell__content {

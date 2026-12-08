@@ -40,9 +40,14 @@
     --on-frame: light-dark(#ffffff, #f6eaec);
     --on-frame-dim: light-dark(#ffd9de, #f0c2c9);
     --over-on-frame: light-dark(#ff8fa0, #ff8fa0);
-    /* The one warm accent: the current tab and the main choice in a menu. */
-    --accent: #e3a73b;
-    --on-accent: #2a1c00;
+    /* The accent on the red frame: white, for the current tab, the main choice in a menu and the
+       sign-in button. Amber is kept for breaks (--break), so the two never mean the same thing. */
+    --accent: light-dark(#ffffff, #f6eaec);
+    --on-accent: light-dark(#c8102e, #7e0a1d);
+    --break: #e3a73b;
+    /* The current screen on the light rail. */
+    --rail-active: light-dark(#f5d7db, #3a1519);
+    --rail-active-ink: light-dark(#a30d26, #ff8a9a);
     /* Floor tiles: solid blocks of color. The color is the signal, so each pair is checked for contrast. */
     --tile: light-dark(#dddad8, #2a2626);
     --on-tile-dim: light-dark(#46423f, #bdb6b4);
@@ -108,7 +113,7 @@
     /* App frame */
     --header-h: 3.5rem;
     --tabbar-h: 4rem;
-    --rail-w: 5rem;
+    --rail-w: 5.5rem;
 
     /* Icons */
     --icon-sm: 1.25rem;
