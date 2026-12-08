@@ -146,6 +146,10 @@
     width: 100%;
     min-width: 0;
   }
+  /* The notice under the buttons sits close to them. */
+  .fx-team__head + .fx-empty {
+    padding-top: var(--space-4);
+  }
   .fx-team__search {
     width: 100%;
     max-width: 18rem;

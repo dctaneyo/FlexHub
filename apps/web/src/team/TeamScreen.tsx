@@ -140,6 +140,28 @@ export function TeamScreen() {
       <div className="fx-team__main">
         {!ready ? null : members.length === 0 ? (
           <>
+            {/* The same buttons in the same place as when there is a team: nothing above them. */}
+            <div className="fx-team__head">
+              <div className="fx-team__actions">
+                {canImport === false ? null : (
+                  <Button
+                    variant="primary"
+                    icon="import"
+                    aria-label="Import from photos"
+                    onClick={() => setImporting(true)}
+                  >
+                    Import
+                  </Button>
+                )}
+                <Button
+                  variant={canImport === false ? 'primary' : 'secondary'}
+                  icon="plus"
+                  onClick={() => setEditing('new')}
+                >
+                  Add TM
+                </Button>
+              </div>
+            </div>
             <EmptyState
               icon="team"
               title="No team added yet"
@@ -148,22 +170,7 @@ export function TeamScreen() {
                   ? `Add the people working ${isToday ? 'today' : formatLong(date)}, one at a time.`
                   : `Read the grid from photos, or add the people working ${isToday ? 'today' : formatLong(date)} one at a time.`
               }
-              action={
-                canImport === false
-                  ? { label: 'Add TM', icon: 'plus', onClick: () => setEditing('new') }
-                  : {
-                      label: 'Import',
-                      icon: 'import',
-                      ariaLabel: 'Import from photos',
-                      onClick: () => setImporting(true),
-                    }
-              }
             />
-            {canImport === false ? null : (
-              <Button icon="plus" onClick={() => setEditing('new')}>
-                Add TM
-              </Button>
-            )}
           </>
         ) : (
           <>
