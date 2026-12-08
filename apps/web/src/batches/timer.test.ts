@@ -85,10 +85,10 @@ describe('minutesIntoDay and onDuty', () => {
     expect(minutesIntoDay('2026-12-01', at(2026, 12, 6, 7))).toBeNull()
     expect(minutesIntoDay('nonsense', 0)).toBeNull()
   })
-  it('is on duty from 15 minutes before the start until the end', () => {
+  it('is on duty from 5 minutes before the start until the end', () => {
     const shift = { startMin: 840, endMin: 1350 }
-    expect(onDuty(shift, 824)).toBe(false)
-    expect(onDuty(shift, 825)).toBe(true)
+    expect(onDuty(shift, 834)).toBe(false)
+    expect(onDuty(shift, 835)).toBe(true)
     expect(onDuty(shift, 1349)).toBe(true)
     expect(onDuty(shift, 1350)).toBe(false)
   })

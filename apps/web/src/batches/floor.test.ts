@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EntryRow } from '../schedule/model'
 import type { Member } from '../team/roster'
-import { floorInfo } from './floor'
+import { bandOf, floorInfo } from './floor'
 
 const member = (extra: Partial<Member> = {}): Member => ({
   id: 'a',
@@ -100,13 +100,29 @@ describe('floorInfo', () => {
     expect(floorInfo(member(), [back], h(9, 13), at(9, 13)).line).toBeNull()
     expect(floorInfo(member(), [out], h(9, 30), at(9, 30)).line).toBeNull()
   })
-  it('says a shift ends within half an hour when nothing more pressing is going on', () => {
+  it('says a shift ends within the hour when nothing more pressing is going on', () => {
     expect(floorInfo(member(), [], h(14), at(14)).line).toEqual({
       kind: 'ends',
       text: 'Shift ends @ 2:30p',
     })
-    expect(floorInfo(member(), [], h(13), at(13)).line).toBeNull()
-    expect(floorInfo(member(), [], h(14, 30), at(14, 30)).line).toBeNull()
+    expect(floorInfo(member(), [], h(13, 30), at(13, 30)).line?.text).toBe('Shift ends @ 2:30p')
+    expect(floorInfo(member(), [], h(13, 29), at(13, 29)).line).toBeNull()
+  })
+  it('says the shift ended, for someone still timing past it', () => {
+    expect(floorInfo(member(), [], h(14, 40), at(14, 40)).line).toEqual({
+      kind: 'ends',
+      text: 'Shift ended @ 2:30p',
+    })
+  })
+  it('says when a shift starts, within the hour before it, until they are on the floor', () => {
+    const late = member({ startMin: h(14), endMin: h(22) })
+    expect(floorInfo(late, [], h(12, 59), at(12, 59)).line).toBeNull()
+    expect(floorInfo(late, [], h(13), at(13)).line).toEqual({
+      kind: 'starts',
+      text: 'Starts @ 2:00p',
+    })
+    expect(floorInfo(late, [], h(13, 54), at(13, 54)).line?.kind).toBe('starts')
+    expect(floorInfo(late, [], h(13, 55), at(13, 55)).line).toBeNull()
   })
   it('puts a break coming up ahead of the end of the shift', () => {
     const late = entry('b', 'break', h(14, 15))
@@ -152,5 +168,26 @@ describe('floorInfo', () => {
         'Meal missed? @ 10:00a',
       )
     })
+  })
+})
+describe('bandOf', () => {
+  const m = member({ startMin: h(14), endMin: h(22) })
+  it('puts someone going home within the hour above the rest', () => {
+    expect(bandOf(m, h(20, 59), false)).toBe('main')
+    expect(bandOf(m, h(21), false)).toBe('leaving')
+    expect(bandOf(m, h(21, 59), false)).toBe('leaving')
+  })
+  it('keeps someone who is still timing on the floor, in the going home group, past the end', () => {
+    expect(bandOf(m, h(22, 20), true)).toBe('leaving')
+    expect(bandOf(m, h(22, 20), false)).toBe('later')
+  })
+  it('puts someone coming in within the hour below, until 5 minutes before they start', () => {
+    expect(bandOf(m, h(12, 59), false)).toBe('later')
+    expect(bandOf(m, h(13), false)).toBe('arriving')
+    expect(bandOf(m, h(13, 54), false)).toBe('arriving')
+    expect(bandOf(m, h(13, 55), false)).toBe('main')
+  })
+  it('does not sort on another day', () => {
+    expect(bandOf(m, null, false)).toBe('main')
   })
 })

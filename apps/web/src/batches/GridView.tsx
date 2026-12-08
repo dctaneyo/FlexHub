@@ -66,6 +66,7 @@ function Tile({
       className="fx-tile"
       data-running={running ? 'true' : undefined}
       data-away={!running && line?.kind === 'away' ? 'true' : undefined}
+      data-arriving={line?.kind === 'starts' ? 'true' : undefined}
       data-status={tint ?? undefined}
       // A meal that is close or past is red, and from 15 minutes out the tile pulses: meals must not
       // be missed. A break that is due is amber. Both ride on the side of the tile, so they show
@@ -113,8 +114,12 @@ function Tile({
   )
 }
 export interface GridViewProps {
-  /** Who is shown, in a fixed order so a tile stays where the thumb expects it. */
-  tiles: readonly Member[]
+  /** Going home within the hour, or past it and still timing. Shown first. */
+  leaving: readonly Member[]
+  /** Everyone else on the floor, in a fixed order so a tile stays where the thumb expects it. */
+  onFloor: readonly Member[]
+  /** Coming in within the hour, shown last and quieter. */
+  arriving: readonly Member[]
   /** The rest of the team, one tap away. */
   others: readonly Member[]
   running: ReadonlyMap<string, RunningInfo>
@@ -156,11 +161,20 @@ export function GridView(props: GridViewProps) {
   )
   return (
     <section className="fx-batches__section" aria-label="Team">
-      {props.tiles.length === 0 ? (
+      {props.leaving.length + props.onFloor.length + props.arriving.length === 0 ? (
         <Text tone="graphite">Nobody is on shift right now.</Text>
-      ) : (
-        grid(props.tiles)
-      )}
+      ) : null}
+      {props.leaving.length > 0 ? grid(props.leaving) : null}
+      {props.leaving.length > 0 && props.onFloor.length + props.arriving.length > 0 ? (
+        <p className="fx-tiles__divider">Going home within the hour</p>
+      ) : null}
+      {props.onFloor.length > 0 ? grid(props.onFloor) : null}
+      {props.arriving.length > 0 ? (
+        <>
+          <p className="fx-tiles__divider">Coming in within the hour</p>
+          {grid(props.arriving)}
+        </>
+      ) : null}
       {props.showHint ? (
         <Text tone="graphite" variant="label">
           Tap a name for actions. Hold a running timer to change it.

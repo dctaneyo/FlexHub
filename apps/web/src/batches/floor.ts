@@ -4,13 +4,16 @@ import { awayNow, MISSED_MIN } from '../schedule/due'
 import { type EntryRow, isDone } from '../schedule/model'
 import { type Member, working } from '../team/roster'
 import { minuteOfDay } from './log'
+import { EARLY_MINUTES } from './timer'
 /** How far ahead a tile mentions what is coming. */
 export const HEADS_UP_MIN = 30
 /** A meal this close, or past, makes its tile pulse. */
 export const MEAL_PULSE_MIN = 15
+/** A tile says when a shift ends, or starts, from this far ahead. */
+export const SHIFT_HEADS_UP_MIN = 60
 export interface TileLine {
   /** `away` and `due` are about now; `soon` and `ends` are heads-ups; `missed` is a question. */
-  kind: 'away' | 'due' | 'soon' | 'ends' | 'missed'
+  kind: 'away' | 'due' | 'soon' | 'ends' | 'missed' | 'starts'
   text: string
 }
 export interface FloorInfo {
@@ -42,7 +45,8 @@ function mealAlert(
   rules: Rules,
 ): FloorInfo['mealAlert'] {
   // Only while they are in the building: not before they arrive, not after they have gone.
-  if (nowMin === null || nowMin < hours.startMin - 15 || nowMin >= hours.endMin) return null
+  if (nowMin === null || nowMin < hours.startMin - EARLY_MINUTES || nowMin >= hours.endMin)
+    return null
   const deadlineIn = hours.startMin + rules.meal.latest - nowMin
   let closest = Number.POSITIVE_INFINITY
   for (const e of open)
@@ -88,6 +92,18 @@ export function floorInfo(
       },
     }
   if (nowMin === null) return { ...base, line: null }
+  // Not here yet: say when they start, once that is within the hour.
+  if (nowMin < hours.startMin - EARLY_MINUTES)
+    return {
+      ...base,
+      line:
+        hours.startMin - nowMin <= SHIFT_HEADS_UP_MIN
+          ? { kind: 'starts', text: `Starts @ ${formatTime(hours.startMin)}` }
+          : null,
+    }
+  // Still here after the shift ended, for example finishing a batch.
+  if (nowMin >= endMin)
+    return { ...base, line: { kind: 'ends', text: `Shift ended @ ${formatTime(endMin)}` } }
   if (next) {
     const until = next.startMin - nowMin
     if (until <= 0)
@@ -101,7 +117,7 @@ export function floorInfo(
         line: { kind: 'soon', text: `${word(next.kind)} soon @ ${formatTime(next.startMin)}` },
       }
   }
-  if (endMin - nowMin > 0 && endMin - nowMin <= HEADS_UP_MIN)
+  if (endMin - nowMin > 0 && endMin - nowMin <= SHIFT_HEADS_UP_MIN)
     return { ...base, line: { kind: 'ends', text: `Shift ends @ ${formatTime(endMin)}` } }
   const stale = missed[0]
   if (stale)
@@ -110,4 +126,19 @@ export function floorInfo(
       line: { kind: 'missed', text: `${word(stale.kind)} missed? @ ${formatTime(stale.startMin)}` },
     }
   return { ...base, line: null }
+}
+/** Where a person's tile sits on the floor. */
+export type Band = 'leaving' | 'main' | 'arriving' | 'later'
+/**
+ * Going home within the hour (or already past the end, still timing), coming in within the hour,
+ * on the floor as usual, or neither. Someone with a running timer is always on the floor.
+ */
+export function bandOf(member: Member, nowMin: number | null, timing: boolean): Band {
+  if (nowMin === null) return 'main'
+  const { startMin, endMin } = working(member)
+  const here = timing || (nowMin >= startMin - EARLY_MINUTES && nowMin < endMin)
+  if (here) return endMin - nowMin <= SHIFT_HEADS_UP_MIN ? 'leaving' : 'main'
+  if (nowMin < startMin - EARLY_MINUTES && startMin - nowMin <= SHIFT_HEADS_UP_MIN)
+    return 'arriving'
+  return 'later'
 }

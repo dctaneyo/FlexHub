@@ -208,3 +208,54 @@ test('a meal is red from 30 minutes out and pulses from 15, with or without a ti
   await expect(near).toContainText(/Meal due @ \d+:\d\da/)
   await expect(near).toHaveAttribute('data-pulse', 'true')
 })
+test('those going home within the hour sit above a line, those coming in below it, and a start is 5 minutes early', async ({
+  page,
+}) => {
+  const day = '2031-12-07'
+  await page.clock.install({ time: new Date(2031, 11, 7, 7, 0) })
+  const rows = [
+    { ...row('Alva, Lou', '9851'), startMin: 360, endMin: 480 },
+    { ...row('Bock, Ren', '9852'), startMin: 360, endMin: 870 },
+    { ...row('Cole, Eli', '9853'), startMin: 470, endMin: 960 },
+    { ...row('Dunn, Zoe', '9854'), startMin: 540, endMin: 1000 },
+  ]
+  await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
+  await page.route('**/api/import/grid', (route) =>
+    route.fulfill({ json: { gridDate: day, notes: [], rows, model: 'test' } }),
+  )
+  await page.goto('/team')
+  await page.getByRole('button', { name: 'Import from photos' }).click()
+  const jpeg = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 20
+    c.height = 20
+    c.getContext('2d')?.fillRect(0, 0, 10, 10)
+    return c.toDataURL('image/jpeg').split(',')[1] as string
+  })
+  await page
+    .getByLabel('Photos of the daily grid')
+    .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+  await page.getByRole('button', { name: 'Read the grid' }).click()
+  await page.getByRole('button', { name: /^Add 4 to / }).click()
+  await expect(page.getByRole('button').filter({ hasText: /^Zoe/ })).toBeVisible()
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  const top = async (name: string) => (await tile(page, name).boundingBox())?.y ?? -1
+  const line = (text: string) => page.locator('.fx-tiles__divider', { hasText: text })
+  // Going home within the hour is first, with the end time on the tile.
+  await expect(tile(page, 'Lou')).toContainText('Shift ends @ 8:00a')
+  await expect(line('Going home within the hour')).toBeVisible()
+  expect(await top('Lou')).toBeLessThan((await line('Going home').boundingBox())?.y ?? 0)
+  expect(await top('Ren')).toBeGreaterThan((await line('Going home').boundingBox())?.y ?? 0)
+  // Coming in within the hour is last, quieter, with the start time.
+  await expect(line('Coming in within the hour')).toBeVisible()
+  await expect(tile(page, 'Eli')).toContainText('Starts @ 7:50a')
+  await expect(tile(page, 'Eli')).toHaveAttribute('data-arriving', 'true')
+  expect(await top('Eli')).toBeGreaterThan((await line('Coming in').boundingBox())?.y ?? 0)
+  // Two hours off is not on the floor yet.
+  await expect(tile(page, 'Zoe')).toHaveCount(0)
+  // Team members may clock in 5 minutes early, so at 7:45 Eli is on the floor like anyone else.
+  await page.clock.runFor('00:45:00')
+  await expect(line('Coming in within the hour')).toHaveCount(0)
+  await expect(tile(page, 'Eli')).not.toHaveAttribute('data-arriving', 'true')
+  await expect(tile(page, 'Eli')).not.toContainText('Starts')
+})

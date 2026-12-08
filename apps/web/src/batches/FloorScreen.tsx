@@ -37,7 +37,7 @@ import {
   stopBatches,
 } from './actions'
 import { BatchLog } from './BatchLog'
-import { type FloorInfo, floorInfo } from './floor'
+import { bandOf, type FloorInfo, floorInfo } from './floor'
 import { GridView, type RunningInfo } from './GridView'
 import { useFadingHint } from './hint'
 import { LimitsProvider } from './limits'
@@ -133,7 +133,6 @@ export function FloorScreen() {
   const minutesNow = isToday ? minutesIntoDay(date, now) : null
   const dutyMode = minutesNow !== null
   const nowOnShift = dutyMode ? idle.filter((m) => onDuty(working(m), minutesNow)) : idle
-  const others = dutyMode ? idle.filter((m) => !onDuty(working(m), minutesNow)) : []
   // The grid keeps everyone in roster order, so a tile never moves when a timer starts or stops.
   const runningById = new Map<string, RunningInfo & { batchId: string }>(
     running.map((r) => [
@@ -141,7 +140,20 @@ export function FloorScreen() {
       { member: r.member, ids: r.ids, startedAt: r.batch.startedAt, ms: r.ms, batchId: r.batch.id },
     ]),
   )
-  const gridTiles = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
+  const placed = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
+  const bandFor = (m: Member) => bandOf(m, minutesNow, runningById.has(m.id))
+  // Going home within the hour sit apart, soonest first, and so do those coming in within the hour.
+  // Everyone else keeps their place, so a tile does not move for no reason.
+  const leaving = placed
+    .filter((m) => bandFor(m) === 'leaving')
+    .sort((a, b) => working(a).endMin - working(b).endMin)
+  const onFloor = placed.filter((m) => bandFor(m) !== 'leaving')
+  const arriving = dutyMode
+    ? idle
+        .filter((m) => !placed.includes(m) && bandFor(m) === 'arriving')
+        .sort((a, b) => working(a).startMin - working(b).startMin)
+    : []
+  const others = dutyMode ? idle.filter((m) => !placed.includes(m) && !arriving.includes(m)) : []
   const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
   const log = buildLog(crew, byMember, now, limits)
   const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
@@ -351,7 +363,9 @@ export function FloorScreen() {
               />
             </div>
             <GridView
-              tiles={gridTiles}
+              leaving={leaving}
+              onFloor={onFloor}
+              arriving={arriving}
               others={others}
               running={runningById}
               info={infoById}

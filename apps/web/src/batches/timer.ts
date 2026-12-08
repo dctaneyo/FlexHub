@@ -76,7 +76,8 @@ export function summaryFor(batches: readonly Batch[]): { count: number; lastMs: 
 }
 
 /** A team member counts as on duty this long before their shift starts, in case they come in early. */
-export const EARLY_MINUTES = 15
+/** Team members may clock in this long before their shift starts, and are on the floor from then. */
+export const EARLY_MINUTES = 5
 
 /**
  * How many minutes into the selected day it is now, by the device's clock. Null when the day is

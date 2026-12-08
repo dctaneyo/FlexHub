@@ -252,6 +252,28 @@
     color: var(--ink);
   }
 
+  /* A thin line with a few quiet words, between those going home soon, those here, and those coming. */
+  .fx-tiles__divider {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    color: var(--graphite);
+    font-size: var(--text-caption);
+  }
+  .fx-tiles__divider::before,
+  .fx-tiles__divider::after {
+    content: "";
+    flex: 1 1 0;
+    height: var(--hairline);
+    background: var(--rule);
+  }
+  /* Coming in within the hour: outlined and quiet, still there to tap if they arrive early. */
+  .fx-tile[data-arriving] {
+    border: var(--hairline) solid var(--rule);
+    background: transparent;
+    color: var(--graphite);
+  }
   /* Out on a break or meal: striped and quiet, so nobody times a batch for them by mistake. */
   .fx-tile[data-away] {
     background: repeating-linear-gradient(

@@ -1,4 +1,5 @@
 import { DEFAULT_RULES, type Rules } from '@flexhub/shared'
+import { EARLY_MINUTES } from '../batches/timer'
 import { type Member, working } from '../team/roster'
 import { type EntryRow, isDone } from './model'
 
@@ -48,7 +49,7 @@ export function dueNow(
       continue
     }
     const hours = working(member)
-    if (nowMin < hours.startMin - 15 || nowMin >= hours.endMin) continue
+    if (nowMin < hours.startMin - EARLY_MINUTES || nowMin >= hours.endMin) continue
     const lateBy = nowMin - entry.startMin
     const item: DueItem = {
       entry,
