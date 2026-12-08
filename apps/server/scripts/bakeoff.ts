@@ -163,6 +163,8 @@ async function readWithQwen(images: Uint8Array[]): Promise<Outcome> {
     ms: Date.now() - started,
   }
 }
+// The app tidies spacing in names (extra spaces, a space before a comma), so that is not an error.
+const tidy = (text: string) => text.trim().replace(/\s+/g, ' ').replace(/\s+,/g, ',')
 const same = (a: Row, b: Row, field: keyof Row) =>
   field === 'badges'
     ? [...a.badges].sort().join(',') === [...b.badges].sort().join(',')
@@ -170,7 +172,9 @@ const same = (a: Row, b: Row, field: keyof Row) =>
       ? a.hours === null
         ? b.hours === null
         : b.hours !== null && Math.abs(a.hours - b.hours) < 0.005
-      : String(a[field]).trim() === String(b[field]).trim()
+      : field === 'name'
+        ? tidy(a.name) === tidy(b.name)
+        : String(a[field]).trim() === String(b[field]).trim()
 const FIELDS: (keyof Row)[] = ['name', 'badges', 'start', 'end', 'hours']
 function score(rows: Row[]) {
   // A person can be on the grid twice (two shifts, or overlapping photos), so each key row is
