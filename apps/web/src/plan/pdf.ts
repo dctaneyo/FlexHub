@@ -1,10 +1,14 @@
-import { PDFDocument, type PDFFont, StandardFonts } from '@cantoo/pdf-lib'
+import { PDFDocument, type PDFFont, PDFTextField, StandardFonts } from '@cantoo/pdf-lib'
 import type { PlanData, PlanRow } from './data'
 import { formatPlanDate } from './data'
 
 export const TEMPLATE_URL = '/templates/Target_2410_Daily_Plan_Blank.pdf'
 const ROWS_PER_PAGE = 60
-
+/**
+ * The lines people write on by hand. A viewer shrinks what is typed in them to fit (a type size of
+ * 0), so a long note is not cut off. The table keeps one fixed size per column so its rows match.
+ */
+const FREE_WRITING = /^(Notes|Start_of_Shift|Support_Planning|CheckIn|CallOut)_\d+$/
 /**
  * Standard PDF fonts cover Western European letters only. A nickname with a Hawaiian okina or a
  * macron would stop the whole PDF from being made, so those become their plain forms.
@@ -77,6 +81,14 @@ async function fillPage(
   if (page.of > 1)
     first.drawText(`Page ${page.number} of ${page.of}`, { x: 300, y: 757, size: 8, font })
   form.updateFieldAppearances(font)
+  // After drawing, because drawing writes the size it worked out into each box. What is drawn stays;
+  // typing over it in a viewer fits to the box.
+  for (const field of form.getFields())
+    if (FREE_WRITING.test(field.getName()) && field instanceof PDFTextField) {
+      field.acroField.setDefaultAppearance('/Helv 0 Tf 0 g')
+      for (const widget of field.acroField.getWidgets())
+        widget.setDefaultAppearance('/Helv 0 Tf 0 g')
+    }
   if (flatten) form.flatten()
   return doc
 }

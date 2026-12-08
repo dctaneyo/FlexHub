@@ -192,6 +192,21 @@ describe('fillPlan', () => {
     expect(doc.getPageCount()).toBe(1)
     expect(doc.getForm().getFields().length).toBeGreaterThan(300)
   })
+  it('sizes the lines people write on to fit, and keeps the table at one size per column', async () => {
+    const form = (await PDFDocument.load(await fillPlan(template, data(3)))).getForm()
+    const size = (name: string) =>
+      /([\d.\\0-9]+)\s+Tf/.exec(form.getTextField(name).acroField.getDefaultAppearance() ?? '')?.[1]
+    for (const name of [
+      'Notes_1',
+      'Start_of_Shift_1',
+      'Support_Planning_1',
+      'CheckIn_1',
+      'CallOut_1',
+    ])
+      expect(size(name)).toBe('0')
+    for (const name of ['TM_Name_1', 'Shift_1', 'Break_1', 'Meal_1', 'Forecast_OPU'])
+      expect(size(name)).not.toBe('0')
+  })
   it('lets what was filled in be typed over, and saved again', async () => {
     const doc = await PDFDocument.load(await fillPlan(template, data(3)))
     const form = doc.getForm()
