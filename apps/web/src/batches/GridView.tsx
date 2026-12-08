@@ -80,6 +80,7 @@ function Tile({
       data-flag={info?.mealAlert ? 'meal' : line?.kind === 'due' ? 'due' : undefined}
       data-pulse={info?.mealAlert === 'urgent' ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
+      data-compliance={info?.compliance ? 'true' : undefined}
       aria-pressed={onSelect ? Boolean(selected) : undefined}
       // The name starts with what is shown, so saying what you see (for voice control) works.
       aria-label={
@@ -115,7 +116,8 @@ function Tile({
         <>
           {' '}
           <span className="fx-tile__word" aria-hidden="true">
-            {line.text}
+            <span className="fx-tile__what">{line.label}</span>{' '}
+            <span className="fx-tile__when">{line.time}</span>
           </span>
         </>
       ) : null}

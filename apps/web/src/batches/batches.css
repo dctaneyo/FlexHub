@@ -154,10 +154,50 @@
     font-variant-numeric: tabular-nums;
     line-height: var(--leading-numeral);
   }
+  /* A line under the name has two rows: what it is, then when. They line up across the grid. */
   .fx-tile__word {
+    display: flex;
+    flex-direction: column;
     font-size: var(--text-caption);
     font-weight: var(--weight-label);
     line-height: var(--leading-body);
+  }
+  .fx-tile__when {
+    font-family: var(--font-data);
+    font-weight: var(--weight-data);
+  }
+  /* A meal not taken at 5.75 hours: the whole tile, in the loudest red, flashing. */
+  .fx-batches .fx-tile[data-compliance] {
+    background: var(--tile-over);
+    color: var(--on-tile-over);
+    outline: 0.25rem solid var(--on-tile-over);
+    outline-offset: -0.25rem;
+  }
+  .fx-tile[data-compliance] .fx-tile__what {
+    font-size: var(--text-label);
+    font-weight: var(--weight-title);
+    line-height: var(--leading-title);
+  }
+  .fx-tile[data-compliance] .fx-tile__when {
+    font-size: var(--text-lead);
+  }
+  /* Wins over the meal pulse and the timer colors: this is the loudest state there is. */
+  @media (prefers-reduced-motion: no-preference) {
+    .fx-batches .fx-tile[data-compliance],
+    .fx-batches .fx-tile[data-compliance][data-pulse]:not([data-running]) {
+      animation: fx-compliance 0.9s ease-in-out infinite;
+    }
+  }
+  @keyframes fx-compliance {
+    0%,
+    100% {
+      background-color: var(--tile-over);
+      outline-color: var(--on-tile-over);
+    }
+    50% {
+      background-color: var(--spruce);
+      outline-color: transparent;
+    }
   }
   /* Solid blocks: green while timing, amber from 25 minutes or when a break is due, red past 30. */
   .fx-tile[data-running] {

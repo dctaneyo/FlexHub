@@ -1,5 +1,6 @@
 import { DEFAULT_RULES, type Rules } from '@flexhub/shared'
 import { formatTime } from '../design/time'
+import { mealComplianceFor } from '../schedule/compliance'
 import { awayNow, MISSED_MIN } from '../schedule/due'
 import { type EntryRow, isDone } from '../schedule/model'
 import { type Member, working } from '../team/roster'
@@ -12,9 +13,21 @@ export const MEAL_PULSE_MIN = 15
 /** A tile says when a shift ends, or starts, from this far ahead. */
 export const SHIFT_HEADS_UP_MIN = 60
 export interface TileLine {
-  /** `away` and `due` are about now; `soon` and `ends` are heads-ups; `missed` is a question. */
-  kind: 'away' | 'due' | 'soon' | 'ends' | 'missed' | 'starts'
+  /**
+   * `compliance` is a meal not taken at 5.75 hours; `away` and `due` are about now; `soon` and
+   * `ends` are heads-ups; `missed` is a question.
+   */
+  kind: 'compliance' | 'away' | 'due' | 'soon' | 'ends' | 'missed' | 'starts'
+  /** The state, in a word or two: "Break", "Break missed", "Ends". */
+  label: string
+  /** The time that goes with it, on the line below. */
+  time: string
+  /** Both together, for reading aloud and for lists. */
   text: string
+}
+const line = (kind: TileLine['kind'], label: string, minutes: number): TileLine => {
+  const time = formatTime(minutes)
+  return { kind, label, time, text: `${label} ${time}` }
 }
 export interface FloorInfo {
   /** The one thing a tile says besides the name, or null when nothing needs saying. */
@@ -35,6 +48,8 @@ export interface FloorInfo {
    * the one thing that must not be missed, so this speaks even while a timer runs.
    */
   mealAlert: 'soon' | 'urgent' | null
+  /** Past 5.75 hours into the shift with a meal not taken, with the 6 hour mark to name. */
+  compliance: { markMin: number } | null
 }
 const word = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
 const byTime = (a: EntryRow, b: EntryRow) => a.startMin - b.startMin || a.kind.localeCompare(b.kind)
@@ -56,9 +71,9 @@ function mealAlert(
   return null
 }
 /**
- * What a team member's tile says. The most pressing thing wins: out on a break or meal, then one
- * that is due, then one coming within half an hour, then a shift that ends within half an hour,
- * then one that looks missed. Quiet when none of those apply.
+ * What a team member's tile says. The most pressing thing wins: a meal not taken at 5.75 hours,
+ * then out on a break or meal, then a break or meal that is due or within half an hour, then a
+ * shift that ends within the hour, then one that looks missed. Quiet when none of those apply.
  */
 export function floorInfo(
   member: Member,
@@ -75,6 +90,7 @@ export function floorInfo(
   const out = awayNow([member], mine, nowMs)[0]
   const hours = working(member)
   const endMin = hours.endMin
+  const compliance = mealComplianceFor(member, mine, nowMin)
   const base = {
     next,
     missed,
@@ -82,14 +98,15 @@ export function floorInfo(
     entries: mine,
     endMin,
     mealAlert: mealAlert(open, hours, nowMin, rules),
+    compliance,
   }
+  // The one thing that outranks everything: a meal not taken at 5.75 hours.
+  if (compliance)
+    return { ...base, line: line('compliance', 'MEAL COMPLIANCE!', compliance.markMin) }
   if (out)
     return {
       ...base,
-      line: {
-        kind: 'away',
-        text: `On ${out.entry.kind}, back ${formatTime(minuteOfDay(out.backBy))}`,
-      },
+      line: line('away', `${word(out.entry.kind)} till`, minuteOfDay(out.backBy)),
     }
   if (nowMin === null) return { ...base, line: null }
   // Not here yet: say when they start, once that is within the hour.
@@ -98,42 +115,27 @@ export function floorInfo(
       ...base,
       line:
         hours.startMin - nowMin <= SHIFT_HEADS_UP_MIN
-          ? { kind: 'starts', text: `Starts @ ${formatTime(hours.startMin)}` }
+          ? line('starts', 'Starts', hours.startMin)
           : null,
     }
   // Still here after the shift ended, for example finishing a batch.
   if (nowMin >= endMin) {
     // Sent out early: their end is the minute that was set, and the tile says so.
     const early = member.leftMin !== null && member.leftMin < member.endMin
-    return {
-      ...base,
-      line: {
-        kind: 'ends',
-        text: `${early ? 'Early Out' : 'Shift ended'} @ ${formatTime(endMin)}`,
-      },
-    }
+    return { ...base, line: line('ends', early ? 'Early Out' : 'Ended', endMin) }
   }
+  // A break or meal that is coming or due reads the same, "Break 8:30a": the bar and the pulse on
+  // the tile say how close it is, and the time says what it was planned for.
   if (next) {
     const until = next.startMin - nowMin
-    if (until <= 0)
-      return {
-        ...base,
-        line: { kind: 'due', text: `${word(next.kind)} due @ ${formatTime(next.startMin)}` },
-      }
+    if (until <= 0) return { ...base, line: line('due', word(next.kind), next.startMin) }
     if (until <= HEADS_UP_MIN)
-      return {
-        ...base,
-        line: { kind: 'soon', text: `${word(next.kind)} soon @ ${formatTime(next.startMin)}` },
-      }
+      return { ...base, line: line('soon', word(next.kind), next.startMin) }
   }
   if (endMin - nowMin > 0 && endMin - nowMin <= SHIFT_HEADS_UP_MIN)
-    return { ...base, line: { kind: 'ends', text: `Shift ends @ ${formatTime(endMin)}` } }
+    return { ...base, line: line('ends', 'Ends', endMin) }
   const stale = missed[0]
-  if (stale)
-    return {
-      ...base,
-      line: { kind: 'missed', text: `${word(stale.kind)} missed? @ ${formatTime(stale.startMin)}` },
-    }
+  if (stale) return { ...base, line: line('missed', `${word(stale.kind)} missed`, stale.startMin) }
   return { ...base, line: null }
 }
 /** Where a person's tile sits on the floor. */

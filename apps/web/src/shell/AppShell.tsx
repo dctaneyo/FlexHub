@@ -12,6 +12,7 @@ import { DayBanner, DayControl } from '../team/DayBar'
 import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
+import { ComplianceBanner } from './ComplianceBanner'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
 import './shell.css'
@@ -66,6 +67,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
           </div>
         </div>
         {showDay ? <DayBanner date={date} onChange={setDate} /> : null}
+        <ComplianceBanner items={alerts.compliance} />
       </header>
 
       <nav className="fx-tabs" aria-label="Main">

@@ -60,7 +60,7 @@ describe('needsYou', () => {
   })
   it('lists a due break with the button that sends it', () => {
     const [item] = run([ren], [entry('b1', 'a', 'break', h(9))], h(9, 10))
-    expect(item).toMatchObject({ action: 'send-break', tone: 'watch', text: 'Break due @ 9:00a' })
+    expect(item).toMatchObject({ action: 'send-break', tone: 'watch', text: 'Break due 9:00a' })
   })
   it('lists a meal from 15 minutes out, as the most urgent kind', () => {
     const items = run(
@@ -72,7 +72,7 @@ describe('needsYou', () => {
       ['Sam', 'send-meal', 'over'],
       ['Ren', 'send-break', 'watch'],
     ])
-    expect(items[0]?.text).toBe('Meal soon @ 10:00a')
+    expect(items[0]?.text).toBe('Meal 10:00a')
   })
   it('lists a timer that is long or over, to stop', () => {
     const timers = new Map([
@@ -89,6 +89,23 @@ describe('needsYou', () => {
     const out = entry('b1', 'a', 'break', h(9), { takenAt: at(9, 0) })
     expect(run([ren], [out], h(9, 5))).toEqual([])
     const [item] = run([ren], [out], h(9, 14))
-    expect(item).toMatchObject({ action: 'back', text: 'On break, due back 9:15a' })
+    expect(item).toMatchObject({ action: 'back', text: 'Break till 9:15a' })
+  })
+  it('puts a meal not taken at 5.75 hours above everything, with the 6 hour mark', () => {
+    const items = run(
+      [ren, sam],
+      [
+        entry('b1', 'a', 'break', h(8)),
+        entry('m1', 'a', 'meal', h(10)),
+        entry('m2', 'b', 'meal', h(11, 50)),
+      ],
+      h(11, 50),
+    )
+    expect(items[0]).toMatchObject({
+      member: { name: 'Ren' },
+      action: 'send-meal',
+      compliance: true,
+      text: 'MEAL COMPLIANCE! 12:00p',
+    })
   })
 })

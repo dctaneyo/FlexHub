@@ -1,5 +1,6 @@
 import type { Rules } from '@flexhub/shared'
 import { type Batch, elapsedMs, type Limits, minutesIntoDay, statusOf } from '../batches/timer'
+import { mealCompliance } from '../schedule/compliance'
 import { dueNow, MISSED_MIN } from '../schedule/due'
 import type { EntryRow } from '../schedule/model'
 import type { Member } from '../team/roster'
@@ -13,8 +14,10 @@ export interface TabAlerts {
   watch: number
   /** Running batches that are over. */
   over: number
+  /** Everyone past 5.75 hours into their shift with a meal not taken, with the 6 hour mark. */
+  compliance: { name: string; markMin: number }[]
 }
-export const NO_ALERTS: TabAlerts = { due: 0, dueLate: 0, watch: 0, over: 0 }
+export const NO_ALERTS: TabAlerts = { due: 0, dueLate: 0, watch: 0, over: 0, compliance: [] }
 
 /** What needs attention today, counted for the tab bar. Quiet when there is nothing. */
 export function countAlerts(args: {
@@ -46,5 +49,9 @@ export function countAlerts(args: {
     dueLate: due.filter((d) => d.lateBy >= 15).length,
     watch: states.filter((s) => s === 'watch').length,
     over: states.filter((s) => s === 'over').length,
+    compliance: mealCompliance(members, entries, minutesNow).map((c) => ({
+      name: c.member.name,
+      markMin: c.markMin,
+    })),
   }
 }

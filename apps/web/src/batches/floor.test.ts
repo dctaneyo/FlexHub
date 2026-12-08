@@ -46,15 +46,15 @@ describe('floorInfo', () => {
     expect(floorInfo(member(), [brk], h(8), at(8)).line).toBeNull()
   })
   it('says a break or meal is coming within half an hour, with its time', () => {
-    expect(floorInfo(member(), [brk], h(9), at(9)).line).toEqual({
+    expect(floorInfo(member(), [brk], h(9), at(9)).line).toMatchObject({
       kind: 'soon',
-      text: 'Break soon @ 9:30a',
+      text: 'Break 9:30a',
     })
   })
   it('says a break is due from its time on', () => {
-    expect(floorInfo(member(), [brk], h(9, 30), at(9, 30)).line).toEqual({
+    expect(floorInfo(member(), [brk], h(9, 30), at(9, 30)).line).toMatchObject({
       kind: 'due',
-      text: 'Break due @ 9:30a',
+      text: 'Break 9:30a',
     })
     expect(floorInfo(member(), [brk], h(10, 5), at(10, 5)).line?.kind).toBe('due')
   })
@@ -68,10 +68,10 @@ describe('floorInfo', () => {
     const info = floorInfo(member(), [brk, meal], h(10, 45), at(10, 45))
     expect(info.missed.map((e) => e.id)).toEqual(['b'])
     expect(info.next?.id).toBe('m')
-    expect(info.line).toEqual({ kind: 'soon', text: 'Meal soon @ 11:00a' })
-    expect(floorInfo(member(), [brk], h(10, 30), at(10, 30)).line).toEqual({
+    expect(info.line).toMatchObject({ kind: 'soon', text: 'Meal 11:00a' })
+    expect(floorInfo(member(), [brk], h(10, 30), at(10, 30)).line).toMatchObject({
       kind: 'missed',
-      text: 'Break missed? @ 9:30a',
+      text: 'Break missed 9:30a',
     })
     expect(floorInfo(member(), [brk], h(10, 29), at(10, 29)).line?.kind).toBe('due')
   })
@@ -93,7 +93,7 @@ describe('floorInfo', () => {
   it('says who is out and when they are due back, until they are marked back', () => {
     const out = entry('b', 'break', h(9), { takenAt: at(9, 5) })
     expect(floorInfo(member(), [out], h(9, 10), at(9, 10))).toMatchObject({
-      line: { kind: 'away', text: 'On break, back 9:20a' },
+      line: { kind: 'away', text: 'Break till 9:20a' },
       away: { id: 'b' },
     })
     const back = { ...out, returnedAt: at(9, 12) }
@@ -101,36 +101,36 @@ describe('floorInfo', () => {
     expect(floorInfo(member(), [out], h(9, 30), at(9, 30)).line).toBeNull()
   })
   it('says a shift ends within the hour when nothing more pressing is going on', () => {
-    expect(floorInfo(member(), [], h(14), at(14)).line).toEqual({
+    expect(floorInfo(member(), [], h(14), at(14)).line).toMatchObject({
       kind: 'ends',
-      text: 'Shift ends @ 2:30p',
+      text: 'Ends 2:30p',
     })
-    expect(floorInfo(member(), [], h(13, 30), at(13, 30)).line?.text).toBe('Shift ends @ 2:30p')
+    expect(floorInfo(member(), [], h(13, 30), at(13, 30)).line?.text).toBe('Ends 2:30p')
     expect(floorInfo(member(), [], h(13, 29), at(13, 29)).line).toBeNull()
   })
   it('says the shift ended, for someone still timing past it', () => {
-    expect(floorInfo(member(), [], h(14, 40), at(14, 40)).line).toEqual({
+    expect(floorInfo(member(), [], h(14, 40), at(14, 40)).line).toMatchObject({
       kind: 'ends',
-      text: 'Shift ended @ 2:30p',
+      text: 'Ended 2:30p',
     })
   })
   it('says someone went out early, with the minute they were sent', () => {
     const early = member({ leftMin: h(9, 7) })
-    expect(floorInfo(early, [], h(9, 7), at(9, 7)).line).toEqual({
+    expect(floorInfo(early, [], h(9, 7), at(9, 7)).line).toMatchObject({
       kind: 'ends',
-      text: 'Early Out @ 9:07a',
+      text: 'Early Out 9:07a',
     })
-    expect(floorInfo(early, [], h(11), at(11)).line?.text).toBe('Early Out @ 9:07a')
+    expect(floorInfo(early, [], h(11), at(11)).line?.text).toBe('Early Out 9:07a')
     // A planned early leave still ahead is just a shift end.
     const planned = member({ leftMin: h(13) })
-    expect(floorInfo(planned, [], h(12, 30), at(12, 30)).line?.text).toBe('Shift ends @ 1:00p')
+    expect(floorInfo(planned, [], h(12, 30), at(12, 30)).line?.text).toBe('Ends 1:00p')
   })
   it('says when a shift starts, within the hour before it, until they are on the floor', () => {
     const late = member({ startMin: h(14), endMin: h(22) })
     expect(floorInfo(late, [], h(12, 59), at(12, 59)).line).toBeNull()
-    expect(floorInfo(late, [], h(13), at(13)).line).toEqual({
+    expect(floorInfo(late, [], h(13), at(13)).line).toMatchObject({
       kind: 'starts',
-      text: 'Starts @ 2:00p',
+      text: 'Starts 2:00p',
     })
     expect(floorInfo(late, [], h(13, 54), at(13, 54)).line?.kind).toBe('starts')
     expect(floorInfo(late, [], h(13, 55), at(13, 55)).line).toBeNull()
@@ -162,11 +162,12 @@ describe('floorInfo', () => {
       expect(floorInfo(member(), [late], h(11, 10), at(11, 10)).mealAlert).toBe('soon')
       expect(floorInfo(member(), [late], h(11, 20), at(11, 20)).mealAlert).toBe('urgent')
     })
-    it('stops once the meal is taken or skipped, and ignores breaks', () => {
+    it('stops once the meal is taken, never for a skipped one, and ignores breaks', () => {
       const taken = entry('m', 'meal', h(10), { takenAt: at(10) })
       const skipped = entry('m', 'meal', h(10), { skippedAt: at(10) })
       expect(floorInfo(member(), [taken], h(10, 5), at(10, 5)).mealAlert).toBeNull()
-      expect(floorInfo(member(), [skipped], h(10, 5), at(10, 5)).mealAlert).toBeNull()
+      // A meal is not optional, so marking it skipped changes nothing.
+      expect(floorInfo(member(), [skipped], h(10, 5), at(10, 5)).mealAlert).toBe('urgent')
       expect(floorInfo(member(), [brk], h(9, 30), at(9, 30)).mealAlert).toBeNull()
     })
     it('says nothing on another day or outside the shift', () => {
@@ -174,10 +175,8 @@ describe('floorInfo', () => {
       expect(floorInfo(member(), [meal], h(15), at(15)).mealAlert).toBeNull()
     })
     it('puts the time on a due or missed meal', () => {
-      expect(floorInfo(member(), [meal], h(10, 5), at(10, 5)).line?.text).toBe('Meal due @ 10:00a')
-      expect(floorInfo(member(), [meal], h(11, 5), at(11, 5)).line?.text).toBe(
-        'Meal missed? @ 10:00a',
-      )
+      expect(floorInfo(member(), [meal], h(10, 5), at(10, 5)).line?.text).toBe('Meal 10:00a')
+      expect(floorInfo(member(), [meal], h(11, 5), at(11, 5)).line?.text).toBe('Meal missed 10:00a')
     })
   })
 })
@@ -200,5 +199,26 @@ describe('bandOf', () => {
   })
   it('does not sort on another day', () => {
     expect(bandOf(m, null, false)).toBe('main')
+  })
+})
+describe('meal compliance on a tile', () => {
+  const meal = entry('m', 'meal', h(10))
+  it('takes over the tile at 5.75 hours with the meal not taken, naming the 6 hour mark', () => {
+    expect(floorInfo(member(), [meal], h(11, 44), at(11, 44)).line?.kind).not.toBe('compliance')
+    const info = floorInfo(member(), [meal], h(11, 45), at(11, 45))
+    expect(info.line).toMatchObject({
+      kind: 'compliance',
+      label: 'MEAL COMPLIANCE!',
+      time: '12:00p',
+    })
+    expect(info.compliance).toEqual({ markMin: h(12) })
+  })
+  it('outranks being out on a break', () => {
+    const out = entry('b', 'break', h(11, 40), { takenAt: at(11, 46) })
+    expect(floorInfo(member(), [meal, out], h(11, 50), at(11, 50)).line?.kind).toBe('compliance')
+  })
+  it('goes away once the meal is taken', () => {
+    const had = entry('m', 'meal', h(10), { takenAt: at(11, 50) })
+    expect(floorInfo(member(), [had], h(11, 55), at(11, 55)).compliance).toBeNull()
   })
 })

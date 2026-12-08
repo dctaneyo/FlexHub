@@ -28,9 +28,12 @@ export interface EntryRow {
   /** When it was marked as skipped, so it stops asking for a break or meal that will not happen. */
   skippedAt?: number | null
 }
-/** Taken or skipped: either way it no longer needs doing, and a rebuild leaves it as it is. */
-export const isDone = (e: Pick<EntryRow, 'takenAt' | 'skippedAt'>): boolean =>
-  e.takenAt !== null || e.skippedAt != null
+/**
+ * Taken, or a break that was skipped: either way it no longer needs doing, and a rebuild leaves it
+ * as it is. A meal is never skipped: it counts as done only once it has been taken.
+ */
+export const isDone = (e: Pick<EntryRow, 'takenAt' | 'skippedAt' | 'kind'>): boolean =>
+  e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null)
 export interface SpikeRow extends Spike {
   id: string
 }

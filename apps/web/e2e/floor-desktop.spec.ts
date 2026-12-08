@@ -82,7 +82,7 @@ test('on a wide screen a click picks a person, and the panel beside the grid doe
   // A button in "Needs you" does its job in one click.
   const who = (await sendBreak.getAttribute('aria-label'))?.replace('Send Break for ', '') ?? ''
   await sendBreak.click()
-  await expect(tile(page, who)).toContainText('On break, back')
+  await expect(tile(page, who)).toContainText('Break till')
 })
 test('on a tablet held upright, a bar says what needs you and a sheet holds the picked person', async ({
   page,

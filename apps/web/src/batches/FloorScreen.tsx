@@ -255,6 +255,8 @@ export function FloorScreen() {
     })
   }
   const skip = (member: Member, entry: { id: string; kind: 'break' | 'meal' }) => {
+    // A meal is never optional: only a break can be skipped.
+    if (entry.kind !== 'break') return
     void markSkipped(entry.id)
     toast({
       message: `${member.name} ${entry.kind} skipped`,
@@ -297,7 +299,7 @@ export function FloorScreen() {
         ...(callOut ? [{ label: 'Called out', destructive: true, onSelect: callOut }] : []),
         // A break that was cleared as missed but did happen.
         ...(isToday ? (info?.entries ?? []) : [])
-          .filter((e) => e.skippedAt != null && e.takenAt === null)
+          .filter((e) => e.kind === 'break' && e.skippedAt != null && e.takenAt === null)
           .map((e) => ({
             label: `${kindWord(e.kind)} was taken`,
             onSelect: () => sendOut(m, e, plannedAt(date, e), true),
@@ -307,7 +309,9 @@ export function FloorScreen() {
             label: `${kindWord(e.kind)}${when(e)} already taken`,
             onSelect: () => sendOut(m, e, plannedAt(date, e), true),
           },
-          { label: `Skip ${e.kind}${when(e)}`, onSelect: () => skip(m, e) },
+          ...(e.kind === 'break'
+            ? [{ label: `Skip ${e.kind}${when(e)}`, onSelect: () => skip(m, e) }]
+            : []),
         ]),
         { label: 'Back', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'main' }) },
       ]
@@ -324,17 +328,27 @@ export function FloorScreen() {
     const needs: MenuItem[] = []
     if (out) needs.push({ label: `Back from ${out.kind}`, onSelect: () => bringBack(m, out) })
     else {
-      if (due && next)
+      // Send comes first, and a meal before a break. A meal planned long ago and never taken still
+      // gets its Send button: it is the one that matters most.
+      const sends = [
+        ...(due && next ? [next] : []),
+        ...missed.filter((x) => x.kind === 'meal'),
+      ].sort((a, b) => Number(b.kind === 'meal') - Number(a.kind === 'meal'))
+      for (const e of sends)
         needs.push({
-          label: `Send ${kindWord(next.kind)}${at(next)}`,
-          onSelect: () => sendOut(m, next, Date.now()),
+          label: `Send ${kindWord(e.kind)}${at(e)}`,
+          onSelect: () => sendOut(m, e, Date.now()),
         })
-      for (const e of urgent)
+      for (const e of [...urgent].sort(
+        (a, b) => Number(b.kind === 'meal') - Number(a.kind === 'meal'),
+      ))
         needs.push({
           label: `${kindWord(e.kind)}${at(e)} already taken`,
           onSelect: () => sendOut(m, e, plannedAt(date, e), true),
         })
-      for (const e of missed)
+      // Breaks can be skipped. Meals cannot: all that is offered for a meal is sending it or saying
+      // it was taken.
+      for (const e of missed.filter((x) => x.kind === 'break'))
         needs.push({ label: `Skip ${e.kind}${at(e)}`, onSelect: () => skip(m, e) })
     }
     // The most urgent thing is the one in the accent color. With nothing urgent, Start timer is.
@@ -358,14 +372,17 @@ export function FloorScreen() {
       <div role="group" aria-label={`${member.name}'s day`} className="fx-menu__facts">
         {info.entries.map((e) => {
           const done = e.takenAt !== null
+          // Only a break can be skipped. A tick means taken, a cross means skipped.
+          const skipped = !done && e.kind === 'break' && e.skippedAt != null
           return (
-            <span key={e.id} className="fx-menu__fact" data-done={done || e.skippedAt != null}>
+            <span key={e.id} className="fx-menu__fact" data-done={done || skipped}>
               <span className="fx-menu__fact-label">{kindWord(e.kind)}</span>
               <span className="fx-menu__fact-time">
                 {formatTime(e.startMin)}
                 {done ? <Icon name="check" size="sm" /> : null}
                 {done ? <span className="fx-visually-hidden">taken</span> : null}
-                {e.skippedAt != null ? <span className="fx-menu__fact-label">skipped</span> : null}
+                {skipped ? <Icon name="close" size="sm" /> : null}
+                {skipped ? <span className="fx-visually-hidden">skipped</span> : null}
               </span>
             </span>
           )

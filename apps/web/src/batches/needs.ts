@@ -13,6 +13,8 @@ export interface NeedItem {
   /** `over` is a meal, or a timer past its limit; `watch` is everything else. */
   tone: 'over' | 'watch'
   entry: EntryRow | null
+  /** A meal not taken at 5.75 hours: above everything else. */
+  compliance?: boolean
 }
 const ORDER: Record<NeedItem['action'], number> = {
   'send-meal': 0,
@@ -37,11 +39,21 @@ export function needsYou(args: {
     const info = args.info.get(member.id)
     if (!info) continue
     const next = info.next
-    if (info.mealAlert === 'urgent' && next?.kind === 'meal')
+    const owed = info.entries.find((e) => e.kind === 'meal' && e.takenAt === null) ?? null
+    if (info.compliance && owed)
       out.push({
         member,
         action: 'send-meal',
-        text: `Meal ${next.startMin <= minuteOfDay(args.nowMs) ? 'due' : 'soon'} @ ${formatTime(next.startMin)}`,
+        text: `MEAL COMPLIANCE! ${formatTime(info.compliance.markMin)}`,
+        tone: 'over',
+        entry: owed,
+        compliance: true,
+      })
+    else if (info.mealAlert === 'urgent' && next?.kind === 'meal')
+      out.push({
+        member,
+        action: 'send-meal',
+        text: `Meal${next.startMin <= minuteOfDay(args.nowMs) ? ' due' : ''} ${formatTime(next.startMin)}`,
         tone: 'over',
         entry: next,
       })
@@ -52,7 +64,7 @@ export function needsYou(args: {
         out.push({
           member,
           action: 'stop',
-          text: status === 'over' ? 'Timer over the limit' : 'Timer getting long',
+          text: status === 'over' ? 'Timer over' : 'Timer long',
           tone: status === 'over' ? 'over' : 'watch',
           entry: null,
         })
@@ -61,7 +73,7 @@ export function needsYou(args: {
       out.push({
         member,
         action: 'send-break',
-        text: info.line.text,
+        text: `Break due ${formatTime(next.startMin)}`,
         tone: 'watch',
         entry: next,
       })
@@ -71,7 +83,7 @@ export function needsYou(args: {
         out.push({
           member,
           action: 'back',
-          text: `On ${info.away.kind}, due back ${formatTime(minuteOfDay(backBy))}`,
+          text: `${info.away.kind === 'break' ? 'Break' : 'Meal'} till ${formatTime(minuteOfDay(backBy))}`,
           tone: 'watch',
           entry: info.away,
         })
@@ -79,6 +91,7 @@ export function needsYou(args: {
   }
   return out.sort(
     (a, b) =>
+      Number(Boolean(b.compliance)) - Number(Boolean(a.compliance)) ||
       (a.tone === b.tone ? 0 : a.tone === 'over' ? -1 : 1) ||
       ORDER[a.action] - ORDER[b.action] ||
       a.member.name.localeCompare(b.member.name),

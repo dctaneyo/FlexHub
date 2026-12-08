@@ -81,7 +81,10 @@ export function SelectedPanel(props: {
   const { member, info, actions } = props
   const next = props.today ? info.next : null
   const out = props.today ? info.away : null
-  const due = info.line?.kind === 'due'
+  // A meal planned long ago and never taken still gets its Send button, and counts as due.
+  const owedMeal = props.today ? (info.missed.find((e) => e.kind === 'meal') ?? null) : null
+  const sendTarget = owedMeal ?? next
+  const due = info.line?.kind === 'due' || info.compliance !== null || owedMeal !== null
   // Everything still open, from a missed one to the next one coming.
   const open = props.today ? [...info.missed, ...(next ? [next] : [])] : []
   const clash = (kind: 'break' | 'meal') => open.filter((e) => e.kind === kind).length > 1
@@ -107,14 +110,19 @@ export function SelectedPanel(props: {
           <span
             key={e.id}
             className="fx-fact"
-            data-done={e.takenAt !== null || e.skippedAt != null}
+            data-done={e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null)}
           >
             <span className="fx-fact__label">{kindWord(e.kind)}</span>
             <span className="fx-fact__time">
               {formatTime(e.startMin)}
               {e.takenAt !== null ? <Icon name="check" size="sm" /> : null}
               {e.takenAt !== null ? <span className="fx-visually-hidden">taken</span> : null}
-              {e.skippedAt != null ? <span className="fx-fact__label">skipped</span> : null}
+              {e.takenAt === null && e.kind === 'break' && e.skippedAt != null ? (
+                <Icon name="close" size="sm" />
+              ) : null}
+              {e.takenAt === null && e.kind === 'break' && e.skippedAt != null ? (
+                <span className="fx-visually-hidden">skipped</span>
+              ) : null}
             </span>
           </span>
         ))}
@@ -145,9 +153,9 @@ export function SelectedPanel(props: {
           <Button variant="primary" onClick={() => actions.back(out)}>
             Back from {out.kind}
           </Button>
-        ) : next ? (
-          <Button variant={due ? 'primary' : 'secondary'} onClick={() => actions.send(next)}>
-            Send {kindWord(next.kind)}
+        ) : sendTarget ? (
+          <Button variant={due ? 'primary' : 'secondary'} onClick={() => actions.send(sendTarget)}>
+            Send {kindWord(sendTarget.kind)}
           </Button>
         ) : null}
         {actions.earlyOut ? (
@@ -165,14 +173,17 @@ export function SelectedPanel(props: {
             {kindWord(e.kind)}
             {when(e)} already taken
           </Button>,
-          <Button key={`${e.id}-s`} variant="quiet" onClick={() => actions.skip(e)}>
-            Skip {e.kind}
-            {when(e)}
-          </Button>,
+          // A meal is never optional, so only a break can be skipped.
+          e.kind === 'break' ? (
+            <Button key={`${e.id}-s`} variant="quiet" onClick={() => actions.skip(e)}>
+              Skip {e.kind}
+              {when(e)}
+            </Button>
+          ) : null,
         ])}
         {props.today
           ? info.entries
-              .filter((e) => e.skippedAt != null && e.takenAt === null)
+              .filter((e) => e.kind === 'break' && e.skippedAt != null && e.takenAt === null)
               .map((e) => (
                 <Button key={`${e.id}-t`} variant="quiet" onClick={() => actions.already(e)}>
                   {kindWord(e.kind)} was taken

@@ -49,6 +49,22 @@ const base = { today, rules: DEFAULT_RULES, limits: DEFAULT_LIMITS }
 describe('countAlerts', () => {
   const crew = [member('a'), member('b'), member('c')]
 
+  it('lists everyone at 5.75 hours into their shift with a meal not taken, with the 6 hour mark', () => {
+    const meal = (shiftId: string, extra: Partial<EntryRow> = {}) => ({
+      ...entry(`m-${shiftId}`, shiftId, 11 * 60, extra),
+      kind: 'meal' as const,
+      lengthMin: 30,
+    })
+    const r = countAlerts({
+      ...base,
+      members: crew,
+      // Shifts start at 7:00a, so 5.75 hours in is 12:45p and the 6 hour mark is 1:00p.
+      entries: [meal('a'), meal('b', { takenAt: at(12, 0) })],
+      batches: [],
+      now: at(12, 50),
+    })
+    expect(r.compliance).toEqual([{ name: 'a', markMin: 13 * 60 }])
+  })
   it('counts breaks and meals that are due, and how many are well late', () => {
     const r = countAlerts({
       ...base,
@@ -94,7 +110,7 @@ describe('countAlerts', () => {
       batches: [{ id: 'b', shiftId: 'l', startedAt: now - min(40), stoppedAt: null }],
       now,
     })
-    expect(r).toEqual({ due: 0, dueLate: 0, watch: 0, over: 0 })
+    expect(r).toEqual({ due: 0, dueLate: 0, watch: 0, over: 0, compliance: [] })
   })
 
   it('has no due count when the day is not today', () => {
