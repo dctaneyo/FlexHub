@@ -64,6 +64,13 @@
       "when": 1796639568155,
       "tag": "0008_keen_impossible_man",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796720357674,
+      "tag": "0009_loose_exiles",
+      "breakpoints": true
     }
   ]
 }

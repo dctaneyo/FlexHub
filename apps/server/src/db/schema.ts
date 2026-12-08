@@ -103,6 +103,8 @@ export const days = pgTable(
     date: text('date').notNull(),
     forecastOpu: text('forecast_opu'),
     forecastSfs: text('forecast_sfs'),
+    /** Warnings about this day's schedule that were told to be ignored, as ids joined by a bar. */
+    ignoredWarnings: text('ignored_warnings'),
   },
   (t) => [
     index('days_seq_idx').on(t.userId, t.seq),

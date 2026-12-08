@@ -18,6 +18,8 @@ export interface SegmentedProps<T extends string> {
   onChange: (next: T) => void
   /** Stretch to the full width with equal-width options. */
   fullWidth?: boolean
+  /** Show only the icons. The labels stay as the names for screen readers. */
+  iconOnly?: boolean
   className?: string
 }
 
@@ -28,6 +30,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   fullWidth = false,
+  iconOnly = false,
   className,
 }: SegmentedProps<T>) {
   const { register, onKeyDown } = useRadioKeys(options.length, (index) => {
@@ -41,6 +44,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       className={cx('fx-segmented', className)}
       data-full={fullWidth ? 'true' : undefined}
+      data-icons={iconOnly ? 'true' : undefined}
     >
       {options.map((option, index) => {
         const selected = option.value === value
@@ -56,8 +60,12 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >
-            {option.icon ? <Icon name={option.icon} size="sm" /> : null}
-            {option.label}
+            {option.icon ? <Icon name={option.icon} size={iconOnly ? 'md' : 'sm'} /> : null}
+            {iconOnly && option.icon ? (
+              <span className="fx-visually-hidden">{option.label}</span>
+            ) : (
+              option.label
+            )}
           </button>
         )
       })}

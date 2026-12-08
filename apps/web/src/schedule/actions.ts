@@ -185,6 +185,12 @@ export async function saveSpike(args: {
     ...(args.id ? {} : { dayId, deletedAt: null }),
   })
 }
+/** Which warnings on the day's schedule are to be ignored, kept with the day so every device agrees. */
+export async function setIgnoredWarnings(date: string, value: string | null): Promise<void> {
+  const e = await engine()
+  const dayId = await ensureDay(date)
+  await e.update('days', dayId, { ignoredWarnings: value })
+}
 /** The typed-in forecast numbers for the day, shown on the plan. */
 export async function saveForecast(args: {
   date: string

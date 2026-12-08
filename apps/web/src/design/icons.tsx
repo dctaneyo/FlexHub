@@ -33,6 +33,25 @@ export const icons = {
       <path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 13.6a5.5 5.5 0 0 1 3.5 5.9v1" />
     </>
   ),
+  // Ways of looking at the schedule
+  timeline: (
+    <>
+      <path d="M3 4v16" />
+      <path d="M7 7h8M10 12h10M7 17h6" />
+    </>
+  ),
+  person: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20.5v-1a5.5 5.5 0 0 1 5.5-5.5h3a5.5 5.5 0 0 1 5.5 5.5v1" />
+    </>
+  ),
+  plan: (
+    <>
+      <path d="M4 4h16v16H4z" />
+      <path d="M4 10h16M10 10v10" />
+    </>
+  ),
   settings: (
     <>
       <path d="M3 7h18M3 17h18" />

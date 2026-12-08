@@ -34,6 +34,7 @@ import {
   saveEntry,
   saveForecast,
   saveSpike,
+  setIgnoredWarnings,
 } from './actions'
 import { useCarriedOver } from './carried'
 import { EntrySheet, type EntryTarget } from './EntrySheet'
@@ -41,17 +42,16 @@ import {
   defaultStart,
   type EntryRow,
   entriesFor,
-  missingEntries,
   needs,
   peaks,
   plannedAt,
   type SpikeRow,
   spikesFor,
-  staleEntries,
 } from './model'
 import { SpikeSheet } from './SpikeSheet'
 import { timelineRange } from './span'
 import { Timeline } from './Timeline'
+import { readIgnored, scheduleWarnings, writeIgnored } from './warnings'
 import './schedule.css'
 
 type View = 'time' | 'person' | 'plan'
@@ -93,11 +93,31 @@ export function ScheduleScreen() {
   // Entries of people who have since left the day are not shown.
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
   const shown = useMemo(() => entries.filter((e) => byId.has(e.shiftId)), [entries, byId])
-  const missing = missingEntries(members, shown, rules)
-  const stale = staleEntries(members, shown, rules).length
+  // Each thing that does not add up, in words; any that were told to be ignored are set aside.
+  const warnings = useMemo(() => scheduleWarnings(members, shown, rules), [members, shown, rules])
   const planned = members.filter((m) => !needs(m, rules).reason).length
   const most = peaks(shown)
   const day = dayRows.rows.find((r) => r.id === dayId)
+  const ignored = useMemo(() => readIgnored(day?.fields.ignoredWarnings), [day])
+  const visible = warnings.filter((w) => !ignored.has(w.id))
+  const ignoredCount = warnings.length - visible.length
+  // A long list would push the schedule off the screen, so three show and the rest are a tap away.
+  const [allWarnings, setAllWarnings] = useState(false)
+  const FEW = 3
+  const ignoreAll = () => {
+    const before = writeIgnored(ignored)
+    void setIgnoredWarnings(date, writeIgnored([...ignored, ...visible.map((w) => w.id)]))
+    toast({
+      message: 'Ignoring these warnings for this day',
+      actionLabel: 'Undo',
+      onAction: () => void setIgnoredWarnings(date, before),
+    })
+  }
+  const showAgain = () => {
+    // Forget the ones that still apply; keep the rest in case they come back.
+    const live = new Set(warnings.map((w) => w.id))
+    void setIgnoredWarnings(date, writeIgnored([...ignored].filter((id) => !live.has(id))))
+  }
   const plan = useMemo(
     () =>
       buildPlan({
@@ -173,14 +193,21 @@ export function ScheduleScreen() {
                   label="Schedule view"
                   value={shownView}
                   onChange={setView}
-                  fullWidth
+                  iconOnly
                   options={[
-                    { value: 'time' as const, label: roomy ? 'Timeline' : 'By time' },
-                    { value: 'person' as const, label: 'By person' },
-                    { value: 'plan' as const, label: 'Plan' },
+                    {
+                      value: 'time' as const,
+                      label: roomy ? 'Timeline' : 'By time',
+                      icon: 'timeline' as const,
+                    },
+                    { value: 'person' as const, label: 'By person', icon: 'person' as const },
+                    { value: 'plan' as const, label: 'Plan', icon: 'plan' as const },
                   ]}
                 />
-                {/* Rebuilding and spikes are rare, so they sit behind one button and the list gets the room. */}
+                {/* Spikes shape every rebuild, so they are always in reach. */}
+                <Button onClick={() => setSpikesOpen(true)}>
+                  {spikes.length === 0 ? 'Spikes' : `Spikes (${spikes.length})`}
+                </Button>
                 <Menu
                   label="Schedule options"
                   items={[
@@ -189,10 +216,6 @@ export function ScheduleScreen() {
                       onSelect: () => {
                         if (!busy && planned > 0) void build()
                       },
-                    },
-                    {
-                      label: spikes.length === 0 ? 'Spikes' : `Spikes (${spikes.length})`,
-                      onSelect: () => setSpikesOpen(true),
                     },
                   ]}
                 />
@@ -217,22 +240,39 @@ export function ScheduleScreen() {
                   ? 'Nobody on this day needs a schedule.'
                   : `${planned} team ${planned === 1 ? 'member needs' : 'members need'} a break or meal.`}
               </Text>
-            ) : missing > 0 || stale > 0 ? (
-              <div className="fx-schedule__nudge">
-                <Text role="status" className="fx-schedule__warning">
-                  {missing > 0
-                    ? `${missing} ${missing === 1 ? 'person has' : 'people have'} no break or meal yet. `
-                    : ''}
-                  {stale > 0
-                    ? `${stale} ${stale === 1 ? 'break or meal no longer fits' : 'breaks and meals no longer fit'} the hours someone is working. `
-                    : ''}
+            ) : visible.length > 0 ? (
+              <div className="fx-schedule__nudge" role="status">
+                <ul className="fx-schedule__warnings">
+                  {(allWarnings ? visible : visible.slice(0, FEW)).map((w) => (
+                    <li key={w.id}>{w.text}</li>
+                  ))}
+                </ul>
+                <div className="fx-schedule__fixes">
+                  <Button
+                    variant="quiet"
+                    disabled={busy || planned === 0}
+                    onClick={() => void build()}
+                  >
+                    Rebuild
+                  </Button>
+                  <Button variant="quiet" onClick={ignoreAll}>
+                    Ignore
+                  </Button>
+                  {visible.length > FEW ? (
+                    <Button variant="quiet" onClick={() => setAllWarnings((v) => !v)}>
+                      {allWarnings ? 'Show fewer' : `Show all ${visible.length}`}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : ignoredCount > 0 ? (
+              <div className="fx-schedule__nudge" data-quiet="true">
+                <Text tone="graphite" variant="label">
+                  {ignoredCount === 1 ? '1 warning ignored' : `${ignoredCount} warnings ignored`}{' '}
+                  for this day.
                 </Text>
-                <Button
-                  variant="primary"
-                  disabled={busy || planned === 0}
-                  onClick={() => void build()}
-                >
-                  Rebuild
+                <Button variant="quiet" onClick={showAgain}>
+                  Show
                 </Button>
               </div>
             ) : null}

@@ -383,3 +383,41 @@ test('with many people the hours stay at the top of the timeline while it scroll
   await expect(page.getByRole('listitem').filter({ hasText: 'Pat' }).last()).toBeInViewport()
   expect(await page.locator('#main').evaluate((el) => el.scrollTop)).toBe(0)
 })
+
+test('warnings name who and when, rebuild or ignore sit beside them, and the views are icons', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  await setup(
+    page,
+    tablet ? '2032-03-31' : '2032-03-30',
+    tablet ? ['9914', '9915', '9916'] : ['9911', '9912', '9913'],
+    true,
+  )
+  // Someone added after the schedule was built has no break or meal.
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  await page.getByRole('button', { name: 'Floor options' }).click()
+  await page.getByRole('menuitem', { name: 'Add TM' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Add team member' })
+  await sheet.getByLabel('Name').fill('Pickup, Jo')
+  await sheet.getByRole('button', { name: 'Add Pickup, Jo' }).click()
+  await expect(page.getByText('Added Pickup, Jo to the day')).toBeVisible()
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  // The views are icons, small, and still named; Spikes is not behind a menu.
+  const views = page.getByRole('radiogroup', { name: 'Schedule view' })
+  await expect(views.getByRole('radio')).toHaveCount(3)
+  const one = await views.getByRole('radio').first().boundingBox()
+  expect(one?.width).toBeLessThanOrEqual(64)
+  await expect(page.getByRole('button', { name: 'Spikes' })).toBeVisible()
+  // The warning says who, and there is a link to fix it and one to ignore it.
+  const warning = page.getByText('Jo has no break or meal yet.')
+  await expect(warning).toBeVisible()
+  await page.getByRole('button', { name: 'Ignore' }).click()
+  await expect(warning).toHaveCount(0)
+  await expect(page.getByText('1 warning ignored for this day.')).toBeVisible()
+  await page.getByRole('button', { name: 'Show', exact: true }).click()
+  await expect(warning).toBeVisible()
+  await page.getByRole('button', { name: 'Rebuild', exact: true }).click()
+  await expect(warning).toHaveCount(0)
+  await expect(page.getByText(/warning.? ignored/)).toHaveCount(0)
+})
