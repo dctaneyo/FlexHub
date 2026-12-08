@@ -173,7 +173,7 @@ describe('fillPlan', () => {
   })
 
   it('fills the boxes of the template', async () => {
-    const bytes = await fillPlan(template, data(3), { keepEditable: true })
+    const bytes = await fillPlan(template, data(3))
     const form = (await PDFDocument.load(bytes)).getForm()
     expect(form.getTextField('Todays_Date').getText()).toBe('Tue, 12/1/2026')
     expect(form.getTextField('Forecast_OPU').getText()).toBe('1200')
@@ -187,10 +187,33 @@ describe('fillPlan', () => {
     expect(form.getTextField('TM_Name_4').getText() ?? '').toBe('')
   })
 
-  it('makes one flat page for a normal day', async () => {
+  it('makes one page for a normal day, with the boxes still fillable', async () => {
     const doc = await PDFDocument.load(await fillPlan(template, data(67 - 7)))
     expect(doc.getPageCount()).toBe(1)
+    expect(doc.getForm().getFields().length).toBeGreaterThan(300)
+  })
+  it('lets what was filled in be typed over, and saved again', async () => {
+    const doc = await PDFDocument.load(await fillPlan(template, data(3)))
+    const form = doc.getForm()
+    form.getTextField('Break_1').setText('9:15')
+    form.getTextField('TM_Name_4').setText('Added by hand')
+    const again = (await PDFDocument.load(await doc.save())).getForm()
+    expect(again.getTextField('Break_1').getText()).toBe('9:15')
+    expect(again.getTextField('TM_Name_4').getText()).toBe('Added by hand')
+    expect(again.getTextField('Meal_1').getText()).toBe('10:00')
+  })
+  it('can still flatten the page, so the text cannot be changed', async () => {
+    const doc = await PDFDocument.load(await fillPlan(template, data(3), { flatten: true }))
     expect(doc.getForm().getFields()).toHaveLength(0)
+  })
+  it('keeps the first page fillable when a day runs onto a second page', async () => {
+    const doc = await PDFDocument.load(await fillPlan(template, data(61)))
+    expect(doc.getPageCount()).toBe(2)
+    const form = doc.getForm()
+    expect(form.getTextField('TM_Name_1').getText()).toBe('Person 1 (8.5)')
+    // The 61st person is the first row of the second page, which is flat: not a box on page one.
+    expect(form.getTextField('TM_Name_60').getText()).toBe('Person 60 (8.5)')
+    expect(form.getFields().length).toBeGreaterThan(300)
   })
 
   it('continues onto a second page after 60 rows, and a third after 120', async () => {
@@ -204,9 +227,7 @@ describe('fillPlan', () => {
       sfs: Array.from({ length: 30 }, (_, i) => `S${i + 1}`),
       training: Array.from({ length: 10 }, (_, i) => `T${i + 1}`),
     }
-    const form = (
-      await PDFDocument.load(await fillPlan(template, many, { keepEditable: true }))
-    ).getForm()
+    const form = (await PDFDocument.load(await fillPlan(template, many))).getForm()
     expect(form.getTextField('SFS_Team_C1_R13').getText()).toBe('S13')
     expect(form.getTextField('SFS_Team_C2_R1').getText()).toBe('S14')
     expect(form.getTextField('SFS_Team_C2_R13').getText()).toBe('+5 more')
@@ -233,9 +254,7 @@ describe('fillPlan', () => {
     expect(
       (await PDFDocument.load(await fillPlan(template, { ...data(0), rows: [] }))).getPageCount(),
     ).toBe(1)
-    const form = (
-      await PDFDocument.load(await fillPlan(template, big, { keepEditable: true }))
-    ).getForm()
+    const form = (await PDFDocument.load(await fillPlan(template, big))).getForm()
     expect(form.getTextField('CallOut_8').getText()).toBe('+4 more')
   })
 })

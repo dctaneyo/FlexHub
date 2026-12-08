@@ -29,7 +29,7 @@ function sizeToFit(font: PDFFont, text: string, width: number, max: number, min 
 async function fillPage(
   template: Uint8Array,
   page: { data: PlanData; rows: PlanRow[]; first: boolean; number: number; of: number },
-  keepEditable: boolean,
+  flatten: boolean,
 ): Promise<PDFDocument> {
   const doc = await PDFDocument.load(template)
   const font = await doc.embedFont(StandardFonts.Helvetica)
@@ -77,37 +77,33 @@ async function fillPage(
   if (page.of > 1)
     first.drawText(`Page ${page.number} of ${page.of}`, { x: 300, y: 757, size: 8, font })
   form.updateFieldAppearances(font)
-  if (!keepEditable) form.flatten()
+  if (flatten) form.flatten()
   return doc
 }
 
 /**
- * Fills the Daily Plan. More than 60 team members continue onto further pages that repeat the date
- * and table. Pages are flattened (the text becomes part of the page) so they print the same
- * everywhere; pass `keepEditable` to leave the boxes fillable, for checking.
+ * Fills the Daily Plan. The boxes stay fillable, so anything can still be typed over in a PDF
+ * viewer. More than 60 team members continue onto further pages that repeat the date and table;
+ * those pages are flattened (the text becomes part of the page), because every page of the
+ * template has boxes with the same names and one document cannot hold two boxes of a name. Pass
+ * `flatten` to flatten the first page too.
  */
 export async function fillPlan(
   template: Uint8Array,
   data: PlanData,
-  options: { keepEditable?: boolean } = {},
+  options: { flatten?: boolean } = {},
 ): Promise<Uint8Array> {
   const chunks: PlanRow[][] = []
   for (let i = 0; i < Math.max(1, data.rows.length); i += ROWS_PER_PAGE)
     chunks.push(data.rows.slice(i, i + ROWS_PER_PAGE))
-  const pages: PDFDocument[] = []
-  for (const [i, rows] of chunks.entries())
-    pages.push(
-      await fillPage(
-        template,
-        { data, rows, first: i === 0, number: i + 1, of: chunks.length },
-        options.keepEditable ?? false,
-      ),
-    )
-  if (pages.length === 1) return (pages[0] as PDFDocument).save()
-  const out = await PDFDocument.create()
-  for (const doc of pages) {
-    const [copied] = await out.copyPages(doc, [0])
-    if (copied) out.addPage(copied)
+  const fill = (rows: PlanRow[], i: number, flatten: boolean) =>
+    fillPage(template, { data, rows, first: i === 0, number: i + 1, of: chunks.length }, flatten)
+  // The first page is the one that keeps its boxes, and the others are copied onto it.
+  const doc = await fill(chunks[0] ?? [], 0, options.flatten ?? false)
+  for (const [i, rows] of chunks.entries()) {
+    if (i === 0) continue
+    const [copied] = await doc.copyPages(await fill(rows, i, true), [0])
+    if (copied) doc.addPage(copied)
   }
-  return out.save()
+  return doc.save()
 }
