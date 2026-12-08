@@ -133,10 +133,10 @@ test('says plainly when the photos cannot be read', async ({ page }) => {
 test('hides the import button when this server cannot read photos', async ({ page }) => {
   await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: false } }))
   await page.goto('/team')
-  await expect(page.getByRole('button', { name: 'Add team member' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add TM' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Import from photos' })).toHaveCount(0)
   // With nothing to import from, adding by hand is the main button.
-  await expect(page.getByRole('button', { name: 'Add team member' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Add TM' })).toHaveAttribute(
     'data-variant',
     'primary',
   )

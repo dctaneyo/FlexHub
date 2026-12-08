@@ -150,7 +150,7 @@ test('today, shows who is on shift now, keeps the rest one tap away, and adds a 
 
   // Support from another work center, or a pickup shift, is added on the spot, starting now.
   await page.getByRole('button', { name: 'Floor options' }).click()
-  await page.getByRole('menuitem', { name: 'Add team member' }).click()
+  await page.getByRole('menuitem', { name: 'Add TM' }).click()
   // A name is all it asks for.
   const sheet = page.getByRole('dialog', { name: 'Add team member' })
   await expect(sheet.getByRole('textbox')).toHaveCount(1)
@@ -316,7 +316,7 @@ test('adding by name offers people you have added before, and keeps their record
   // On the second day, Mo is a regular who is not on today's grid.
   await page.getByRole('link', { name: 'Floor' }).click()
   await page.getByRole('button', { name: 'Floor options' }).click()
-  await page.getByRole('menuitem', { name: 'Add team member' }).click()
+  await page.getByRole('menuitem', { name: 'Add TM' }).click()
   const sheet = page.getByRole('dialog', { name: 'Add team member' })
   await sheet.getByLabel('Name').fill('keal')
   await sheet.getByRole('button', { name: 'Kealoha, Mo' }).click()
@@ -359,7 +359,7 @@ test('typing the name of someone known adds them, not a second copy', async ({ p
   // Ren is on the first day. On the second, type Ren's grid name exactly.
   await page.getByRole('link', { name: 'Floor' }).click()
   await page.getByRole('button', { name: 'Floor options' }).click()
-  await page.getByRole('menuitem', { name: 'Add team member' }).click()
+  await page.getByRole('menuitem', { name: 'Add TM' }).click()
   await page.getByRole('dialog', { name: 'Add team member' }).getByLabel('Name').fill('alva, ren')
   await page.getByRole('button', { name: 'Add alva, ren' }).click()
   // Added under the name already on record (Alva, Ren), not as a second "alva, ren".

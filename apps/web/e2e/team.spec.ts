@@ -36,7 +36,7 @@ async function secondDevice(browser: Browser) {
 }
 
 async function addMember(page: Page, name: string, goesBy?: string) {
-  await page.getByRole('button', { name: 'Add team member' }).click()
+  await page.getByRole('button', { name: 'Add TM' }).click()
   await page.getByLabel('Name', { exact: true }).fill(name)
   if (goesBy) await page.getByLabel('Goes by (optional)').fill(goesBy)
   await page.getByRole('button', { name: 'Starts' }).click()
@@ -73,7 +73,7 @@ test('adds team members, keeps them after a reload, and tells apart two with the
 
 test('checks the form before saving', async ({ page }) => {
   await page.goto('/team')
-  await page.getByRole('button', { name: 'Add team member' }).click()
+  await page.getByRole('button', { name: 'Add TM' }).click()
   await page.getByLabel('Employee ID (optional)').fill('12')
   await page.getByRole('button', { name: 'Add to day' }).click()
   await expect(page.getByText('Enter a name.')).toBeVisible()

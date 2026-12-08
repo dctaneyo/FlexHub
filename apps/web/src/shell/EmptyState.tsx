@@ -9,7 +9,7 @@ export interface EmptyStateProps {
   title: string
   /** One sentence that says what to do next, not what is missing. */
   message: string
-  action?: { label: string; onClick: () => void }
+  action?: { label: string; onClick: () => void; icon?: IconName; ariaLabel?: string }
 }
 
 /** An empty screen is an invitation to act. */
@@ -24,7 +24,12 @@ export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
         <Text tone="graphite">{message}</Text>
       </div>
       {action ? (
-        <Button variant="primary" onClick={action.onClick}>
+        <Button
+          variant="primary"
+          icon={action.icon}
+          aria-label={action.ariaLabel}
+          onClick={action.onClick}
+        >
           {action.label}
         </Button>
       ) : null}

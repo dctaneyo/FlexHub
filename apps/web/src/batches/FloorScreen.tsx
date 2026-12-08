@@ -490,9 +490,7 @@ export function FloorScreen() {
                 </Button>
                 <Menu
                   label="Floor options"
-                  items={[
-                    { label: 'Add team member', icon: 'plus', onSelect: () => setAdding(true) },
-                  ]}
+                  items={[{ label: 'Add TM', icon: 'plus', onSelect: () => setAdding(true) }]}
                 />
               </div>
               <GridView

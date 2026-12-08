@@ -102,13 +102,18 @@ export function TeamScreen() {
             }
             action={
               canImport === false
-                ? { label: 'Add team member', onClick: () => setEditing('new') }
-                : { label: 'Import from photos', onClick: () => setImporting(true) }
+                ? { label: 'Add TM', icon: 'plus', onClick: () => setEditing('new') }
+                : {
+                    label: 'Import',
+                    icon: 'import',
+                    ariaLabel: 'Import from photos',
+                    onClick: () => setImporting(true),
+                  }
             }
           />
           {canImport === false ? null : (
             <Button icon="plus" onClick={() => setEditing('new')}>
-              Add team member
+              Add TM
             </Button>
           )}
         </>
@@ -121,8 +126,13 @@ export function TeamScreen() {
             <div className="fx-team__actions">
               {/* The daily start is reading the grid, so that is the main button when it is there. */}
               {canImport === false ? null : (
-                <Button variant="primary" onClick={() => setImporting(true)}>
-                  Import from photos
+                <Button
+                  variant="primary"
+                  icon="import"
+                  aria-label="Import from photos"
+                  onClick={() => setImporting(true)}
+                >
+                  Import
                 </Button>
               )}
               <Button
@@ -130,7 +140,7 @@ export function TeamScreen() {
                 icon="plus"
                 onClick={() => setEditing('new')}
               >
-                Add team member
+                Add TM
               </Button>
               <Button onClick={() => setPicking(true)}>SFS team</Button>
             </div>
