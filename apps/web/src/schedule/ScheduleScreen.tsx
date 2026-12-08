@@ -34,6 +34,7 @@ import {
   saveForecast,
   saveSpike,
 } from './actions'
+import { useCarriedOver } from './carried'
 import { EntrySheet, type EntryTarget } from './EntrySheet'
 import {
   defaultStart,
@@ -73,11 +74,14 @@ export function ScheduleScreen() {
   const now = useClock()
   // A tablet or desktop has room for the day on one page; a phone keeps the list.
   const roomy = useLayout() !== 'phone'
+  const carried = useCarriedOver(date)
   const isToday = date === todayIso()
   const minutesNow = isToday ? minutesIntoDay(date, now) : null
   // Floor is where breaks and meals get sent out, so this screen is for the plan: opens by time.
   const [view, setView] = useState<View>('time')
   const shownView: View = view
+  // The day before may have people still working into this one, even with no team of its own.
+  const overnightOnly = ready && members.length === 0 && carried.length > 0 && roomy
   const [target, setTarget] = useState<EntryTarget | null>(null)
   const [spikeEdit, setSpikeEdit] = useState<SpikeRow | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -151,7 +155,9 @@ export function ScheduleScreen() {
     <div className="fx-team fx-schedule">
       {/* The controls: on a wide screen they sit in a column beside the list. */}
       <div className="fx-schedule__side">
-        {!ready ? null : members.length === 0 ? (
+        {!ready ? null : members.length === 0 && overnightOnly ? (
+          <Text tone="graphite">Only people still working from the day before.</Text>
+        ) : members.length === 0 ? (
           <EmptyState
             icon="schedule"
             title="No schedule yet"
@@ -232,19 +238,20 @@ export function ScheduleScreen() {
           </>
         )}
       </div>
-      {ready && members.length > 0 && shown.length > 0 ? (
+      {ready && ((members.length > 0 && shown.length > 0) || overnightOnly) ? (
         <section className="fx-schedule__main" aria-label="Schedule">
-          {shownView === 'plan' ? (
+          {shownView === 'plan' && !overnightOnly ? (
             <PlanView
               data={plan}
               onForecast={(opu, sfs) => void saveForecast({ date, opu, sfs })}
             />
-          ) : shownView === 'time' ? (
+          ) : shownView === 'time' || overnightOnly ? (
             roomy ? (
               <Timeline
                 members={members}
                 entries={shown}
-                range={timelineRange(members, shown)}
+                carried={carried}
+                range={timelineRange(members, shown, carried.length > 0)}
                 spikes={spikeWindows(spikes as readonly Spike[], rules.spikeLength)}
                 nowMin={minutesNow}
                 onOpen={open}
@@ -264,11 +271,11 @@ export function ScheduleScreen() {
               }
             />
           )}
-          {shownView !== 'plan' ? (
+          {shownView !== 'plan' && !overnightOnly ? (
             <Text tone="graphite" variant="label" data>
               At most {most.breaks} on break and {most.meals} on meal at once
               {roomy && shownView === 'time'
-                ? '. Click a block to edit it, or drag it to move it.'
+                ? '. Click a block to edit it, or drag it to move it in 15 minute steps.'
                 : ''}
             </Text>
           ) : null}

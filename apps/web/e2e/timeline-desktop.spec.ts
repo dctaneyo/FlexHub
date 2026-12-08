@@ -19,10 +19,18 @@ const row = (gridName: string, employeeId: string) => ({
   endMin: 870,
 })
 /** Three people on 6:00a to 2:30p, with the clock at 7:00, and the day built unless told not to. */
-async function setup(page: Page, day: string, ids: [string, string, string], build = true) {
+async function setup(
+  page: Page,
+  day: string,
+  ids: [string, string, string],
+  build = true,
+  hours: [number, number] = [360, 870],
+) {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number]
   await page.clock.install({ time: new Date(y, m - 1, d, 7, 0) })
-  const rows = [row('Alva, Ren', ids[0]), row('Bock, Sam', ids[1]), row('Cole, Tia', ids[2])]
+  const rows = [row('Alva, Ren', ids[0]), row('Bock, Sam', ids[1]), row('Cole, Tia', ids[2])].map(
+    (r) => ({ ...r, startMin: hours[0], endMin: hours[1] }),
+  )
   await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
   await page.route('**/api/import/grid', (route) =>
     route.fulfill({ json: { gridDate: day, notes: [], rows, model: 'test' } }),
@@ -95,4 +103,35 @@ test('a meal is on the schedule even when the day was never built', async ({ pag
   await page.getByRole('link', { name: /^Schedule/ }).click()
   await expect(blocks(page).filter({ hasText: 'Meal, 30 min' })).toHaveCount(3)
   await expect(blocks(page).filter({ hasText: 'Break, 15 min' })).toHaveCount(0)
+})
+
+test('a night shift is cut at midnight, and shows on the next day until it ends', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  const day = tablet ? '2031-12-29' : '2031-12-24'
+  await setup(
+    page,
+    day,
+    tablet ? ['9974', '9975', '9976'] : ['9971', '9972', '9973'],
+    true,
+    [1260, 1560],
+  )
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  // 9p to 2a: the bar stops at midnight and says when it really ends, with nothing to scroll.
+  await expect(page.locator('.fx-timeline__sub').first()).toHaveText('Until 2:00a')
+  await expect(page.locator('.fx-timeline__shift[data-continues="after"]')).toHaveCount(3)
+  const scrolls = await page
+    .locator('.fx-timeline__scroll')
+    .evaluate((el) => el.scrollWidth - el.clientWidth)
+  expect(scrolls).toBeLessThanOrEqual(1)
+  // Nobody is on the next day's own team, but they are still working at the start of it.
+  await page.getByRole('button', { name: 'Next day' }).click()
+  const rows = page.getByRole('list', { name: 'Breaks and meals by person' }).getByRole('listitem')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.first()).toContainText('Until 2:00a')
+  await expect(page.locator('.fx-timeline__shift[data-continues="before"]')).toHaveCount(3)
+  // The day after that, they are gone.
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await expect(page.locator('.fx-timeline')).toHaveCount(0)
 })

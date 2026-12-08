@@ -5,8 +5,29 @@ export interface Range {
   from: number
   to: number
 }
-/** Whole hours from the earliest start to the latest end of anyone's shift or entry. */
-export function timelineRange(members: readonly Member[], entries: readonly EntryRow[]): Range {
+const DAY = 1440
+/**
+ * Someone who started the day before and is still working after midnight: shown at the start of
+ * this day until they leave. Times are shifted into this day, so 1560 yesterday is 120 today.
+ */
+export interface Carried {
+  id: string
+  name: string
+  /** When they leave, in minutes into this day. */
+  endMin: number
+  /** Their breaks and meals that fall after midnight, in minutes into this day. */
+  entries: EntryRow[]
+}
+/**
+ * Whole hours from the earliest start to the latest end of anyone's shift or entry, never past
+ * midnight: a shift that runs on is cut at the edge and marked there. When someone is still here
+ * from the day before, the day starts at midnight so they have a place.
+ */
+export function timelineRange(
+  members: readonly Member[],
+  entries: readonly EntryRow[],
+  carried = false,
+): Range {
   let from = Number.POSITIVE_INFINITY
   let to = Number.NEGATIVE_INFINITY
   for (const m of members) {
@@ -15,32 +36,51 @@ export function timelineRange(members: readonly Member[], entries: readonly Entr
     to = Math.max(to, h.endMin)
   }
   for (const e of entries) {
+    if (e.startMin >= DAY) continue
     from = Math.min(from, e.startMin)
     to = Math.max(to, e.startMin + e.lengthMin)
   }
-  if (!Number.isFinite(from) || !Number.isFinite(to)) return { from: 6 * 60, to: 18 * 60 }
-  return {
-    from: Math.max(0, Math.floor(from / 60) * 60),
-    to: Math.min(24 * 60, Math.max(Math.ceil(to / 60) * 60, Math.floor(from / 60) * 60 + 60)),
-  }
+  if (!Number.isFinite(from) || !Number.isFinite(to))
+    return { from: carried ? 0 : 6 * 60, to: carried ? 12 * 60 : 18 * 60 }
+  const start = carried ? 0 : Math.max(0, Math.floor(from / 60) * 60)
+  return { from: start, to: Math.min(DAY, Math.max(Math.ceil(to / 60) * 60, start + 60)) }
 }
-/** Where a minute sits across the range, as a percentage. */
+/** Where a minute sits across the range, as a percentage, kept on the page. */
 export const percent = (min: number, range: Range): number =>
-  ((min - range.from) / (range.to - range.from)) * 100
+  Math.min(100, Math.max(0, ((min - range.from) / (range.to - range.from)) * 100))
 /** The hour marks along the top. */
 export function hourMarks(range: Range): number[] {
   const out: number[] = []
   for (let m = range.from; m <= range.to; m += 60) out.push(m)
   return out
 }
-/** A dragged time: to the nearest 5 minutes, and kept inside the range. */
+/** Breaks and meals are placed on the quarter hour: a drag lands on :00, :15, :30 or :45. */
+export const STEP = 15
+/** A dragged time: to the nearest quarter hour, and kept inside the range. */
 export function dragTo(startMin: number, deltaMin: number, lengthMin: number, range: Range) {
-  const snapped = Math.round((startMin + deltaMin) / 5) * 5
-  return Math.min(Math.max(snapped, range.from), range.to - lengthMin)
+  const snapped = Math.round((startMin + deltaMin) / STEP) * STEP
+  return Math.min(Math.max(snapped, range.from), Math.max(range.from, range.to - lengthMin))
 }
 /** Everyone in the order they arrive, then by name. */
 export function byArrival(members: readonly Member[]): Member[] {
   return [...members].sort(
     (a, b) => working(a).startMin - working(b).startMin || a.name.localeCompare(b.name),
   )
+}
+/** Who from the day before is still working after midnight, with what they have after it. */
+export function carriedOver(members: readonly Member[], entries: readonly EntryRow[]): Carried[] {
+  const out: Carried[] = []
+  for (const m of members) {
+    const end = working(m).endMin
+    if (m.callOut || end <= DAY) continue
+    out.push({
+      id: m.id,
+      name: m.name,
+      endMin: end - DAY,
+      entries: entries
+        .filter((e) => e.shiftId === m.id && e.startMin >= DAY)
+        .map((e) => ({ ...e, startMin: e.startMin - DAY })),
+    })
+  }
+  return out.sort((a, b) => a.endMin - b.endMin || a.name.localeCompare(b.name))
 }
