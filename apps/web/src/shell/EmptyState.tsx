@@ -15,14 +15,8 @@ export interface EmptyStateProps {
 /** An empty screen is an invitation to act. */
 export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
   return (
-    <section className="fx-empty">
-      <Icon name={icon} size="lg" />
-      <div className="fx-empty__text">
-        <Text as="h2" variant="title3">
-          {title}
-        </Text>
-        <Text tone="graphite">{message}</Text>
-      </div>
+    <section className="fx-empty" data-action={action ? 'true' : undefined}>
+      {/* The button is first, where the buttons are on every other screen. */}
       {action ? (
         <Button
           variant="primary"
@@ -33,6 +27,13 @@ export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
           {action.label}
         </Button>
       ) : null}
+      <Icon name={icon} size="lg" />
+      <div className="fx-empty__text">
+        <Text as="h2" variant="title3">
+          {title}
+        </Text>
+        <Text tone="graphite">{message}</Text>
+      </div>
     </section>
   )
 }

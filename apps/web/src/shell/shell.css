@@ -282,6 +282,11 @@
     color: var(--graphite);
   }
 
+  /* With a button, it leads and the notice follows, close under it. */
+  .fx-empty[data-action="true"] {
+    padding-top: 0;
+    gap: var(--space-4);
+  }
   .fx-empty__text {
     display: flex;
     flex-direction: column;
