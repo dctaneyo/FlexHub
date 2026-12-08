@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Member } from '../team/roster'
 import type { EntryRow } from './model'
-import { byArrival, carriedOver, dragTo, hourMarks, percent, timelineRange } from './span'
+import {
+  byArrival,
+  carriedCrew,
+  carriedOver,
+  dragTo,
+  hourMarks,
+  percent,
+  timelineRange,
+} from './span'
 
 const member = (id: string, name: string, startMin: number, endMin: number): Member => ({
   id,
@@ -102,5 +110,27 @@ describe('past midnight', () => {
   })
   it('uses the hours actually worked when they left early', () => {
     expect(carriedOver([{ ...member('a', 'Ren', 1260, 1560), leftMin: 1410 }], [])).toEqual([])
+  })
+})
+
+describe('the night crew on the next day', () => {
+  const overnight = member('a', 'Ren', 1260, 1560)
+  it('moves their shift and entries into the new day, so 9p to 2a is -3h to 2a', () => {
+    const late = { ...entry(1500), shiftId: 'a', id: 'late' }
+    const early = { ...entry(1300), shiftId: 'a', id: 'early' }
+    const out = carriedCrew([overnight, member('b', 'Sam', 360, 870)], [late, early])
+    expect(out.members.map((m) => [m.id, m.startMin, m.endMin])).toEqual([['a', -180, 120]])
+    expect(out.entries.map((e) => [e.id, e.startMin])).toEqual([
+      ['late', 60],
+      ['early', -140],
+    ])
+  })
+  it('moves actual arrival and early departure along with it', () => {
+    const out = carriedCrew([{ ...overnight, arrivedMin: 1275, leftMin: 1500 }], [])
+    expect(out.members[0]).toMatchObject({ arrivedMin: -165, leftMin: 60 })
+  })
+  it('leaves out people who are called out or already gone by midnight', () => {
+    expect(carriedCrew([{ ...overnight, callOut: true }], []).members).toEqual([])
+    expect(carriedCrew([{ ...overnight, leftMin: 1430 }], []).members).toEqual([])
   })
 })

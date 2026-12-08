@@ -51,6 +51,10 @@
     .fx-team.fx-schedule {
       max-width: none;
     }
+    /* The schedule uses the whole window, whatever its width. */
+    .fx-shell__content:has(.fx-schedule) {
+      max-width: none;
+    }
     .fx-schedule__switch > :first-child {
       max-width: 28rem;
     }
@@ -136,5 +140,12 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+  }
+  @media (min-width: 64rem) {
+    /* More people per row as the window grows, instead of two columns and empty space. */
+    .fx-schedule .fx-roster--columns {
+      columns: 22rem;
+      column-gap: var(--space-8);
+    }
   }
 }

@@ -84,3 +84,33 @@ export function carriedOver(members: readonly Member[], entries: readonly EntryR
   }
   return out.sort((a, b) => a.endMin - b.endMin || a.name.localeCompare(b.name))
 }
+
+/** The day before's night workers as they are on this day, for the Floor and the alerts. */
+export interface CarriedCrew {
+  /** Their shifts moved into this day: a shift that began at 9p yesterday began at -3 hours today. */
+  members: Member[]
+  /** Their breaks and meals, moved the same way. */
+  entries: EntryRow[]
+}
+export const NO_CARRIED: CarriedCrew = { members: [], entries: [] }
+export function carriedCrew(members: readonly Member[], entries: readonly EntryRow[]): CarriedCrew {
+  const out: Member[] = []
+  for (const m of members) {
+    if (m.callOut || working(m).endMin <= DAY) continue
+    out.push({
+      ...m,
+      startMin: m.startMin - DAY,
+      endMin: m.endMin - DAY,
+      arrivedMin: m.arrivedMin === null ? null : m.arrivedMin - DAY,
+      leftMin: m.leftMin === null ? null : m.leftMin - DAY,
+      partnerId: null,
+    })
+  }
+  const ids = new Set(out.map((m) => m.id))
+  return {
+    members: out,
+    entries: entries
+      .filter((e) => ids.has(e.shiftId))
+      .map((e) => ({ ...e, startMin: e.startMin - DAY })),
+  }
+}

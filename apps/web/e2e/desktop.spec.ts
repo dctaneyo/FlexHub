@@ -56,14 +56,6 @@ const box = async (page: Page, selector: string): Promise<Box> => {
   if (!b) throw new Error(`${selector} is not on the page`)
   return b
 }
-/** The distinct left edges of a set of elements, rounded, so "how many columns" is a count. */
-const columns = async (page: Page, selector: string) => [
-  ...new Set(
-    await page
-      .locator(selector)
-      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().x))),
-  ),
-]
 const noSidewaysScroll = async (page: Page) =>
   expect(
     await page.evaluate(() => document.querySelector('#main')?.scrollWidth ?? 0),
@@ -75,11 +67,16 @@ const noSidewaysScroll = async (page: Page) =>
 test('the desktop layout uses the width on every screen', async ({ page }) => {
   await importTeam(page)
 
-  // Team: the content fills the window beside the rail, and the roster runs in two columns.
+  // Team: a table across the window, with a panel beside it that runs to the bottom.
   const content = await box(page, '.fx-shell__content')
   expect(content.width).toBeGreaterThan(1000)
   expect(content.x).toBeLessThan(200)
-  expect((await columns(page, '.fx-roster__row')).length).toBe(2)
+  await expect(page.getByRole('table')).toBeVisible()
+  const teamPanel = page.getByRole('complementary', { name: 'Team details' })
+  const teamBox = await teamPanel.boundingBox()
+  expect(Math.round((teamBox?.y ?? 0) + (teamBox?.height ?? 0))).toBe(page.viewportSize()?.height)
+  await page.getByRole('button', { name: /^Ren$/ }).click()
+  await expect(teamPanel.getByRole('button', { name: 'Edit shift' })).toBeVisible()
   await noSidewaysScroll(page)
 
   // Schedule: the controls across the top, and the timeline using the whole width below them.
@@ -108,6 +105,9 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   const gridBox = await box(page, '.fx-floor__main')
   expect(gridBox.width).toBeGreaterThan(700)
   await expect(page.getByRole('complementary', { name: 'Floor details' })).toBeVisible()
+  // The panel runs to the bottom of the window, however little is in it.
+  const floorBox = await page.getByRole('complementary', { name: 'Floor details' }).boundingBox()
+  expect(Math.round((floorBox?.y ?? 0) + (floorBox?.height ?? 0))).toBe(page.viewportSize()?.height)
   await noSidewaysScroll(page)
   await page.locator('.fx-tile').first().click()
   await expect(page.getByRole('menu')).toHaveCount(0)

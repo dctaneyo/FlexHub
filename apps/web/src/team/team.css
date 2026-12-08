@@ -137,4 +137,180 @@
   .fx-roster__item > .fx-rule {
     grid-column: 1 / -1;
   }
+  /* The team on a tablet or desktop: a table, and on a wide screen a panel beside it. */
+  .fx-team__main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    width: 100%;
+    min-width: 0;
+  }
+  .fx-team__search {
+    width: 100%;
+    max-width: 18rem;
+  }
+  .fx-team__search .fx-field__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .fx-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .fx-table th,
+  .fx-table td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: var(--hairline) solid var(--rule);
+    text-align: start;
+    vertical-align: middle;
+  }
+  .fx-table thead th {
+    border-bottom-color: var(--edge);
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-label);
+    white-space: nowrap;
+  }
+  .fx-table tbody th {
+    font-weight: var(--weight-regular);
+  }
+  .fx-table__sort {
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .fx-table__check {
+    width: 3.5rem;
+    padding-inline-end: 0;
+  }
+  .fx-table__check .fx-checkbox {
+    min-width: var(--target-min);
+    justify-content: center;
+  }
+  .fx-table__name {
+    min-width: 8rem;
+  }
+  .fx-table__pick {
+    margin: 0;
+    padding: var(--space-2) 0;
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-lead);
+    font-weight: var(--weight-label);
+    text-align: start;
+    cursor: pointer;
+  }
+  .fx-table__with {
+    display: block;
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-regular);
+  }
+  .fx-table__time {
+    font-family: var(--font-data);
+    font-weight: var(--weight-data);
+    white-space: nowrap;
+  }
+  .fx-table__id {
+    color: var(--graphite);
+  }
+  .fx-table__menu {
+    width: 3.5rem;
+    padding-inline: 0;
+  }
+  .fx-table__tags {
+    justify-content: flex-start;
+  }
+  .fx-table__none {
+    color: var(--graphite);
+  }
+  .fx-table__planned {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-family: var(--font-data);
+    font-size: var(--text-label);
+    white-space: nowrap;
+  }
+  .fx-table__planned > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .fx-table__planned > span[data-done="true"] {
+    color: var(--graphite);
+  }
+  .fx-table__kind {
+    color: var(--graphite);
+    font-family: var(--font-ui);
+    font-size: var(--text-caption);
+  }
+  .fx-table tr[data-selected="true"] > * {
+    background: var(--rail-active);
+  }
+  .fx-table tr[data-called-out] .fx-table__pick,
+  .fx-table tr[data-called-out] .fx-table__time {
+    color: var(--graphite);
+  }
+  /* A wide screen: the table and one panel, each scrolling by itself, the panel flush to the edge
+     and running to the bottom. */
+  @media (min-width: 64rem) {
+    .fx-shell__main:has(.fx-team__panel) {
+      padding: 0;
+      overflow: hidden;
+    }
+    .fx-shell__content:has(.fx-team__panel) {
+      max-width: none;
+      height: 100%;
+      margin: 0;
+    }
+    .fx-team--split {
+      --panel-target: 2.75rem;
+      --panel-w: 22.5rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--panel-w);
+      align-items: stretch;
+      gap: 0;
+      height: 100%;
+      max-width: none;
+    }
+    .fx-team--split > .fx-team__main {
+      overflow-y: auto;
+      padding: var(--space-6) var(--space-8);
+    }
+    .fx-team__panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      overflow-y: auto;
+      padding: var(--space-6);
+      border-inline-start: var(--hairline) solid var(--rule);
+      background: var(--sheet);
+    }
+  }
+  @media (pointer: coarse) and (min-width: 64rem) {
+    .fx-team--split {
+      --panel-target: 3.5rem;
+      --panel-w: 21rem;
+    }
+  }
+  /* A tablet held upright has room for the whole table, so the page is not held to a column. */
+  .fx-shell__content:has(.fx-table) {
+    max-width: none;
+  }
 }

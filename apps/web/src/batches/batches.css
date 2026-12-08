@@ -549,6 +549,8 @@
     .fx-team.fx-floor:has(.fx-floor__panel) {
       display: grid;
       grid-template-columns: minmax(0, 1fr) var(--panel-w);
+      /* The panel runs to the bottom of the window, not just as far as its contents. */
+      align-items: stretch;
       gap: 0;
       height: 100%;
       max-width: none;

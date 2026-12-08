@@ -16,14 +16,15 @@ import {
   markTaken,
   markTakenEarlier,
 } from '../schedule/actions'
+import { useCarriedCrew } from '../schedule/carried'
 import { entriesFor, plannedAt } from '../schedule/model'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
-import { saveMember } from '../team/actions'
-import { quickActions } from '../team/quick'
+import { quickUpdate, saveMember } from '../team/actions'
+import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
 import { type Member, working } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
 import { useQuickRun } from '../team/useQuickRun'
@@ -87,8 +88,12 @@ export function FloorScreen() {
   )
   const { navigate } = useRouter()
   const { toast } = useToast()
-  const { date, dayId, members, known, ready } = useDayRoster()
-  const runQuick = useQuickRun(date, dayId, members)
+  const { date, dayId, members: dayMembers, known, ready } = useDayRoster()
+  const runQuick = useQuickRun(date, dayId, dayMembers)
+  // Someone from the night before who is still here: on this day's floor until they leave.
+  const carried = useCarriedCrew(date)
+  const members = useMemo(() => [...carried.members, ...dayMembers], [carried.members, dayMembers])
+  const carriedIds = useMemo(() => new Set(carried.members.map((m) => m.id)), [carried.members])
   const [adding, setAdding] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
@@ -162,7 +167,10 @@ export function FloorScreen() {
   const others = dutyMode ? idle.filter((m) => !placed.includes(m) && !arriving.includes(m)) : []
   const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
   const log = buildLog(crew, byMember, now, limits)
-  const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
+  const entries = useMemo(
+    () => [...carried.entries, ...entriesFor(dayId, entryRows.rows)],
+    [carried.entries, dayId, entryRows.rows],
+  )
   const infoById = new Map<string, FloorInfo>(
     crew.map((m) => [m.id, floorInfo(m, entries, minutesNow, now, settings.rules)]),
   )
@@ -189,7 +197,7 @@ export function FloorScreen() {
       date,
       personId: who.personId,
       knownPeople: known,
-      members,
+      members: dayMembers,
       form: {
         gridName: who.gridName,
         preferredName: who.preferredName ?? '',
@@ -265,12 +273,33 @@ export function FloorScreen() {
       onAction: () => void markNotSkipped(entry.id),
     })
   }
+  /**
+   * The same one-tap changes for someone from the night before. Their shift is stored on that
+   * day, so a time set here is moved back into it, and the schedule is left as it is.
+   */
+  const runCarried = async (m: Member, action: QuickAction) => {
+    const toStored = (p: QuickPatch): QuickPatch => ({
+      ...p,
+      ...(p.arrivedMin != null ? { arrivedMin: p.arrivedMin + 1440 } : {}),
+      ...(p.leftMin != null ? { leftMin: p.leftMin + 1440 } : {}),
+    })
+    const before = Object.fromEntries(
+      Object.keys(action.patch).map((k) => [k, m[k as keyof Member]]),
+    ) as QuickPatch
+    await quickUpdate(m.id, toStored(action.patch))
+    toast({
+      message: action.message,
+      actionLabel: 'Undo',
+      onAction: () => void quickUpdate(m.id, toStored(before)),
+    })
+  }
   /** One-tap changes to a person's day. The time is read when you tap, not when the screen was drawn. */
   const quickFor = (m: Member, id: 'early-out' | 'call-out') => {
     const action = quickActions(m, isToday ? minutesIntoDay(date, Date.now()) : null).find(
       (a) => a.id === id,
     )
-    return action ? () => void runQuick(m, action) : null
+    if (!action) return null
+    return carriedIds.has(m.id) ? () => void runCarried(m, action) : () => void runQuick(m, action)
   }
   /** What the menu offers for the tapped name: the two likeliest things, then the rest. */
   const menuItems = (): MenuItem[] => {

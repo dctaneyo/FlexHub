@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { batchesFor, limitsFromMinutes } from '../batches/timer'
 import { todayIso } from '../design/date'
+import { useCarriedCrew } from '../schedule/carried'
 import { entriesFor } from '../schedule/model'
 import { useSettings } from '../settings/useSettings'
 import { useRows } from '../sync/useRows'
@@ -26,11 +27,16 @@ export function useTabAlerts(): TabAlerts {
       current = false
     }
   }, [today])
+  // People from last night who are still working count too, until they leave.
+  const carried = useCarriedCrew(today)
   const members = useMemo(
-    () => rosterFor(dayId, people.rows, shifts.rows),
-    [dayId, people.rows, shifts.rows],
+    () => [...carried.members, ...rosterFor(dayId, people.rows, shifts.rows)],
+    [carried.members, dayId, people.rows, shifts.rows],
   )
-  const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
+  const entries = useMemo(
+    () => [...carried.entries, ...entriesFor(dayId, entryRows.rows)],
+    [carried.entries, dayId, entryRows.rows],
+  )
   const batches = useMemo(() => batchesFor(dayId, batchRows.rows), [dayId, batchRows.rows])
   const limits = useMemo(
     () => limitsFromMinutes(settings.timer.watchMin, settings.timer.overMin),

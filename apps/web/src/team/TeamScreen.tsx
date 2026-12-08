@@ -2,18 +2,20 @@ import { useEffect, useMemo, useState } from 'react'
 import { minutesIntoDay } from '../batches/timer'
 import { Button } from '../design/Button'
 import { ConfirmDialog } from '../design/ConfirmDialog'
+import { cx } from '../design/cx'
 import { formatLong, todayIso } from '../design/date'
 import { Menu } from '../design/Menu'
 import { Rule } from '../design/Rule'
 import { Switch } from '../design/Switch'
-import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
+import { TextField } from '../design/TextField'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
 import { awayNow } from '../schedule/due'
 import { entriesFor } from '../schedule/model'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
+import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import { useClock } from '../useClock'
 import { applyImport, removeMember, restoreMember, saveMember, setSfs } from './actions'
@@ -21,9 +23,12 @@ import { clearDay, type DayClear, describeClear, inspectDay, restoreDay } from '
 import { importAvailable } from './import/api'
 import { ImportSheet } from './import/ImportSheet'
 import { MemberSheet } from './MemberSheet'
+import { MemberTags } from './MemberTags'
 import { quickActions } from './quick'
 import { type Member, summary } from './roster'
 import { SfsSheet } from './SfsSheet'
+import { TeamPanel } from './TeamPanel'
+import { arrange, type SortKey, type TableSort, TeamTable } from './TeamTable'
 import { useDayRoster } from './useDayRoster'
 import { useQuickRun } from './useQuickRun'
 import './team.css'
@@ -42,6 +47,14 @@ export function TeamScreen() {
   const [clearing, setClearing] = useState<DayClear | null>(null)
   const [alsoPeople, setAlsoPeople] = useState(true)
   const [canImport, setCanImport] = useState<boolean | null>(null)
+  // A tablet or desktop shows the team as a table; a wide screen adds a panel for the one picked.
+  const layout = useLayout()
+  const table = layout !== 'phone'
+  const wide = layout === 'wide'
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<TableSort>({ key: 'shift', dir: 1 })
   const { toast } = useToast()
 
   useEffect(() => {
@@ -61,6 +74,7 @@ export function TeamScreen() {
       ),
     [date, dayId, members, entryRows.rows, now],
   )
+  const dayEntries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
   const onDay = useMemo(() => new Set(members.map((m) => m.personId)), [members])
   const isToday = date === todayIso()
 
@@ -88,141 +102,205 @@ export function TeamScreen() {
     })
   }
 
+  const removeMany = async (list: readonly Member[]) => {
+    setChecked(new Set())
+    for (const m of list) await removeMember(m.id)
+    toast({
+      message: `Removed ${list.length} from the day`,
+      actionLabel: 'Undo',
+      onAction: () => {
+        for (const m of list) void restoreMember(m.id)
+      },
+    })
+  }
+  const shown = useMemo(() => arrange(members, query, sort), [members, query, sort])
+  const picked = members.find((m) => m.id === selectedId) ?? null
+  const ticked = members.filter((m) => checked.has(m.id))
+  const split = wide && members.length > 0
+  const quickItems = (m: Member) =>
+    quickActions(m, minutesNowOrNull()).map((a) => ({
+      label: a.label,
+      destructive: a.destructive,
+      // The time is read when you tap, not when the screen was last drawn.
+      onSelect: () =>
+        void runQuick(m, quickActions(m, minutesNowOrNull()).find((x) => x.id === a.id) ?? a),
+    }))
+  const sortBy = (key: SortKey) =>
+    setSort((cur) => (cur.key === key ? { key, dir: cur.dir === 1 ? -1 : 1 } : { key, dir: 1 }))
   return (
-    <div className="fx-team">
-      {!ready ? null : members.length === 0 ? (
-        <>
-          <EmptyState
-            icon="team"
-            title="No team added yet"
-            message={
-              canImport === false
-                ? `Add the people working ${isToday ? 'today' : formatLong(date)}, one at a time.`
-                : `Read the grid from photos, or add the people working ${isToday ? 'today' : formatLong(date)} one at a time.`
-            }
-            action={
-              canImport === false
-                ? { label: 'Add TM', icon: 'plus', onClick: () => setEditing('new') }
-                : {
-                    label: 'Import',
-                    icon: 'import',
-                    ariaLabel: 'Import from photos',
-                    onClick: () => setImporting(true),
-                  }
-            }
-          />
-          {canImport === false ? null : (
-            <Button icon="plus" onClick={() => setEditing('new')}>
-              Add TM
-            </Button>
-          )}
-        </>
-      ) : (
-        <>
-          <div className="fx-team__head">
-            <Text as="h2" variant="title3">
-              {summary(members)}
-            </Text>
-            <div className="fx-team__actions">
-              {/* The daily start is reading the grid, so that is the main button when it is there. */}
-              {canImport === false ? null : (
-                <Button
-                  variant="primary"
-                  icon="import"
-                  aria-label="Import from photos"
-                  onClick={() => setImporting(true)}
-                >
-                  Import
-                </Button>
-              )}
-              <Button
-                variant={canImport === false ? 'primary' : 'secondary'}
-                icon="plus"
-                onClick={() => setEditing('new')}
-              >
+    <div className={cx('fx-team', split && 'fx-team--split')}>
+      <div className="fx-team__main">
+        {!ready ? null : members.length === 0 ? (
+          <>
+            <EmptyState
+              icon="team"
+              title="No team added yet"
+              message={
+                canImport === false
+                  ? `Add the people working ${isToday ? 'today' : formatLong(date)}, one at a time.`
+                  : `Read the grid from photos, or add the people working ${isToday ? 'today' : formatLong(date)} one at a time.`
+              }
+              action={
+                canImport === false
+                  ? { label: 'Add TM', icon: 'plus', onClick: () => setEditing('new') }
+                  : {
+                      label: 'Import',
+                      icon: 'import',
+                      ariaLabel: 'Import from photos',
+                      onClick: () => setImporting(true),
+                    }
+              }
+            />
+            {canImport === false ? null : (
+              <Button icon="plus" onClick={() => setEditing('new')}>
                 Add TM
               </Button>
-              <Button onClick={() => setPicking(true)}>SFS team</Button>
-            </div>
-          </div>
-          <ul className="fx-roster fx-roster--columns">
-            {members.map((m) => (
-              <li key={m.id} className="fx-roster__item">
-                <button
-                  type="button"
-                  className="fx-roster__row"
-                  data-called-out={m.callOut || undefined}
-                  onClick={() => setEditing(m)}
+            )}
+          </>
+        ) : (
+          <>
+            <div className="fx-team__head">
+              <Text as="h2" variant="title3">
+                {summary(members)}
+              </Text>
+              <div className="fx-team__actions">
+                {/* The daily start is reading the grid, so that is the main button when it is there. */}
+                {canImport === false ? null : (
+                  <Button
+                    variant="primary"
+                    icon="import"
+                    aria-label="Import from photos"
+                    onClick={() => setImporting(true)}
+                  >
+                    Import
+                  </Button>
+                )}
+                <Button
+                  variant={canImport === false ? 'primary' : 'secondary'}
+                  icon="plus"
+                  onClick={() => setEditing('new')}
                 >
-                  <span className="fx-roster__who">
-                    <Text as="strong" variant="lead">
-                      {m.name}
-                    </Text>
-                    <Text as="span" variant="label" tone="graphite" data>
-                      {formatTime(m.startMin)} to {formatTime(m.endMin)}
-                      {m.partnerId
-                        ? ` · with ${members.find((o) => o.id === m.partnerId)?.name ?? ''}`
-                        : ''}
-                    </Text>
-                  </span>
-                  <span className="fx-roster__tags">
-                    {m.callOut ? <Tag tone="over">Called out</Tag> : null}
-                    {awayById.has(m.id) ? <Tag>On {awayById.get(m.id)}</Tag> : null}
-                    {m.isTl ? <Tag tone="accent">TL</Tag> : null}
-                    {m.sfs ? <Tag tone="accent">SFS</Tag> : null}
-                    {m.training ? <Tag tone="watch">Training</Tag> : null}
-                    {m.arrivedMin !== null ? (
-                      <Tag tone="watch">
-                        {m.arrivedMin > m.startMin ? 'Late' : 'Early'} {formatTime(m.arrivedMin)}
-                      </Tag>
-                    ) : null}
-                    {m.leftMin !== null ? (
-                      <Tag tone="watch">
-                        {minutesNowOrNull() !== null && m.leftMin <= (minutesNowOrNull() as number)
-                          ? 'Left'
-                          : 'Leaves'}{' '}
-                        {formatTime(m.leftMin)}
-                      </Tag>
-                    ) : null}
-                    {m.badges
-                      .filter((b) => !(m.isTl && b === 'TL'))
-                      .map((b) => (
-                        <Tag key={b}>{b}</Tag>
-                      ))}
-                  </span>
-                </button>
-                <Menu
-                  label={`Quick actions for ${m.name}`}
-                  items={quickActions(m, minutesNowOrNull()).map((a) => ({
-                    label: a.label,
-                    destructive: a.destructive,
-                    // The time is read when you tap, not when the screen was last drawn.
-                    onSelect: () =>
-                      void runQuick(
-                        m,
-                        quickActions(m, minutesNowOrNull()).find((x) => x.id === a.id) ?? a,
-                      ),
-                  }))}
+                  Add TM
+                </Button>
+                <Button onClick={() => setPicking(true)}>SFS team</Button>
+              </div>
+              {table ? (
+                <div className="fx-team__search">
+                  <TextField
+                    label="Search team"
+                    type="search"
+                    value={query}
+                    onChange={setQuery}
+                    placeholder="Search"
+                  />
+                </div>
+              ) : null}
+            </div>
+            {table ? (
+              shown.length === 0 ? (
+                <Text tone="graphite">No one matches “{query.trim()}”.</Text>
+              ) : (
+                <TeamTable
+                  members={shown}
+                  all={members}
+                  entries={dayEntries}
+                  away={awayById}
+                  nowMin={minutesNowOrNull()}
+                  wide={wide}
+                  selectedId={selectedId}
+                  checked={checked}
+                  sort={sort}
+                  onSort={sortBy}
+                  onPick={(m) =>
+                    wide ? setSelectedId((cur) => (cur === m.id ? null : m.id)) : setEditing(m)
+                  }
+                  onCheck={(id, on) =>
+                    setChecked((cur) => {
+                      const next = new Set(cur)
+                      if (on) next.add(id)
+                      else next.delete(id)
+                      return next
+                    })
+                  }
+                  onCheckAll={(on) => setChecked(on ? new Set(shown.map((m) => m.id)) : new Set())}
+                  quickItems={quickItems}
                 />
-                <Rule />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {members.length > 0 ? (
-        <div className="fx-team__danger">
-          <Button
-            variant="quiet"
-            onClick={() => {
-              setAlsoPeople(true)
-              void inspectDay(date).then(setClearing)
+              )
+            ) : (
+              <ul className="fx-roster fx-roster--columns">
+                {members.map((m) => (
+                  <li key={m.id} className="fx-roster__item">
+                    <button
+                      type="button"
+                      className="fx-roster__row"
+                      data-called-out={m.callOut || undefined}
+                      onClick={() => setEditing(m)}
+                    >
+                      <span className="fx-roster__who">
+                        <Text as="strong" variant="lead">
+                          {m.name}
+                        </Text>
+                        <Text as="span" variant="label" tone="graphite" data>
+                          {formatTime(m.startMin)} to {formatTime(m.endMin)}
+                          {m.partnerId
+                            ? ` · with ${members.find((o) => o.id === m.partnerId)?.name ?? ''}`
+                            : ''}
+                        </Text>
+                      </span>
+                      <span className="fx-roster__tags">
+                        <MemberTags
+                          member={m}
+                          away={awayById.get(m.id)}
+                          nowMin={minutesNowOrNull()}
+                        />
+                      </span>
+                    </button>
+                    <Menu label={`Quick actions for ${m.name}`} items={quickItems(m)} />
+                    <Rule />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        {members.length > 0 ? (
+          <div className="fx-team__danger">
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setAlsoPeople(true)
+                void inspectDay(date).then(setClearing)
+              }}
+            >
+              Clear this day…
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {split ? (
+        <aside className="fx-team__panel" aria-label="Team details">
+          <TeamPanel
+            member={picked}
+            checked={ticked}
+            all={members}
+            entries={dayEntries}
+            away={awayById}
+            nowMin={minutesNowOrNull()}
+            onEdit={setEditing}
+            onProfile={(m) => navigate(`/team/${m.personId}`)}
+            onQuick={(m, a) => void runQuick(m, a)}
+            onRemove={(m) => void remove(m)}
+            onSfs={(list, on) => {
+              void setSfs(
+                list.map((m) => m.id),
+                on,
+              )
+              toast({ message: `${list.length} ${on ? 'put on' : 'taken off'} SFS` })
             }}
-          >
-            Clear this day…
-          </Button>
-        </div>
+            onRemoveMany={(list) => void removeMany(list)}
+            onClearTicks={() => setChecked(new Set())}
+          />
+        </aside>
       ) : null}
       <ConfirmDialog
         open={clearing !== null}

@@ -25,9 +25,10 @@ async function setup(
   ids: [string, string, string],
   build = true,
   hours: [number, number] = [360, 870],
+  clockAt?: Date,
 ) {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number]
-  await page.clock.install({ time: new Date(y, m - 1, d, 7, 0) })
+  await page.clock.install({ time: clockAt ?? new Date(y, m - 1, d, 7, 0) })
   const rows = [row('Alva, Ren', ids[0]), row('Bock, Sam', ids[1]), row('Cole, Tia', ids[2])].map(
     (r) => ({ ...r, startMin: hours[0], endMin: hours[1] }),
   )
@@ -134,4 +135,72 @@ test('a night shift is cut at midnight, and shows on the next day until it ends'
   // The day after that, they are gone.
   await page.getByRole('button', { name: 'Next day' }).click()
   await expect(page.locator('.fx-timeline')).toHaveCount(0)
+})
+
+test('the night crew is on the next day’s floor until they leave', async ({ page }, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  const day = tablet ? '2032-01-05' : '2032-01-03'
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  // Imported on the day they start, then looked at on the floor at 1:00a the day after.
+  await setup(
+    page,
+    day,
+    tablet ? ['9994', '9995', '9996'] : ['9991', '9992', '9993'],
+    false,
+    [1260, 1560],
+    new Date(y, m - 1, d + 1, 1, 0),
+  )
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  await page.getByRole('button', { name: /Back to today/ }).click()
+  const ren = page
+    .locator('.fx-tile')
+    .filter({ has: page.locator('.fx-tile__name', { hasText: /^Ren$/ }) })
+  await expect(ren).toBeVisible()
+  // One hour left: the tile says when they finish.
+  await expect(ren).toContainText('Ends')
+  await expect(ren).toContainText('2:00a')
+  // Two hours later they have gone, and so have their tiles.
+  await page.clock.runFor('01:30:00')
+  await expect(ren).toHaveCount(0)
+})
+test('the team is a table you can search, and on a wide screen tick, pick and change together', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  await setup(
+    page,
+    tablet ? '2032-01-13' : '2032-01-12',
+    tablet ? ['9984', '9985', '9986'] : ['9981', '9982', '9983'],
+    true,
+  )
+  await page.getByRole('link', { name: /^Team/ }).click()
+  await expect(page.getByRole('table')).toBeVisible()
+  await expect(page.getByRole('row')).toHaveCount(4)
+  // Search narrows the table.
+  await page.getByRole('searchbox', { name: 'Search team' }).fill('sam')
+  await expect(page.getByRole('row')).toHaveCount(2)
+  await page.getByRole('searchbox', { name: 'Search team' }).fill('zzz')
+  await expect(page.getByText('No one matches')).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Search team' }).fill('')
+  if (tablet) {
+    // Without a panel, a name opens the editor, as on a phone.
+    await page.getByRole('button', { name: /^Ren$/ }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    return
+  }
+  const panel = page.getByRole('complementary', { name: 'Team details' })
+  // Ticking two puts the panel on them together.
+  await page.getByRole('checkbox', { name: 'Select Ren' }).click()
+  await page.getByRole('checkbox', { name: 'Select Sam' }).click()
+  await expect(panel).toContainText('2 selected')
+  await panel.getByRole('button', { name: 'Put on SFS' }).click()
+  await expect(page.getByText('2 put on SFS')).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: 'Ren' })).toContainText('SFS')
+  await expect(page.getByRole('row').filter({ hasText: 'Tia' })).not.toContainText('SFS')
+  await panel.getByRole('button', { name: 'Clear selection' }).click()
+  // Picking one shows their day and what can be done.
+  await page.getByRole('button', { name: /^Tia$/ }).click()
+  await expect(panel.getByRole('button', { name: 'Called out' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Called out' }).click()
+  await expect(page.getByRole('row').filter({ hasText: 'Tia' })).toContainText('Called out')
 })
