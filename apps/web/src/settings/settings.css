@@ -10,4 +10,26 @@
     flex-direction: column;
     gap: var(--space-4);
   }
+  /* A tablet or desktop: the sections are cards side by side, using the width of the window. */
+  @media (min-width: 48rem) {
+    .fx-shell__content:has(.fx-settings) {
+      max-width: none;
+    }
+    .fx-settings {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+      align-items: start;
+      gap: var(--space-4);
+      max-width: none;
+    }
+    .fx-settings > :not(.fx-settings__section) {
+      grid-column: 1 / -1;
+    }
+    .fx-settings__section {
+      padding: var(--space-4) var(--space-6) var(--space-6);
+      border: var(--hairline) solid var(--rule);
+      border-radius: var(--radius-control);
+      background: var(--sheet);
+    }
+  }
 }

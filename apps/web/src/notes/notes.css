@@ -13,6 +13,13 @@
       --panel-target: var(--target-primary);
     }
   }
+  .fx-notes__count {
+    margin-inline-start: var(--space-1);
+    color: var(--graphite);
+    font-family: var(--font-data);
+    font-size: var(--text-label);
+    font-weight: var(--weight-regular);
+  }
   .fx-notes__section {
     display: flex;
     flex-direction: column;

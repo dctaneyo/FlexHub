@@ -4,6 +4,7 @@ import { minuteOfDay } from '../batches/log'
 import { minutesIntoDay } from '../batches/timer'
 import { Button } from '../design/Button'
 import { todayIso } from '../design/date'
+import { Icon } from '../design/Icon'
 import { Menu } from '../design/Menu'
 import { Rule } from '../design/Rule'
 import { Segmented } from '../design/Segmented'
@@ -487,10 +488,24 @@ function ByPerson({
                   const e = mine.find((x) => x.kind === kind)
                   const label = kind === 'break' ? 'Break' : 'Meal'
                   return e ? (
-                    <div key={kind} className="fx-schedule__pick">
+                    <div
+                      key={kind}
+                      className="fx-schedule__pick"
+                      data-done={e.takenAt !== null || e.skippedAt != null ? 'true' : undefined}
+                    >
                       <Button variant="quiet" onClick={() => onOpen(e)}>
                         {label} {formatTime(e.startMin)}
-                        {e.takenAt !== null ? ', taken' : e.skippedAt != null ? ', skipped' : ''}
+                        {e.takenAt !== null ? (
+                          <>
+                            <Icon name="check" size="sm" />
+                            <span className="fx-visually-hidden">, taken</span>
+                          </>
+                        ) : e.skippedAt != null ? (
+                          <>
+                            <Icon name="close" size="sm" />
+                            <span className="fx-visually-hidden">, skipped</span>
+                          </>
+                        ) : null}
                       </Button>
                     </div>
                   ) : (

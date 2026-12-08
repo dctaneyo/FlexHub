@@ -287,6 +287,10 @@ test('a profile opens in a sheet over the team, and Notes keep an editor open be
   await page.getByLabel('Note', { exact: true }).fill('Needs a second pair of hands on pallets')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(sheet.getByText('Needs a second pair of hands on pallets')).toBeVisible()
+  // As in Notes: the tags and date first, the note itself under them.
+  const meta = await sheet.locator('.fx-person__note .fx-person__meta').first().boundingBox()
+  const body = await sheet.locator('.fx-person__text').first().boundingBox()
+  expect(meta?.y).toBeLessThan(body?.y ?? 0)
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   // Notes: the editor is open, so typing is the first step.
@@ -311,4 +315,31 @@ test('a profile opens in a sheet over the team, and Notes keep an editor open be
   }
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+})
+
+test('By person marks what has happened with an icon, and quiets it', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  await setup(
+    page,
+    tablet ? '2032-03-23' : '2032-03-22',
+    tablet ? ['9944', '9945', '9946'] : ['9941', '9942', '9943'],
+    true,
+  )
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  await page.getByRole('radio', { name: 'By person' }).click()
+  await expect(page.locator('.fx-schedule__pick[data-done="true"]')).toHaveCount(0)
+  await page
+    .getByRole('button', { name: /^Break/ })
+    .first()
+    .click()
+  await page.getByRole('switch', { name: 'Taken' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const done = page.locator('.fx-schedule__pick[data-done="true"]')
+  await expect(done).toHaveCount(1)
+  // A mark instead of the word, still said to a screen reader, and the rest are unchanged.
+  await expect(done.locator('.fx-icon')).toHaveCount(1)
+  await expect(done.getByRole('button')).toHaveAccessibleName(/taken/)
+  await expect(done).not.toContainText('taken, ')
 })

@@ -170,9 +170,6 @@ export function PersonProfile({
           <ul className="fx-person__list">
             {notes.map((n) => (
               <li key={n.id} className="fx-person__note">
-                <Text as="span" className="fx-person__text">
-                  {n.body}
-                </Text>
                 <span className="fx-person__meta">
                   {n.kind ? <Tag>{KIND_LABEL[n.kind]}</Tag> : null}
                   {n.isTask ? (
@@ -185,6 +182,9 @@ export function PersonProfile({
                     </Text>
                   ) : null}
                 </span>
+                <Text as="span" className="fx-person__text">
+                  {n.body}
+                </Text>
                 <Rule />
               </li>
             ))}

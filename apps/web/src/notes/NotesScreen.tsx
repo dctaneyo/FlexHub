@@ -137,7 +137,7 @@ export function NotesScreen() {
       {carried.length > 0 ? (
         <section className="fx-notes__section" aria-labelledby="carried-h">
           <Text as="h2" variant="title3" id="carried-h">
-            Still open
+            Still open <span className="fx-notes__count">{carried.length}</span>
           </Text>
           {list(carried, true)}
         </section>
@@ -145,7 +145,7 @@ export function NotesScreen() {
       {today.length > 0 ? (
         <section className="fx-notes__section" aria-labelledby="today-h">
           <Text as="h2" variant="title3" id="today-h">
-            This day
+            This day <span className="fx-notes__count">{today.length}</span>
           </Text>
           {list(today, false)}
         </section>
