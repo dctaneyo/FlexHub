@@ -244,10 +244,13 @@ test('those going home within the hour sit above a line, those coming in below i
   // Going home within the hour is first, with the end time on the tile.
   await expect(tile(page, 'Lou')).toContainText('Shift ends @ 8:00a')
   await expect(line('Going home within the hour')).toBeVisible()
+  // An arrow points up at the tiles above the line, and down at those below the other one.
+  await expect(line('Going home').locator('[data-icon="chevron-up"]')).toBeVisible()
   expect(await top('Lou')).toBeLessThan((await line('Going home').boundingBox())?.y ?? 0)
   expect(await top('Ren')).toBeGreaterThan((await line('Going home').boundingBox())?.y ?? 0)
   // Coming in within the hour is last, quieter, with the start time.
   await expect(line('Coming in within the hour')).toBeVisible()
+  await expect(line('Coming in').locator('[data-icon="chevron-down"]')).toBeVisible()
   await expect(tile(page, 'Eli')).toContainText('Starts @ 7:50a')
   await expect(tile(page, 'Eli')).toHaveAttribute('data-arriving', 'true')
   expect(await top('Eli')).toBeGreaterThan((await line('Coming in').boundingBox())?.y ?? 0)

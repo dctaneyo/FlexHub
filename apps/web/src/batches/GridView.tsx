@@ -1,5 +1,6 @@
 import { type PointerEvent, useRef, useState } from 'react'
 import { Button } from '../design/Button'
+import { Icon } from '../design/Icon'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
@@ -166,12 +167,18 @@ export function GridView(props: GridViewProps) {
       ) : null}
       {props.leaving.length > 0 ? grid(props.leaving) : null}
       {props.leaving.length > 0 && props.onFloor.length + props.arriving.length > 0 ? (
-        <p className="fx-tiles__divider">Going home within the hour</p>
+        <p className="fx-tiles__divider">
+          <Icon name="chevron-up" size="sm" />
+          Going home within the hour
+        </p>
       ) : null}
       {props.onFloor.length > 0 ? grid(props.onFloor) : null}
       {props.arriving.length > 0 ? (
         <>
-          <p className="fx-tiles__divider">Coming in within the hour</p>
+          <p className="fx-tiles__divider">
+            <Icon name="chevron-down" size="sm" />
+            Coming in within the hour
+          </p>
           {grid(props.arriving)}
         </>
       ) : null}
