@@ -268,7 +268,7 @@ export function FloorScreen() {
     const due =
       info?.line?.kind === 'due' || (info?.mealAlert === 'urgent' && next?.kind === 'meal')
     // The time is read when you tap, not when the screen was last drawn.
-    const quick = (id: 'leaving' | 'call-out') => {
+    const quick = (id: 'early-out' | 'call-out') => {
       const action = quickActions(m, isToday ? minutesIntoDay(date, Date.now()) : null).find(
         (a) => a.id === id,
       )
@@ -280,13 +280,13 @@ export function FloorScreen() {
       ...(due && next ? [next.id] : []),
     ])
     if (menu.page === 'more') {
-      const leaving = quick('leaving')
+      const earlyOut = quick('early-out')
       const callOut = quick('call-out')
       const rest = isToday && next && !surfaced.has(next.id) ? [next] : []
       const clash = (kind: 'break' | 'meal') => rest.filter((e) => e.kind === kind).length > 1
       const when = (e: (typeof rest)[number]) => (clash(e.kind) ? ` ${formatTime(e.startMin)}` : '')
       return [
-        ...(leaving ? [{ label: 'Went home', onSelect: leaving }] : []),
+        ...(earlyOut ? [{ label: 'Early Out', onSelect: earlyOut }] : []),
         ...(callOut ? [{ label: 'Called out', destructive: true, onSelect: callOut }] : []),
         // A break that was cleared as missed but did happen.
         ...(isToday ? (info?.entries ?? []) : [])

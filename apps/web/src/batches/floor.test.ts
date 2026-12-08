@@ -114,6 +114,17 @@ describe('floorInfo', () => {
       text: 'Shift ended @ 2:30p',
     })
   })
+  it('says someone went out early, with the minute they were sent', () => {
+    const early = member({ leftMin: h(9, 7) })
+    expect(floorInfo(early, [], h(9, 7), at(9, 7)).line).toEqual({
+      kind: 'ends',
+      text: 'Early Out @ 9:07a',
+    })
+    expect(floorInfo(early, [], h(11), at(11)).line?.text).toBe('Early Out @ 9:07a')
+    // A planned early leave still ahead is just a shift end.
+    const planned = member({ leftMin: h(13) })
+    expect(floorInfo(planned, [], h(12, 30), at(12, 30)).line?.text).toBe('Shift ends @ 1:00p')
+  })
   it('says when a shift starts, within the hour before it, until they are on the floor', () => {
     const late = member({ startMin: h(14), endMin: h(22) })
     expect(floorInfo(late, [], h(12, 59), at(12, 59)).line).toBeNull()

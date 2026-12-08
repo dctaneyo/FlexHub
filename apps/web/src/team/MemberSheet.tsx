@@ -223,8 +223,8 @@ export function MemberSheet({
                 <Button onClick={() => set('arrivedMin', Math.round(nowMin / 15) * 15)}>
                   Arrived just now
                 </Button>
-                <Button onClick={() => set('leftMin', Math.ceil(nowMin / 15) * 15)}>
-                  Leaving now
+                <Button onClick={() => set('leftMin', Math.max(nowMin, (form.startMin ?? 0) + 1))}>
+                  Early Out
                 </Button>
               </>
             ) : null}

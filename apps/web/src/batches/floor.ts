@@ -102,8 +102,17 @@ export function floorInfo(
           : null,
     }
   // Still here after the shift ended, for example finishing a batch.
-  if (nowMin >= endMin)
-    return { ...base, line: { kind: 'ends', text: `Shift ended @ ${formatTime(endMin)}` } }
+  if (nowMin >= endMin) {
+    // Sent out early: their end is the minute that was set, and the tile says so.
+    const early = member.leftMin !== null && member.leftMin < member.endMin
+    return {
+      ...base,
+      line: {
+        kind: 'ends',
+        text: `${early ? 'Early Out' : 'Shift ended'} @ ${formatTime(endMin)}`,
+      },
+    }
+  }
   if (next) {
     const until = next.startMin - nowMin
     if (until <= 0)

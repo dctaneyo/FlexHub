@@ -124,18 +124,19 @@ test('a break that was missed can be marked taken, and someone can be sent home 
   // Called out: they come off the floor, and Undo brings them back.
   await tile(page, who).click()
   await page.getByRole('menuitem', { name: 'More…' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Went home' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Early Out' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Called out' }).click()
   await expect(tile(page, who)).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(tile(page, who)).toBeVisible()
-  // Went home: their shift ends at the next quarter hour, which the tile says, and then they leave.
+  // Early Out: they leave the floor at once. The tile moves to those not on shift now, and says
+  // the minute they were sent.
   await tile(page, who).click()
   await page.getByRole('menuitem', { name: 'More…' }).click()
-  await page.getByRole('menuitem', { name: 'Went home' }).click()
-  await expect(tile(page, who)).toContainText('Shift ends @')
-  await page.clock.runFor('00:16:00')
+  await page.getByRole('menuitem', { name: 'Early Out' }).click()
   await expect(tile(page, who)).toHaveCount(0)
+  await page.getByRole('button', { name: /^Show \d+ not on shift now/ }).click()
+  await expect(tile(page, who)).toContainText(/Early Out @ \d+:\d\d[ap]/)
 })
 test('the menu shows the whole day, and a break missed an hour ago is asked about and can be skipped', async ({
   page,

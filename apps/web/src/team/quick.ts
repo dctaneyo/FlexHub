@@ -7,7 +7,7 @@ export interface QuickPatch {
   leftMin?: number | null
 }
 export interface QuickAction {
-  id: 'call-out' | 'back-in' | 'arrived' | 'leaving' | 'training-on' | 'training-off'
+  id: 'call-out' | 'back-in' | 'arrived' | 'early-out' | 'training-on' | 'training-off'
   label: string
   patch: QuickPatch
   /** What to say after it is done. */
@@ -52,10 +52,12 @@ export function quickActions(m: Member, nowMin: number | null): QuickAction[] {
     })
     const start = working(m).startMin
     out.push({
-      id: 'leaving',
-      label: 'Leaving now',
-      patch: { leftMin: Math.max(Math.ceil(nowMin / 15) * 15, start + 15) },
-      message: `${m.name} is leaving`,
+      id: 'early-out',
+      label: 'Early Out',
+      // From this minute, exactly, so they leave the floor now and the tile can say when. Never at or
+      // before the start, which would leave no shift.
+      patch: { leftMin: Math.max(nowMin, start + 1) },
+      message: `${m.name} is out early`,
       affectsSchedule: true,
     })
   }

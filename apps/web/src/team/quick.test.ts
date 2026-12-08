@@ -25,7 +25,7 @@ const ids = (m: Member, now: number | null) => quickActions(m, now).map((a) => a
 
 describe('quickActions', () => {
   it('offers call-out, arrived, leaving and training on today', () => {
-    expect(ids(member(), 500)).toEqual(['call-out', 'arrived', 'leaving', 'training-on'])
+    expect(ids(member(), 500)).toEqual(['call-out', 'arrived', 'early-out', 'training-on'])
   })
   it('leaves out arriving and leaving on any other day', () => {
     expect(ids(member(), null)).toEqual(['call-out', 'training-on'])
@@ -37,15 +37,16 @@ describe('quickActions', () => {
   it('leaves a team lead only the call-out', () => {
     expect(ids(member({ isTl: true }), 500)).toEqual(['call-out'])
   })
-  it('rounds arriving to the nearest quarter hour and leaving up to the next', () => {
-    const [, arrived, leaving] = quickActions(member(), 8 * 60 + 7)
+  it('rounds arriving to the nearest quarter hour, and sends someone out early at this very minute', () => {
+    const [, arrived, earlyOut] = quickActions(member(), 8 * 60 + 7)
     expect(arrived?.patch).toEqual({ arrivedMin: 480 })
-    expect(leaving?.patch).toEqual({ leftMin: 495 })
+    expect(earlyOut?.patch).toEqual({ leftMin: 8 * 60 + 7 })
+    expect(earlyOut?.label).toBe('Early Out')
     expect(quickActions(member(), 8 * 60 + 9)[1]?.patch).toEqual({ arrivedMin: 495 })
   })
-  it('never makes someone leave before they have worked a quarter hour', () => {
+  it('never makes someone leave at or before the minute they started', () => {
     const [, , leaving] = quickActions(member({ arrivedMin: 600 }), 9 * 60)
-    expect(leaving?.patch.leftMin).toBe(615)
+    expect(leaving?.patch.leftMin).toBe(601)
   })
   it('says what happened, and marks the call-out as the careful one', () => {
     const [call] = quickActions(member(), null)

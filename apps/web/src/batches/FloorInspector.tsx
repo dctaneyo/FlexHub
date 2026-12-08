@@ -62,7 +62,7 @@ export interface SelectedActions {
   already: (entry: EntryRow) => void
   skip: (entry: EntryRow) => void
   back: (entry: EntryRow) => void
-  wentHome: (() => void) | null
+  earlyOut: (() => void) | null
   calledOut: (() => void) | null
   earlier: () => void
   later: () => void
@@ -150,9 +150,9 @@ export function SelectedPanel(props: {
             Send {kindWord(next.kind)}
           </Button>
         ) : null}
-        {actions.wentHome ? (
-          <Button variant="secondary" onClick={actions.wentHome}>
-            Went home
+        {actions.earlyOut ? (
+          <Button variant="secondary" onClick={actions.earlyOut}>
+            Early Out
           </Button>
         ) : null}
         {actions.calledOut ? (
