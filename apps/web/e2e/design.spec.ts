@@ -170,13 +170,13 @@ test.describe('theme', () => {
     await page.getByRole('radio', { name: 'Dark' }).tap()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     const dark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-    expect(dark).toBe('rgb(17, 23, 21)')
+    expect(dark).toBe('rgb(20, 18, 18)')
 
     await page.reload()
     // The pre-paint script sets the attribute before the app script runs.
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(17, 23, 21)',
+      'rgb(20, 18, 18)',
     )
   })
 
@@ -186,15 +186,15 @@ test.describe('theme', () => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto('/system')
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(17, 23, 21)',
+      'rgb(20, 18, 18)',
     )
     await page.getByRole('radio', { name: 'Light' }).tap()
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(238, 242, 241)',
+      'rgb(243, 242, 241)',
     )
     await page.getByRole('radio', { name: 'Auto' }).tap()
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(17, 23, 21)',
+      'rgb(20, 18, 18)',
     )
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/)
   })

@@ -313,7 +313,7 @@ test.describe('header', () => {
     await sheet.getByRole('radio', { name: 'Dark' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(17, 23, 21)',
+      'rgb(20, 18, 18)',
     )
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused()

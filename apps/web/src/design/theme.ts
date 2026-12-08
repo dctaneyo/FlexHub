@@ -5,8 +5,8 @@ export const THEME_KEY = 'flexhub.theme'
 
 /** Must match the --frame token in tokens.css (a test enforces this): the bar above the header is the frame. */
 export const THEME_COLORS: Record<ResolvedTheme, string> = {
-  light: '#0e2a25',
-  dark: '#0a1a17',
+  light: '#c8102e',
+  dark: '#9d0d25',
 }
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'

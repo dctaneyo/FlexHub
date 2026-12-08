@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>FlexHub</title>
-  <rect width="64" height="64" fill="#0f6a5b"/>
+  <rect width="64" height="64" fill="#c8102e"/>
   <g fill="#ffffff">
     <rect x="14" y="10" width="4" height="46"/>
     <rect x="14" y="10" width="36" height="3"/>

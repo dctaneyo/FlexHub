@@ -8,54 +8,54 @@
     color-scheme: light dark;
 
     /* Surfaces */
-    --paper: light-dark(#eef2f1, #111715); /* page background */
-    --sheet: light-dark(#fbfcfc, #19211f); /* overlays and raised surfaces */
-    --press: light-dark(#dde5e2, #222c29); /* a pressed row or control */
+    --paper: light-dark(#f3f2f1, #141212); /* page background */
+    --sheet: light-dark(#fbfaf9, #1d1a1a); /* overlays and raised surfaces */
+    --press: light-dark(#e4e2e0, #2a2626); /* a pressed row or control */
 
     /* Text */
-    --ink: light-dark(#131c1a, #e6ecea); /* primary text */
-    --graphite: light-dark(#55635f, #9aa9a5); /* secondary text */
+    --ink: light-dark(#1c1a1a, #ece8e7); /* primary text */
+    --graphite: light-dark(#5d5958, #a8a2a0); /* secondary text */
 
     /* Lines */
-    --rule: light-dark(#c3cfcb, #2b3633); /* hairline dividers (decorative) */
-    --edge: light-dark(#7d8e89, #6b7c77); /* control borders (must reach 3:1) */
+    --rule: light-dark(#d3cfce, #332e2e); /* hairline dividers (decorative) */
+    --edge: light-dark(#858081, #7a7473); /* control borders (must reach 3:1) */
 
     /* Action and focus */
-    --spruce: light-dark(#0f6a5b, #4db8a0);
-    --on-spruce: light-dark(#ffffff, #0a1210);
-    --spruce-press: light-dark(#0a5145, #6fcab5);
+    --spruce: light-dark(#c8102e, #f2556b);
+    --on-spruce: light-dark(#ffffff, #1a0507);
+    --spruce-press: light-dark(#a30d26, #ff8a9a);
 
     /* Batch timer states. Marks use --watch / --over; cell fills use the tints. */
     --watch: light-dark(#a86a00, #e3a73b);
     --watch-tint: light-dark(#f4e4bf, #3b2f12);
-    --over: light-dark(#c23b2e, #f0766a);
-    --on-over: light-dark(#ffffff, #1a0907);
-    --over-press: light-dark(#a02f24, #f4948b);
-    --over-tint: light-dark(#f6d8d3, #44211d);
+    --over: light-dark(#8f0b21, #ff7a8a);
+    --on-over: light-dark(#ffffff, #1a0507);
+    --over-press: light-dark(#6e081a, #ff9aa6);
+    --over-tint: light-dark(#f5d7db, #4a1a21);
 
     /* The frame: the header, tab bar and menus are one dark green, on both themes. */
-    --frame: light-dark(#0e2a25, #0a1a17);
-    --frame-press: light-dark(#17413a, #14302a);
-    --frame-rule: light-dark(#2a4a43, #1f3832);
-    --on-frame: light-dark(#eaf4f1, #e6efec);
-    --on-frame-dim: light-dark(#9db8b1, #8fa9a2);
-    --over-on-frame: light-dark(#ff9d92, #ff9d92);
+    --frame: light-dark(#c8102e, #9d0d25);
+    --frame-press: light-dark(#a30d26, #7e0a1d);
+    --frame-rule: light-dark(#e2566b, #c43850);
+    --on-frame: light-dark(#ffffff, #f6eaec);
+    --on-frame-dim: light-dark(#ffd9de, #f0c2c9);
+    --over-on-frame: light-dark(#ff8fa0, #ff8fa0);
     /* The one warm accent: the current tab and the main choice in a menu. */
     --accent: #e3a73b;
     --on-accent: #2a1c00;
     /* Floor tiles: solid blocks of color. The color is the signal, so each pair is checked for contrast. */
-    --tile: light-dark(#cbd8d3, #202b28);
-    --on-tile-dim: light-dark(#3f4d49, #b4c3bf);
-    --tile-run: light-dark(#0f6a5b, #17806d);
+    --tile: light-dark(#dddad8, #2a2626);
+    --on-tile-dim: light-dark(#46423f, #bdb6b4);
+    --tile-run: light-dark(#2a2d2d, #3d4242);
     --on-tile-run: #ffffff;
     --tile-watch: #e3a73b;
     --on-tile-watch: #2a1c00;
-    --tile-over: light-dark(#c23b2e, #d04a3d);
+    --tile-over: light-dark(#8f0b21, #b3152d);
     --on-tile-over: #ffffff;
-    --tile-away-a: light-dark(#d7e0dd, #1a2421);
-    --tile-away-b: light-dark(#c9d5d1, #151d1b);
+    --tile-away-a: light-dark(#e6e3e1, #1f1b1b);
+    --tile-away-b: light-dark(#d6d2d0, #191515);
     /* Layer behind sheets and dialogs */
-    --scrim: light-dark(rgb(19 28 26 / 0.45), rgb(0 0 0 / 0.6));
+    --scrim: light-dark(rgb(28 26 26 / 0.45), rgb(0 0 0 / 0.6));
 
     /* Type families. Atkinson Hyperlegible: made for hard-to-read conditions such as glare. */
     --font-ui: "Atkinson Hyperlegible Next Variable", sans-serif;

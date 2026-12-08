@@ -90,7 +90,9 @@
     outline-offset: calc(var(--focus-width) * -1);
   }
 
+  /* Destructive: a deeper red row with white text, so it stands apart from the brand red around it. */
   .fx-menu__item[data-destructive="true"] {
-    color: var(--over-on-frame);
+    background: var(--tile-over);
+    color: var(--on-tile-over);
   }
 }

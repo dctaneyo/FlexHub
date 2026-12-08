@@ -30,7 +30,8 @@
     color: var(--on-frame-dim);
   }
   .fx-auth .fx-field__message[data-kind="error"] {
-    color: var(--over-on-frame);
+    color: var(--on-frame);
+    font-weight: var(--weight-title);
   }
   .fx-auth .fx-button[data-variant="primary"] {
     background: var(--accent);
@@ -99,7 +100,7 @@
   .fx-pin__error {
     min-height: 3rem;
     margin: 0;
-    color: var(--over-on-frame);
+    color: var(--on-frame);
     font-size: var(--text-label);
     font-weight: var(--weight-label);
     line-height: var(--leading-body);

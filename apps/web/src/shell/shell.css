@@ -322,9 +322,10 @@
     line-height: 1.25rem;
     text-align: center;
   }
+  /* On the red tab bar, the urgent badge is white with red numerals, so it shows. */
   .fx-tab__badge[data-tone="over"] {
-    border-color: var(--over);
-    background: var(--over);
-    color: var(--on-over);
+    border-color: var(--on-frame);
+    background: var(--on-frame);
+    color: var(--over);
   }
 }

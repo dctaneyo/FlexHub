@@ -22,8 +22,8 @@ function fakeMedia(initialDark: boolean) {
 
 function setup(options: { stored?: string; dark?: boolean } = {}) {
   document.head.innerHTML = `
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0e2a25">
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a1a17">`
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#c8102e">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#9d0d25">`
   document.documentElement.removeAttribute('data-theme')
   const storage = new Map<string, string>()
   if (options.stored) storage.set(THEME_KEY, options.stored)
