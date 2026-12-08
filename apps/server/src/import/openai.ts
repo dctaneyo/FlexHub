@@ -10,14 +10,14 @@ const rowSchema = z.object({
   end: z.string(),
   hours: z.number().nullable(),
 })
-const gridSchema = z.object({
+export const gridSchema = z.object({
   gridDate: z.string().nullable(),
   headerCounts: z.array(z.object({ group: z.string(), count: z.number() })),
   rows: z.array(rowSchema),
 })
 
 /** The same shape as `gridSchema`, in the JSON Schema form the API wants for structured output. */
-const jsonSchema = {
+export const jsonSchema = {
   type: 'object',
   additionalProperties: false,
   required: ['gridDate', 'headerCounts', 'rows'],
