@@ -43,6 +43,8 @@
   }
   .fx-timeline__grid {
     position: relative;
+    /* Its own layer, so the spike shading can sit behind the rows and still above the page. */
+    isolation: isolate;
     min-width: calc(var(--who-w) + var(--space-4) + var(--hours) * var(--hour-w));
   }
   .fx-timeline__rows {
@@ -239,7 +241,8 @@
   .fx-timeline__overlay {
     position: absolute;
     inset: 0 var(--space-4) 0 var(--who-w);
-    z-index: 0;
+    /* Behind the shift bars and the hour and quarter lines, which show through the gaps. */
+    z-index: -1;
     pointer-events: none;
   }
   .fx-timeline__overlay[data-top="true"] {

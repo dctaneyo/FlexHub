@@ -421,3 +421,45 @@ test('warnings name who and when, rebuild or ignore sit beside them, and the vie
   await expect(warning).toHaveCount(0)
   await expect(page.getByText(/warning.? ignored/)).toHaveCount(0)
 })
+
+test('the spike shading sits behind the shift bars and the lines, so they show over it', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  await setup(
+    page,
+    tablet ? '2032-04-07' : '2032-04-06',
+    tablet ? ['9924', '9925', '9926'] : ['9921', '9922', '9923'],
+    true,
+  )
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  await page.getByRole('button', { name: 'Spikes' }).click()
+  await page.getByRole('button', { name: 'Add spike' }).click()
+  await page
+    .getByRole('radiogroup', { name: 'Start hour' })
+    .getByRole('radio', { name: '8a' })
+    .click()
+  await page
+    .getByRole('radiogroup', { name: 'More team members needed' })
+    .getByRole('radio', { name: '5', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Save spike' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  const spike = page.locator('.fx-timeline__spike')
+  await expect(spike).toBeVisible()
+  const order = await page.evaluate(() => {
+    const spike = document.querySelector('.fx-timeline__spike') as HTMLElement
+    const layer = spike.closest('.fx-timeline__overlay') as HTMLElement
+    const shift = document.querySelector('.fx-timeline__shift') as HTMLElement
+    const grid = document.querySelector('.fx-timeline__grid') as HTMLElement
+    return {
+      layer: Number(getComputedStyle(layer).zIndex),
+      grid: getComputedStyle(grid).isolation,
+      shiftAbove: !!(layer.compareDocumentPosition(shift) & Node.DOCUMENT_POSITION_PRECEDING),
+      shift: getComputedStyle(shift).zIndex,
+    }
+  })
+  // Behind everything in the grid, and the grid keeps it from falling behind the page.
+  expect(order.layer).toBeLessThan(0)
+  expect(order.grid).toBe('isolate')
+})
