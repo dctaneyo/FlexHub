@@ -22,6 +22,19 @@ import './person.css'
 
 /** Everything on record about one team member, across days: batches, notes and shifts. */
 export function PersonScreen({ personId }: { personId: string }) {
+  return <PersonProfile personId={personId} />
+}
+/**
+ * The profile itself. On its own page it has a way back to Team; shown in a sheet over Team on a
+ * tablet or desktop (`embedded`), the sheet has the way out.
+ */
+export function PersonProfile({
+  personId,
+  embedded = false,
+}: {
+  personId: string
+  embedded?: boolean
+}) {
   const { navigate } = useRouter()
   const { settings } = useSettings()
   const [today] = useSelectedDay()
@@ -52,7 +65,7 @@ export function PersonScreen({ personId }: { personId: string }) {
     [ready, personId, people.rows, dayTms.rows, days.rows, batchRows.rows, noteRows.rows, limits],
   )
 
-  const back = (
+  const back = embedded ? null : (
     <Button variant="quiet" icon="chevron-left" onClick={() => navigate('/team')}>
       Team
     </Button>
@@ -66,7 +79,7 @@ export function PersonScreen({ personId }: { personId: string }) {
           icon="team"
           title="Not on record"
           message="That team member is not here. Go back to Team and choose someone."
-          action={{ label: 'Go to Team', onClick: () => navigate('/team') }}
+          action={embedded ? undefined : { label: 'Go to Team', onClick: () => navigate('/team') }}
         />
       </div>
     )
@@ -79,9 +92,11 @@ export function PersonScreen({ personId }: { personId: string }) {
     <div className="fx-person">
       {back}
       <header className="fx-person__head">
-        <Text as="h2" variant="title2">
-          {first}
-        </Text>
+        {embedded ? null : (
+          <Text as="h2" variant="title2">
+            {first}
+          </Text>
+        )}
         <Text tone="graphite" data>
           {person.gridName}
           {person.employeeId ? `, ${person.employeeId}` : ''}

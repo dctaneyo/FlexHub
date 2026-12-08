@@ -26,12 +26,19 @@ async function setup(
   build = true,
   hours: [number, number] = [360, 870],
   clockAt?: Date,
+  more = 0,
 ) {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number]
   await page.clock.install({ time: clockAt ?? new Date(y, m - 1, d, 7, 0) })
-  const rows = [row('Alva, Ren', ids[0]), row('Bock, Sam', ids[1]), row('Cole, Tia', ids[2])].map(
-    (r) => ({ ...r, startMin: hours[0], endMin: hours[1] }),
+  const crowd = Array.from({ length: more }, (_, i) =>
+    row(`Name${String(i).padStart(2, '0')}, Pat`, String(5500 + i)),
   )
+  const rows = [
+    row('Alva, Ren', ids[0]),
+    row('Bock, Sam', ids[1]),
+    row('Cole, Tia', ids[2]),
+    ...crowd,
+  ].map((r) => ({ ...r, startMin: hours[0], endMin: hours[1] }))
   await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
   await page.route('**/api/import/grid', (route) =>
     route.fulfill({ json: { gridDate: day, notes: [], rows, model: 'test' } }),
@@ -49,7 +56,7 @@ async function setup(
     .getByLabel('Photos of the daily grid')
     .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
   await page.getByRole('button', { name: 'Read the grid' }).click()
-  await page.getByRole('button', { name: /^Add 3 to / }).click()
+  await page.getByRole('button', { name: new RegExp(`^Add ${3 + more} to `) }).click()
   await expect(page.getByRole('button').filter({ hasText: /^Tia/ })).toBeVisible()
   if (build) {
     await page.getByRole('link', { name: /^Schedule/ }).click()
@@ -203,4 +210,92 @@ test('the team is a table you can search, and on a wide screen tick, pick and ch
   await expect(panel.getByRole('button', { name: 'Called out' })).toBeVisible()
   await panel.getByRole('button', { name: 'Called out' }).click()
   await expect(page.getByRole('row').filter({ hasText: 'Tia' })).toContainText('Called out')
+})
+
+test('a long team scrolls inside the table, and never lets the page itself scroll away', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  await setup(
+    page,
+    tablet ? '2032-03-16' : '2032-03-15',
+    tablet ? ['9964', '9965', '9966'] : ['9961', '9962', '9963'],
+    false,
+    undefined,
+    undefined,
+    // The same 30 for both screens: the people are the same, only the day differs.
+    tablet ? 0 : 30,
+  )
+  await page.getByRole('link', { name: /^Team/ }).click()
+  await expect(page.getByRole('table')).toBeVisible()
+  await page.mouse.move(400, 400)
+  for (let i = 0; i < 8; i++) {
+    await page.mouse.wheel(0, 1500)
+    await page.waitForTimeout(60)
+  }
+  const doc = await page.evaluate(() => ({
+    scrolled: document.scrollingElement?.scrollTop ?? 0,
+    height: document.scrollingElement?.scrollHeight ?? 0,
+    inner: window.innerHeight,
+    top: document.querySelector('.fx-shell')?.getBoundingClientRect().top ?? 0,
+  }))
+  expect(doc.scrolled).toBe(0)
+  expect(doc.height).toBeLessThanOrEqual(doc.inner)
+  expect(doc.top).toBe(0)
+})
+test('a profile opens in a sheet over the team, and Notes keep an editor open beside the notes', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  await setup(
+    page,
+    tablet ? '2032-03-19' : '2032-03-18',
+    tablet ? ['9934', '9935', '9936'] : ['9931', '9932', '9933'],
+    false,
+  )
+  await page.getByRole('link', { name: /^Team/ }).click()
+  // Open profile: a sheet over the table, not a page of its own.
+  if (tablet) {
+    await page.getByRole('button', { name: /^Ren$/ }).click()
+    await page.getByRole('button', { name: 'History and notes' }).click()
+  } else {
+    await page.getByRole('button', { name: /^Ren$/ }).click()
+    await page
+      .getByRole('complementary', { name: 'Team details' })
+      .getByRole('button', { name: 'Open profile' })
+      .click()
+  }
+  const sheet = page.getByRole('dialog', { name: 'Ren' })
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByRole('heading', { name: 'Batches' })).toBeVisible()
+  await expect(page).toHaveURL(/\/team$/)
+  // A note about them is written from there, in a sheet over the sheet.
+  await sheet.getByRole('button', { name: /Add a note about/ }).click()
+  await page.getByLabel('Note', { exact: true }).fill('Needs a second pair of hands on pallets')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(sheet.getByText('Needs a second pair of hands on pallets')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  // Notes: the editor is open, so typing is the first step.
+  await page.getByRole('link', { name: /^Notes/ }).click()
+  await expect(page.getByRole('button', { name: 'New note' })).toHaveCount(0)
+  await page.getByLabel('Note', { exact: true }).fill('Dock doors need a sweep')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Note added')).toBeVisible()
+  // It is listed, the editor is blank again, and picking the note loads it for editing.
+  const listed = page.getByRole('button', { name: /Dock doors need a sweep/ })
+  await expect(listed).toBeVisible()
+  await expect(page.getByLabel('Note', { exact: true })).toHaveValue('')
+  await listed.click()
+  await expect(page.getByLabel('Note', { exact: true })).toHaveValue('Dock doors need a sweep')
+  await page.getByLabel('Note', { exact: true }).fill('Dock doors need a sweep before 10')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('button', { name: /sweep before 10/ })).toBeVisible()
+  if (!tablet) {
+    // On a wide screen the editor is a panel that runs to the bottom, level with Floor's.
+    const editor = await page.getByRole('complementary', { name: 'Note editor' }).boundingBox()
+    expect(Math.round((editor?.y ?? 0) + (editor?.height ?? 0))).toBe(page.viewportSize()?.height)
+  }
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })

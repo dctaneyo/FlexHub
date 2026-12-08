@@ -41,6 +41,9 @@
        tab bar cannot be dragged or bounced out of place. */
     height: 100dvh;
     overflow: hidden;
+    /* The frame is the containing block for everything positioned inside it, such as the labels
+       that are only for screen readers, so none of them can make the page itself scroll. */
+    position: relative;
   }
 
   .fx-shell__header {

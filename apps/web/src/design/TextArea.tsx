@@ -1,4 +1,4 @@
-import { type TextareaHTMLAttributes, useId } from 'react'
+import { type Ref, type TextareaHTMLAttributes, useId } from 'react'
 import { describedBy, FieldFrame } from './FieldFrame'
 
 export interface TextAreaProps
@@ -8,6 +8,8 @@ export interface TextAreaProps
   onChange: (value: string) => void
   hint?: string
   error?: string
+  /** The textarea itself, for moving focus to it. */
+  ref?: Ref<HTMLTextAreaElement>
 }
 
 export function TextArea({

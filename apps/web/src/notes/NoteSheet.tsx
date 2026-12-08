@@ -9,8 +9,8 @@ import { TextArea } from '../design/TextArea'
 import type { NoteForm } from './actions'
 import { KIND_LABEL, type Note, type NoteKind } from './model'
 
-type KindChoice = NoteKind | 'general'
-const KIND_OPTIONS = [
+export type KindChoice = NoteKind | 'general'
+export const KIND_OPTIONS = [
   { value: 'general' as const, label: 'General' },
   ...(Object.keys(KIND_LABEL) as NoteKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] })),
 ]

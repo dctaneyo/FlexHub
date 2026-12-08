@@ -6,11 +6,13 @@ import { cx } from '../design/cx'
 import { formatLong, todayIso } from '../design/date'
 import { Menu } from '../design/Menu'
 import { Rule } from '../design/Rule'
+import { Sheet } from '../design/Sheet'
 import { Switch } from '../design/Switch'
 import { Text } from '../design/Text'
 import { TextField } from '../design/TextField'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
+import { PersonProfile } from '../person/PersonScreen'
 import { awayNow } from '../schedule/due'
 import { entriesFor } from '../schedule/model'
 import { EmptyState } from '../shell/EmptyState'
@@ -54,6 +56,8 @@ export function TeamScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [query, setQuery] = useState('')
+  // A tablet or desktop shows a profile in a sheet over the team; a phone goes to its own page.
+  const [profileId, setProfileId] = useState<string | null>(null)
   const [sort, setSort] = useState<TableSort>({ key: 'shift', dir: 1 })
   const { toast } = useToast()
 
@@ -102,6 +106,10 @@ export function TeamScreen() {
     })
   }
 
+  const openProfile = (personId: string) => {
+    if (table) setProfileId(personId)
+    else navigate(`/team/${personId}`)
+  }
   const removeMany = async (list: readonly Member[]) => {
     setChecked(new Set())
     for (const m of list) await removeMember(m.id)
@@ -287,7 +295,7 @@ export function TeamScreen() {
             away={awayById}
             nowMin={minutesNowOrNull()}
             onEdit={setEditing}
-            onProfile={(m) => navigate(`/team/${m.personId}`)}
+            onProfile={(m) => openProfile(m.personId)}
             onQuick={(m, a) => void runQuick(m, a)}
             onRemove={(m) => void remove(m)}
             onSfs={(list, on) => {
@@ -301,6 +309,15 @@ export function TeamScreen() {
             onClearTicks={() => setChecked(new Set())}
           />
         </aside>
+      ) : null}
+      {profileId ? (
+        <Sheet
+          open
+          title={members.find((m) => m.personId === profileId)?.name ?? 'Profile'}
+          onClose={() => setProfileId(null)}
+        >
+          <PersonProfile personId={profileId} embedded />
+        </Sheet>
       ) : null}
       <ConfirmDialog
         open={clearing !== null}
@@ -360,7 +377,7 @@ export function TeamScreen() {
             if (editing === 'new') return
             const personId = editing.personId
             setEditing(null)
-            navigate(`/team/${personId}`)
+            openProfile(personId)
           }}
           nowMin={date === todayIso() ? minutesIntoDay(date, Date.now()) : null}
           onClose={() => setEditing(null)}

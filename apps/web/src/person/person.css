@@ -50,4 +50,8 @@
       max-width: 56rem;
     }
   }
+  /* In a sheet the sheet sets the width. */
+  .fx-sheet__body .fx-person {
+    max-width: none;
+  }
 }

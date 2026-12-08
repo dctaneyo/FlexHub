@@ -4,6 +4,15 @@
     width: 100%;
     gap: var(--space-6);
   }
+  /* Buttons in the editor: comfortable under a mouse, large under a finger. */
+  .fx-notes {
+    --panel-target: var(--target-min);
+  }
+  @media (pointer: coarse) {
+    .fx-notes {
+      --panel-target: var(--target-primary);
+    }
+  }
   .fx-notes__section {
     display: flex;
     flex-direction: column;
@@ -58,26 +67,82 @@
     grid-column: 1 / -1;
   }
 
-  /* Still open on one side, this day on the other. */
-  @media (min-width: 64rem) {
+  .fx-notes__item[data-selected] > .fx-notes__body {
+    background: var(--rail-active);
+  }
+  /* A tablet: the editor is open above the notes, so there is nothing to press first. */
+  .fx-notes__main {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-6);
+    width: 100%;
+    min-width: 0;
+  }
+  .fx-notes__inline {
+    padding: var(--space-4);
+    border: var(--hairline) solid var(--rule);
+    border-radius: var(--radius-control);
+    background: var(--sheet);
+  }
+  .fx-notes__lists {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  @media (min-width: 48rem) {
     .fx-team.fx-notes {
+      max-width: none;
+    }
+    .fx-shell__content:has(.fx-notes__main) {
+      max-width: none;
+    }
+  }
+  /* A wide screen: the notes beside an editor that is always open, level with Floor's panel and
+     running to the bottom of the window. Still open on one side, this day on the other. */
+  @media (min-width: 64rem) {
+    .fx-shell__main:has(.fx-notes__panel) {
+      padding: 0;
+      overflow: hidden;
+    }
+    .fx-shell__content:has(.fx-notes__panel) {
+      height: 100%;
+      margin: 0;
+    }
+    .fx-team.fx-notes--split {
+      --panel-w: 22.5rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--panel-w);
+      align-items: stretch;
+      gap: 0;
+      height: 100%;
+    }
+    .fx-notes--split > .fx-notes__main {
+      overflow-y: auto;
+      padding: var(--space-6) var(--space-8);
+    }
+    .fx-notes--split .fx-notes__lists {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: var(--space-12);
       align-items: start;
-      max-width: none;
     }
-    .fx-notes > * {
+    .fx-notes--split .fx-notes__section:only-child {
       grid-column: 1 / -1;
     }
-    .fx-notes > .fx-button {
-      justify-self: start;
+    .fx-notes__panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      overflow-y: auto;
+      padding: var(--space-6);
+      border-inline-start: var(--hairline) solid var(--rule);
+      background: var(--sheet);
     }
-    .fx-notes > .fx-notes__section {
-      grid-column: auto;
-    }
-    .fx-notes > .fx-notes__section:only-of-type {
-      grid-column: 1 / -1;
+  }
+  @media (pointer: coarse) and (min-width: 64rem) {
+    .fx-team.fx-notes--split {
+      --panel-w: 21rem;
     }
   }
 }
