@@ -153,20 +153,34 @@ test('the menu shows the whole day, and a break missed an hour ago is asked abou
   await expect(day).toContainText('Shift ends')
   await expect(day).toContainText('2:30p')
   await page.keyboard.press('Escape')
-  // An hour later that break is no longer "due": the tile asks, and the menu can skip it.
-  await page.clock.runFor('01:00:00')
+  // An hour later a break is no longer "due". Where the meal is more than an hour off, the tile
+  // asks, and the menu can skip it. Where the meal is within the hour there is nothing to ask:
+  // the break was cleared as missed on its own.
+  await page.clock.runFor('01:10:00')
   const asked = page.locator('.fx-tile', { hasText: 'Break missed?' }).first()
   await expect(asked).toBeVisible()
+  await expect(asked).toContainText('Break missed? @')
   const who = (await asked.locator('.fx-tile__name').textContent()) ?? ''
   await expect(asked).not.toHaveAttribute('data-flag', 'due')
+  await expect(tile(page, 'Ren')).not.toContainText('missed')
   // A break that looks missed asks right away, with both answers on the first page.
   await asked.click()
+  await expect(page.getByRole('menuitem').first()).toHaveText('Start timer')
   await expect(page.getByRole('menuitem', { name: 'Break already taken' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Skip break' }).click()
   await expect(page.getByText(`${who} break skipped`)).toBeVisible()
   await expect(tile(page, who)).not.toContainText('Break missed?')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(tile(page, who)).toContainText('Break missed?')
+  // The cleared one is shown as skipped, and can be corrected if it did happen.
+  await tile(page, 'Ren').click()
+  await expect(page.getByRole('group', { name: /'s day$/ })).toContainText('skipped')
+  await page.getByRole('menuitem', { name: 'More…' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Break was taken' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  // Later, when their meal comes within the hour, the same happens for the rest.
+  await page.clock.runFor('00:50:00')
+  await expect(page.locator('.fx-tile', { hasText: 'Break missed?' })).toHaveCount(0)
 })
 test('the hint under the tiles goes away once the menu has been used a few times', async ({
   page,
@@ -214,7 +228,8 @@ test('a meal is red from 30 minutes out and pulses from 15, with or without a ti
   await expect(near.locator('.fx-tile__clock')).toHaveCount(0)
   await near.click()
   const menuItems = page.getByRole('menuitem')
-  await expect(menuItems.first()).toHaveText('Send Meal')
+  await expect(menuItems.nth(0)).toHaveText('Start timer')
+  await expect(menuItems.nth(1)).toHaveText('Send Meal')
   await expect(page.getByRole('menuitem', { name: 'Meal already taken' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Start timer' })).toBeVisible()
 })

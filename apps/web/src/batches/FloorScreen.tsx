@@ -288,6 +288,13 @@ export function FloorScreen() {
       return [
         ...(leaving ? [{ label: 'Went home', onSelect: leaving }] : []),
         ...(callOut ? [{ label: 'Called out', destructive: true, onSelect: callOut }] : []),
+        // A break that was cleared as missed but did happen.
+        ...(isToday ? (info?.entries ?? []) : [])
+          .filter((e) => e.skippedAt != null && e.takenAt === null)
+          .map((e) => ({
+            label: `${kindWord(e.kind)} was taken`,
+            onSelect: () => sendOut(m, e, plannedAt(date, e), true),
+          })),
         ...rest.flatMap((e) => [
           {
             label: `${kindWord(e.kind)}${when(e)} already taken`,
@@ -298,48 +305,43 @@ export function FloorScreen() {
         { label: 'Back', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'main' }) },
       ]
     }
-    // The first page is what this person needs now, most urgent first. A break or meal that is due
-    // gets its button and "already taken" (it may have happened and not been marked); one that was
-    // planned an hour ago and never marked asks the same. Everything else waits behind More.
+    // Start timer is always first, so it is always in the same place under the thumb. After it
+    // comes what this person needs now, most urgent first: a break or meal that is due gets its
+    // button and "already taken" (it may have happened and not been marked), and one planned an
+    // hour ago and never marked asks the same. Everything else waits behind More.
     const missed = isToday ? (info?.missed ?? []) : []
     const urgent = [...(due && next ? [next] : []), ...missed]
     const kinds = (kind: 'break' | 'meal') => urgent.filter((e) => e.kind === kind).length
     const at = (e: (typeof urgent)[number]) =>
       kinds(e.kind) > 1 ? ` ${formatTime(e.startMin)}` : ''
-    const items: MenuItem[] = []
-    let hasPrimary = false
-    const add = (item: Omit<MenuItem, 'primary'> & { urgent?: boolean }) => {
-      const { urgent: isUrgent, ...rest } = item
-      const primary = Boolean(isUrgent) && !hasPrimary
-      if (primary) hasPrimary = true
-      items.push({ ...rest, primary })
-    }
-    if (out)
-      add({ label: `Back from ${out.kind}`, urgent: true, onSelect: () => bringBack(m, out) })
+    const needs: MenuItem[] = []
+    if (out) needs.push({ label: `Back from ${out.kind}`, onSelect: () => bringBack(m, out) })
     else {
       if (due && next)
-        add({
+        needs.push({
           label: `Send ${kindWord(next.kind)}${at(next)}`,
-          urgent: true,
           onSelect: () => sendOut(m, next, Date.now()),
         })
       for (const e of urgent)
-        add({
+        needs.push({
           label: `${kindWord(e.kind)}${at(e)} already taken`,
-          urgent: true,
           onSelect: () => sendOut(m, e, plannedAt(date, e), true),
         })
-      for (const e of missed) add({ label: `Skip ${e.kind}${at(e)}`, onSelect: () => skip(m, e) })
+      for (const e of missed)
+        needs.push({ label: `Skip ${e.kind}${at(e)}`, onSelect: () => skip(m, e) })
     }
-    add({ label: 'Start timer', urgent: true, onSelect: () => void start(m) })
-    // Coming up but not due: still one tap, after the timer.
-    if (!out && next && !due)
-      add({
-        label: `Send ${kindWord(next.kind)}`,
-        onSelect: () => sendOut(m, next, Date.now()),
-      })
-    add({ label: 'More…', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'more' }) })
-    return items
+    // The most urgent thing is the one in the accent color. With nothing urgent, Start timer is.
+    const first = needs[0]
+    if (first) first.primary = true
+    return [
+      { label: 'Start timer', primary: !first, onSelect: () => void start(m) },
+      ...needs,
+      // Coming up but not due: still one tap, after the urgent things.
+      ...(!out && next && !due
+        ? [{ label: `Send ${kindWord(next.kind)}`, onSelect: () => sendOut(m, next, Date.now()) }]
+        : []),
+      { label: 'More…', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'more' }) },
+    ]
   }
   /** Their day at a glance: each break and meal with its time, and when the shift ends. */
   const facts = (member: Member) => {

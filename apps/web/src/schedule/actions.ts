@@ -79,6 +79,8 @@ export async function markTakenEarlier(
   await (await engine()).update('scheduleEntries', entry.id, {
     takenAt: took,
     returnedAt: Math.min(now, took + entry.lengthMin * 60_000),
+    // A break that was cleared as missed, then found to have happened, is no longer missed.
+    skippedAt: null,
   })
 }
 /** Not taken today: it stops showing as due. Undo with markNotSkipped. */

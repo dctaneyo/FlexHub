@@ -8,6 +8,7 @@ import { PersonScreen } from './person/PersonScreen'
 import { ScheduleScreen } from './schedule/ScheduleScreen'
 import { SettingsScreen } from './settings/SettingsScreen'
 import { AppShell } from './shell/AppShell'
+import { useAutoMissed } from './shell/autoMissed'
 import { normalizePath, tabFor, useRouter } from './shell/router'
 import { NotFoundScreen } from './shell/screens'
 import { useSync, wipeLocalData } from './sync/runtime'
@@ -25,6 +26,7 @@ export function App() {
   const { path, navigate } = useRouter()
   const { state, pending } = useSync()
   useDayRollover()
+  useAutoMissed()
   const signOut = useSignOut()
   const [asking, setAsking] = useState(false)
   const leave = async () => {

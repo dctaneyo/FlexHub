@@ -1,0 +1,47 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { minutesIntoDay } from '../batches/timer'
+import { todayIso } from '../design/date'
+import { markSkipped } from '../schedule/actions'
+import { missedBreaksToClear } from '../schedule/autoMissed'
+import { entriesFor } from '../schedule/model'
+import { useRows } from '../sync/useRows'
+import { dayIdFor } from '../team/actions'
+import { rosterFor } from '../team/roster'
+import { useClock } from '../useClock'
+/**
+ * Keeps today's missed breaks from lingering as questions: when someone's break is long past and
+ * their meal is within the hour, it is marked missed with no one asked. It runs wherever the app
+ * is open, whichever screen is showing.
+ */
+export function useAutoMissed(): void {
+  const now = useClock(30_000)
+  const today = todayIso()
+  const [dayId, setDayId] = useState<string | null>(null)
+  const people = useRows('people')
+  const shifts = useRows('dayTms')
+  const entryRows = useRows('scheduleEntries')
+  const done = useRef(new Set<string>())
+  useEffect(() => {
+    let current = true
+    void dayIdFor(today).then((id) => current && setDayId(id))
+    return () => {
+      current = false
+    }
+  }, [today])
+  const members = useMemo(
+    () => rosterFor(dayId, people.rows, shifts.rows),
+    [dayId, people.rows, shifts.rows],
+  )
+  const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
+  useEffect(() => {
+    if (!dayId) return
+    const nowMin = minutesIntoDay(today, now)
+    if (nowMin === null) return
+    for (const entry of missedBreaksToClear(members, entries, nowMin)) {
+      // Once per break per session, so a slow sync cannot write it twice.
+      if (done.current.has(entry.id)) continue
+      done.current.add(entry.id)
+      void markSkipped(entry.id)
+    }
+  }, [dayId, members, entries, now, today])
+}
