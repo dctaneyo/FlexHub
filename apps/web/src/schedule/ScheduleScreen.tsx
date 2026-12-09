@@ -18,6 +18,7 @@ import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
+import { centerName } from '../team/centers'
 import type { Member } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
 import { useClock } from '../useClock'
@@ -52,6 +53,7 @@ import './schedule.css'
 
 type View = 'time' | 'person' | 'plan'
 const SKIPPED = {
+  'other-center': 'Works in another work center',
   'team-lead': 'Team lead, no schedule needed',
   'called-out': 'Called out',
   'self-scheduled': 'Schedules their own breaks',
@@ -451,7 +453,9 @@ function ByPerson({
             </Text>
             {need.reason ? (
               <Text variant="label" tone="graphite">
-                {SKIPPED[need.reason]}
+                {need.reason === 'other-center'
+                  ? `Works in ${centerName(m.workCenter)}`
+                  : SKIPPED[need.reason]}
               </Text>
             ) : (
               (['break', 'meal'] as const)

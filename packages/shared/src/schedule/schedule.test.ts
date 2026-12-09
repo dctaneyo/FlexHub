@@ -49,6 +49,20 @@ function expectRulesHold(shifts: readonly ScheduleShift[], entries: readonly Pla
 }
 
 describe('skipReason', () => {
+  it('skips someone working in another work center, ahead of every other reason', () => {
+    expect(skipReason(shift('a', h(6), h(14), { otherCenter: true }))).toBe('other-center')
+    expect(skipReason(shift('a', h(6), h(14), { otherCenter: true, isTl: true }))).toBe(
+      'other-center',
+    )
+    expect(skipReason(shift('a', h(6), h(14), { otherCenter: false }))).toBeNull()
+  })
+  it('plans nothing for them and nothing around them', () => {
+    const result = buildSchedule({
+      shifts: [shift('a', h(6), h(14)), shift('b', h(6), h(14), { otherCenter: true })],
+    })
+    expect(result.entries.every((e) => e.shiftId === 'a')).toBe(true)
+    expect(result.skipped).toEqual([{ shiftId: 'b', reason: 'other-center' }])
+  })
   it('skips team leads, call-outs, self-scheduling hours and short shifts', () => {
     expect(skipReason(shift('a', h(6), h(14), { isTl: true }))).toBe('team-lead')
     expect(skipReason(shift('a', h(6), h(14), { callOut: true }))).toBe('called-out')

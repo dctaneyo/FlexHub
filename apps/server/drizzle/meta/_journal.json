@@ -71,6 +71,13 @@
       "when": 1796720357674,
       "tag": "0009_loose_exiles",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796812712949,
+      "tag": "0010_conscious_the_watchers",
+      "breakpoints": true
     }
   ]
 }

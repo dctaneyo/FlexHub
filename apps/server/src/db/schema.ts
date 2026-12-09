@@ -85,6 +85,8 @@ export const people = pgTable(
     gridName: text('grid_name').notNull(),
     /** No longer used. SFS is chosen per day, on the day's shift (`day_tms.sfs`). Left in place so no data is dropped. */
     sfs: boolean('sfs').notNull().default(false),
+    /** Where they usually work. Empty means Fulfillment. Fills in the work center when they are added to a day. */
+    homeCenter: text('home_center'),
   },
   (t) => [
     index('people_seq_idx').on(t.userId, t.seq),
@@ -135,6 +137,8 @@ export const dayTms = pgTable(
     leftMin: integer('left_min'),
     /** The other team member (a day shift row) to take breaks and meals with, such as a trainer. */
     partnerId: uuid('partner_id'),
+    /** The work center they work in on this day. Empty means Fulfillment. */
+    workCenter: text('work_center'),
     source: text('source', { enum: ['import', 'manual'] }).notNull(),
   },
   (t) => [

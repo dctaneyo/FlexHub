@@ -10,6 +10,28 @@
     flex-direction: column;
     gap: var(--space-4);
   }
+  /* The work centers, one to a line, a center inside another set in a little. */
+  .fx-settings__centers {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fx-settings__center {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 3rem;
+    border-bottom: var(--stroke) solid var(--rule);
+  }
+  .fx-settings__center [data-sub="true"] {
+    padding-inline-start: var(--space-6);
+    color: var(--graphite);
+  }
+  .fx-settings__add {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
   /* A tablet or desktop: the sections are cards in columns, each one under the one above it, so
      there is no gap where a neighbour is taller. */
   @media (min-width: 48rem) {

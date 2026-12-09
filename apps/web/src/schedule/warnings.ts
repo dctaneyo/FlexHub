@@ -8,6 +8,7 @@ export interface ScheduleWarning {
   text: string
 }
 const WHY: Record<SkipReason, string> = {
+  'other-center': 'they work in another work center',
   'team-lead': 'team leads are not scheduled',
   'called-out': 'they called out',
   'self-scheduled': 'they schedule their own breaks and meals',

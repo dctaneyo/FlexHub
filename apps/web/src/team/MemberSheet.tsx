@@ -2,12 +2,15 @@ import type { NamedPerson } from '@flexhub/shared'
 import { useMemo, useState } from 'react'
 import { Button } from '../design/Button'
 import { Combobox } from '../design/Combobox'
+import { Picker } from '../design/Picker'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Switch } from '../design/Switch'
 import { Text } from '../design/Text'
 import { TextField } from '../design/TextField'
 import { TimeField } from '../design/TimeField'
+import { useSettings } from '../settings/useSettings'
+import { centerName, centerOptions, toStored } from './centers'
 import { type Member, type MemberErrors, type MemberForm, validateMember } from './roster'
 
 const DEFAULT_START = 6 * 60
@@ -17,7 +20,7 @@ export interface MemberSheetProps {
   /** The team member being edited, or null to add one. */
   member: Member | null
   /** Every person known on this account, to reuse someone from an earlier day. */
-  people: readonly NamedPerson[]
+  people: ReadonlyArray<NamedPerson & { homeCenter?: string | null }>
   /** People already on this day, left out of the "seen before" list. */
   onDay: ReadonlySet<string>
   onSave: (form: MemberForm, personId: string | undefined) => void
@@ -45,6 +48,8 @@ const blank: MemberForm = {
   sfs: false,
   training: false,
   partnerId: null,
+  workCenter: null,
+  homeCenter: null,
   arrivedMin: null,
   leftMin: null,
 }
@@ -76,6 +81,8 @@ export function MemberSheet({
           sfs: member.sfs,
           training: member.training,
           partnerId: member.partnerId,
+          workCenter: member.workCenter ?? null,
+          homeCenter: member.homeCenter ?? null,
           arrivedMin: member.arrivedMin,
           leftMin: member.leftMin,
         }
@@ -88,6 +95,8 @@ export function MemberSheet({
   )
   const [personId, setPersonId] = useState<string | undefined>(member?.personId)
   const [errors, setErrors] = useState<MemberErrors>({})
+  const { settings } = useSettings()
+  const centers = centerOptions(settings.centers, [form.workCenter, form.homeCenter])
   const set = <K extends keyof MemberForm>(key: K, value: MemberForm[K]) =>
     setForm((current) => ({ ...current, [key]: value }))
 
@@ -112,6 +121,9 @@ export function MemberSheet({
       gridName: person.gridName,
       preferredName: person.preferredName ?? '',
       employeeId: person.employeeId ?? '',
+      // Someone seen before starts in the center they usually work in.
+      workCenter: toStored(person.homeCenter),
+      homeCenter: toStored(person.homeCenter),
     }))
   }
 
@@ -178,6 +190,29 @@ export function MemberSheet({
           maxLength={4}
           autoComplete="off"
         />
+        <Picker
+          label="Works in today"
+          options={centers}
+          value={centerName(form.workCenter)}
+          onChange={(v) =>
+            setForm((c) => ({
+              ...c,
+              workCenter: toStored(v),
+              // Someone new is from wherever they are first added. Someone known keeps their own.
+              homeCenter: personId ? c.homeCenter : toStored(v),
+            }))
+          }
+          hint="Only Fulfillment gets a break and meal schedule here."
+        />
+        {personId ? (
+          <Picker
+            label="Usually works in"
+            options={centers}
+            value={centerName(form.homeCenter)}
+            onChange={(v) => set('homeCenter', toStored(v))}
+            hint="Fills in Works in today the next time they are added."
+          />
+        ) : null}
         <TimeField
           label="Starts"
           value={form.startMin}

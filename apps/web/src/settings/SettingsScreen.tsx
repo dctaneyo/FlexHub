@@ -6,9 +6,11 @@ import { Picker } from '../design/Picker'
 import { Stack } from '../design/Stack'
 import { Switch } from '../design/Switch'
 import { Text } from '../design/Text'
+import { TextField } from '../design/TextField'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
-import { resetSettings, saveSetting } from './actions'
+import { addCenter, leafName, OWNED_CENTER, removeCenter, SEPARATOR } from '../team/centers'
+import { resetSettings, saveCenters, saveSetting } from './actions'
 import {
   boundsFor,
   FIELDS,
@@ -45,6 +47,8 @@ export function SettingsScreen() {
   const { settings, saved } = useSettings()
   const { toast } = useToast()
   const [asking, setAsking] = useState(false)
+  const [newCenter, setNewCenter] = useState('')
+  const [centerError, setCenterError] = useState<string | undefined>(undefined)
 
   // The value of each field now, for working out what the others may be.
   const current = Object.fromEntries(
@@ -140,6 +144,68 @@ export function SettingsScreen() {
           checked={settings.keepAwake}
           onChange={(on) => void saveSetting(KEEP_AWAKE, on)}
         />
+      </section>
+      <section className="fx-settings__section" aria-label="Work centers">
+        <Text as="h2" variant="title3">
+          Work centers
+        </Text>
+        <Text tone="graphite" variant="label">
+          Only {OWNED_CENTER} gets a break and meal schedule here. People from the others are timed
+          for batches and shown on the Floor. To put one inside another, write it like Specialty
+          {' > '}Tech.
+        </Text>
+        <ul className="fx-settings__centers">
+          {settings.centers.map((name) => (
+            <li key={name} className="fx-settings__center">
+              <span data-sub={name.includes(SEPARATOR) ? 'true' : undefined}>
+                {name.includes(SEPARATOR) ? leafName(name) : name}
+              </span>
+              {name === OWNED_CENTER ? null : (
+                <Button
+                  variant="quiet"
+                  aria-label={`Remove ${name}`}
+                  onClick={() => {
+                    const before = settings.centers
+                    void saveCenters(removeCenter(before, name))
+                    toast({
+                      message: `Removed ${name}. People already in it keep it.`,
+                      actionLabel: 'Undo',
+                      onAction: () => void saveCenters(before),
+                    })
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <form
+          className="fx-settings__add"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const result = addCenter(settings.centers, newCenter)
+            if ('error' in result) return setCenterError(result.error)
+            void saveCenters(result.list)
+            setNewCenter('')
+            setCenterError(undefined)
+          }}
+        >
+          <TextField
+            label="New work center"
+            value={newCenter}
+            onChange={(v) => {
+              setNewCenter(v)
+              setCenterError(undefined)
+            }}
+            error={centerError}
+            autoComplete="off"
+            autoCapitalize="words"
+          />
+          <Button type="submit" disabled={newCenter.trim() === ''}>
+            Add work center
+          </Button>
+        </form>
       </section>
       <div>
         <Button variant="destructive" onClick={() => setAsking(true)}>

@@ -1,5 +1,6 @@
 import { displayName, type NamedPerson } from '@flexhub/shared'
 import type { StoredRow } from '../sync/db'
+import { toStored } from './centers'
 
 export interface Member {
   /** The row for this team member on this day. */
@@ -25,6 +26,10 @@ export interface Member {
   leftMin: number | null
   /** The day shift row of the team member they take breaks and meals with, if any. */
   partnerId: string | null
+  /** The work center they work in today. Empty or missing means Fulfillment. */
+  workCenter?: string | null
+  /** Where they usually work, from their profile. Empty or missing means Fulfillment. */
+  homeCenter?: string | null
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -47,12 +52,13 @@ export function rosterFor(
         preferredName: text(person?.fields.preferredName),
         employeeId: text(person?.fields.employeeId),
       }
-      return { row, named }
+      const home = person?.fields.homeCenter
+      return { row, named, home: typeof home === 'string' ? home : null }
     })
   const roster = entries.map((e) => e.named)
   const shiftIds = new Set(entries.map((e) => e.row.id))
   return entries
-    .map(({ row, named }) => ({
+    .map(({ row, named, home }) => ({
       id: row.id,
       personId: named.id,
       gridName: named.gridName,
@@ -66,6 +72,10 @@ export function rosterFor(
       callOut: row.fields.callOut === true,
       sfs: row.fields.sfs === true,
       training: row.fields.training === true,
+      workCenter: toStored(
+        typeof row.fields.workCenter === 'string' ? row.fields.workCenter : null,
+      ),
+      homeCenter: toStored(home),
       arrivedMin: typeof row.fields.arrivedMin === 'number' ? row.fields.arrivedMin : null,
       leftMin: typeof row.fields.leftMin === 'number' ? row.fields.leftMin : null,
       // A link to someone who is no longer on the day is no link.
@@ -115,6 +125,10 @@ export interface MemberForm {
   training: boolean
   /** The day shift row of the partner, or null. */
   partnerId: string | null
+  /** The work center today. Null is Fulfillment. */
+  workCenter: string | null
+  /** Where they usually work. Null is Fulfillment. For someone new it is set from `workCenter`. */
+  homeCenter: string | null
   /** When they actually arrived, if that differs from the grid. Null for as scheduled. */
   arrivedMin: number | null
   /** When they actually leave, if that differs from the grid. Null for as scheduled. */

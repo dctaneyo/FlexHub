@@ -1,5 +1,6 @@
 import { type ImportRow, stableUuid, uuidv7 } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
+import { toStored } from './centers'
 import { relink } from './links'
 import { type Member, type MemberForm, parseBadges } from './roster'
 
@@ -29,10 +30,19 @@ export async function saveMember(args: {
   const match = employeeId ? knownPeople.find((p) => p.employeeId === employeeId) : undefined
   const personId =
     args.personId ?? match?.id ?? (employeeId ? await stableUuid(`person:${employeeId}`) : uuidv7())
+  // Where they usually work is set the first time they are added, or when it is edited on their
+  // profile. Adding someone known to a different center for a day leaves it alone, and so does
+  // typing the ID of someone known.
+  const home = args.personId
+    ? { homeCenter: toStored(form.homeCenter) }
+    : match
+      ? {}
+      : { homeCenter: toStored(form.workCenter) }
   await engine.update('people', personId, {
     gridName: form.gridName.trim(),
     preferredName: form.preferredName.trim() || null,
     employeeId: employeeId || null,
+    ...home,
     deletedAt: null,
   })
   const shiftId = memberId ?? uuidv7()
@@ -45,6 +55,7 @@ export async function saveMember(args: {
     callOut: form.callOut,
     sfs: form.sfs,
     training: form.training,
+    workCenter: toStored(form.workCenter),
     arrivedMin: form.arrivedMin,
     leftMin: form.leftMin,
   }

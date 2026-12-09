@@ -47,6 +47,26 @@ describe('rosterFor', () => {
     expect(monday[0]?.sfs).toBe(true)
     expect(tuesday[0]?.sfs).toBe(false)
   })
+  it('reads the work center from the day and the usual one from the person', () => {
+    const roster = rosterFor(
+      DAY,
+      [
+        row('people', 'm1', { gridName: 'Ito, Mel', preferredName: null, homeCenter: 'Market' }),
+        person('p1', 'Doe, Jay'),
+      ],
+      [
+        shift('t1', 'm1', 360, { workCenter: 'Market' }),
+        // A Market person on a Fulfillment shift for the day: ours, whatever their home.
+        shift('t2', 'm1', 420, { workCenter: null }),
+        shift('t3', 'p1', 480),
+      ],
+    )
+    expect(roster.map((m) => [m.workCenter, m.homeCenter])).toEqual([
+      ['Market', 'Market'],
+      [null, 'Market'],
+      [null, null],
+    ])
+  })
   it('is empty before the day exists', () => {
     expect(rosterFor(null, people, [shift('t1', 'p1', 360)])).toEqual([])
   })
@@ -85,6 +105,8 @@ describe('validateMember', () => {
     sfs: false,
     training: false,
     partnerId: null,
+    workCenter: null,
+    homeCenter: null,
     arrivedMin: null,
     leftMin: null,
   }

@@ -3,6 +3,8 @@ export interface Suggestable {
   gridName: string
   preferredName: string | null
   employeeId: string | null
+  /** Where they usually work. Empty means Fulfillment. */
+  homeCenter?: string | null
 }
 
 const normal = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')

@@ -7,6 +7,7 @@ import {
   type FieldId,
   lengthText,
   resolveSettings,
+  SETTING_KEYS,
   savedValues,
 } from './model'
 
@@ -109,5 +110,19 @@ describe('savedValues and lengthText', () => {
   })
   it('writes lengths as hours and minutes', () => {
     expect([105, 120, 330, 60].map(lengthText)).toEqual(['1:45', '2:00', '5:30', '1:00'])
+  })
+})
+
+describe('work centers', () => {
+  it('start with the usual list, and use a saved list with Fulfillment first', () => {
+    expect(resolveSettings({}).centers[0]).toBe('Fulfillment')
+    expect(resolveSettings({}).centers).toContain('Specialty › Tech')
+    expect(resolveSettings({ workCenters: ['Pharmacy'] }).centers).toEqual([
+      'Fulfillment',
+      'Pharmacy',
+    ])
+  })
+  it('are not one of the rules, so putting the rules back leaves the list alone', () => {
+    expect(SETTING_KEYS).not.toContain('workCenters')
   })
 })

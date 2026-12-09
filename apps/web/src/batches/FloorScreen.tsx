@@ -34,6 +34,7 @@ import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import { quickUpdate, saveMember } from '../team/actions'
+import { type Center, toStored } from '../team/centers'
 import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
 import { type Member, working } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
@@ -216,6 +217,10 @@ export function FloorScreen() {
     preferredName?: string
     employeeId?: string
     personId?: string
+    /** Where they work today, with Fulfillment as null. */
+    center: Center
+    /** For someone known, where they usually work, so adding them leaves it as it is. */
+    homeCenter?: Center
   }) => {
     setAdding(false)
     await saveMember({
@@ -235,6 +240,8 @@ export function FloorScreen() {
         sfs: false,
         training: false,
         partnerId: null,
+        workCenter: who.center,
+        homeCenter: who.personId ? (who.homeCenter ?? null) : who.center,
         arrivedMin: null,
         leftMin: null,
       },
@@ -703,7 +710,8 @@ export function FloorScreen() {
             people={known}
             onDay={onDayIds}
             onClose={() => setAdding(false)}
-            onAddNew={(name) => {
+            centers={settings.centers}
+            onAddNew={(name, center, chosen) => {
               // Typing the name of someone already known adds that person, not a second copy.
               const same = sameName(name, known, onDayIds)
               void quickAdd(
@@ -713,16 +721,20 @@ export function FloorScreen() {
                       preferredName: same.preferredName ?? '',
                       employeeId: same.employeeId ?? '',
                       personId: same.id,
+                      center: chosen ? center : toStored(same.homeCenter),
+                      homeCenter: toStored(same.homeCenter),
                     }
-                  : { gridName: name },
+                  : { gridName: name, center },
               )
             }}
-            onAddKnown={(p) =>
+            onAddKnown={(p, center) =>
               void quickAdd({
                 gridName: p.gridName,
                 preferredName: p.preferredName ?? '',
                 employeeId: p.employeeId ?? '',
                 personId: p.id,
+                center,
+                homeCenter: toStored(p.homeCenter),
               })
             }
           />

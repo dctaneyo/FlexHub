@@ -10,6 +10,7 @@ import {
 } from '@flexhub/shared'
 import { minutesIntoDay } from '../batches/timer'
 import type { StoredRow } from '../sync/db'
+import { isOwned } from '../team/centers'
 import { type Member, working } from '../team/roster'
 
 export interface EntryRow {
@@ -80,6 +81,7 @@ export const toShift = (m: Member): ScheduleShift => ({
   training: m.training,
   partnerId: m.partnerId,
   label: m.name,
+  otherCenter: !isOwned(m.workCenter),
 })
 
 /** What a team member needs: nothing, or a break, or a break and a meal. */

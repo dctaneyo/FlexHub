@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Member } from '../team/roster'
 import type { EntryRow } from './model'
+import { needs } from './model'
 import { planDay, shiftPreview } from './plan'
 
 const h = (hours: number, minutes = 0) => hours * 60 + minutes
@@ -118,5 +119,17 @@ describe('planning one person', () => {
       now,
     })
     expect(lines).toEqual([])
+  })
+})
+
+describe('another work center', () => {
+  it('needs no break or meal, and leaves a rebuild with nothing to add for them', () => {
+    const market = { ...member('mia', h(6), h(14.5)), workCenter: 'Market' }
+    expect(needs(market).reason).toBe('other-center')
+    expect(needs(market)).toMatchObject({ break: false, meal: false })
+    // On a Fulfillment shift for the day, the same person is planned as anyone is.
+    expect(needs({ ...market, workCenter: null }).reason).toBeNull()
+    const { diff } = planDay({ date, members: [market], entries: [], spikes: [], now })
+    expect(diff.create).toEqual([])
   })
 })

@@ -1,5 +1,6 @@
 import { DEFAULT_RULES, type Rules } from '@flexhub/shared'
 import type { StoredRow } from '../sync/db'
+import { resolveCenters } from '../team/centers'
 
 /** Every number that can be changed, by the name it is saved under. */
 export type FieldId =
@@ -36,6 +37,8 @@ export interface AppSettings {
   timer: { watchMin: number; overMin: number }
   /** Keep the screen on while a batch timer is running. */
   keepAwake: boolean
+  /** The work centers to choose from. Fulfillment is first and always there. */
+  centers: string[]
 }
 
 const R = DEFAULT_RULES
@@ -178,6 +181,8 @@ const byId = new Map(FIELDS.map((f) => [f.id, f]))
 export const fieldOf = (id: FieldId): Field => byId.get(id) as Field
 
 export const KEEP_AWAKE = 'keepAwake'
+/** Saved on its own and kept when every setting is put back, since it is a list, not a rule. */
+export const WORK_CENTERS = 'workCenters'
 /** Every name a setting can be saved under. */
 export const SETTING_KEYS: readonly string[] = [...FIELDS.map((f) => f.id), KEEP_AWAKE]
 
@@ -237,6 +242,7 @@ export function resolveSettings(saved: Readonly<Record<string, unknown>>): AppSe
     },
     timer: { watchMin: values['timer.watch'], overMin: values['timer.over'] },
     keepAwake: saved[KEEP_AWAKE] !== false,
+    centers: resolveCenters(saved[WORK_CENTERS]),
   }
 }
 

@@ -16,6 +16,8 @@ export interface ScheduleShift {
   label?: string
   /** When the shift was scheduled to start, if the hours here are actual (a late arrival). */
   scheduledStartMin?: number
+  /** Working in a work center whose breaks and meals are not ours to schedule. */
+  otherCenter?: boolean
 }
 export interface Spike {
   startMin: number
@@ -31,7 +33,12 @@ export interface PlannedEntry {
   /** Why it is not at its ideal time, in words for the person reading the schedule. Null when it is. */
   reason: string | null
 }
-export type SkipReason = 'team-lead' | 'called-out' | 'self-scheduled' | 'under-4-hours'
+export type SkipReason =
+  | 'other-center'
+  | 'team-lead'
+  | 'called-out'
+  | 'self-scheduled'
+  | 'under-4-hours'
 export interface ScheduleInput {
   shifts: readonly ScheduleShift[]
   spikes?: readonly Spike[]
@@ -82,6 +89,7 @@ const snap = (minutes: number) => Math.round(minutes / QUARTER) * QUARTER
 
 /** Why a team member gets no schedule, or null when they do. */
 export function skipReason(shift: ScheduleShift, rules: Rules = DEFAULT_RULES): SkipReason | null {
+  if (shift.otherCenter) return 'other-center'
   if (shift.isTl) return 'team-lead'
   if (shift.callOut) return 'called-out'
   // Who schedules themselves depends on when the shift is scheduled to start, not when they arrived.

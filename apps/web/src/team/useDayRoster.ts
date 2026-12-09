@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRows } from '../sync/useRows'
 import { dayIdFor } from './actions'
+import { toStored } from './centers'
 import type { KnownPerson } from './import/plan'
 import { type Member, rosterFor } from './roster'
 import { useSelectedDay } from './selectedDay'
@@ -31,6 +32,7 @@ export function useDayRoster() {
         gridName: String(p.fields.gridName ?? ''),
         preferredName: (p.fields.preferredName as string | null) ?? null,
         employeeId: (p.fields.employeeId as string | null) ?? null,
+        homeCenter: toStored((p.fields.homeCenter as string | null) ?? null),
       })),
     [people.rows],
   )
