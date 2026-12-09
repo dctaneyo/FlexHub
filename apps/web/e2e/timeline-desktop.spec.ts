@@ -105,16 +105,32 @@ test('the schedule is a timeline: people down, hours across, blocks you can open
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(blocks(page).filter({ hasText: 'Break, 15 min' }).first()).toHaveText(before ?? '')
 })
-test('a meal is on the schedule even when the day was never built', async ({ page }, testInfo) => {
+test('with no schedule built nothing is added on its own, and a meal is still owed and can be sent', async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-light', 'one screen is enough')
-  await setup(page, '2031-12-17', ['9981', '9982', '9983'], false)
-  // Four hours in: nobody built a schedule, and each person now has the meal they owe.
-  await page.clock.runFor('03:05:00')
+  await setup(page, '2032-01-10', ['9881', '9882', '9883'], false)
+  // Hours later, with no schedule built, no break or meal has been made up for anyone.
+  await page.clock.runFor('05:55:00')
   await page.getByRole('link', { name: /^Schedule/ }).click()
-  await expect(blocks(page).filter({ hasText: 'Meal, 30 min' })).toHaveCount(3)
-  await expect(blocks(page).filter({ hasText: 'Break, 15 min' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Build schedule' })).toBeVisible()
+  await expect(page.locator('.fx-timeline__block')).toHaveCount(0)
+  // But a meal not taken at 5.75 hours is still owed, so it still shows, and sending it makes it.
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  await expect(page.getByRole('alert')).toContainText('MEAL COMPLIANCE')
+  const ren = page
+    .locator('.fx-tile')
+    .filter({ has: page.locator('.fx-tile__name', { hasText: /^Ren$/ }) })
+  await ren.click()
+  const panel = page.getByRole('complementary', { name: 'Floor details' })
+  await panel.getByRole('button', { name: 'Send Meal' }).first().click()
+  await expect(page.getByText('Ren meal taken')).toBeVisible()
+  await expect(ren.locator('.fx-tile__slot .fx-pill[data-kind="meal"]')).toBeVisible()
+  // One meal now exists for them, made by sending it, and no one else got one.
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  await page.getByRole('radio', { name: 'By person' }).click()
+  await expect(page.getByRole('button', { name: /^Meal \d+:\d\d[ap]/ })).toHaveCount(1)
 })
-
 test('a night shift is cut at midnight, and shows on the next day until it ends', async ({
   page,
 }, testInfo) => {
@@ -341,7 +357,7 @@ test('By person marks what has happened with an icon, and quiets it', async ({
   await expect(done).toHaveCount(1)
   // A mark instead of the word, still said to a screen reader, and the rest are unchanged.
   await expect(done.locator('.fx-icon')).toHaveCount(1)
-  await expect(done.getByRole('button')).toHaveAccessibleName(/taken/)
+  await expect(done.getByRole('button')).toHaveAccessibleName(/done/)
   await expect(done).not.toContainText('taken, ')
 })
 

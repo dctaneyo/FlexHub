@@ -478,7 +478,7 @@ function ByTime({
             {e.takenAt !== null ? (
               <Tag>Taken {formatTime(minuteOfDay(e.takenAt))}</Tag>
             ) : e.skippedAt != null ? (
-              <Tag>Skipped</Tag>
+              <Tag>Done</Tag>
             ) : e.locked ? (
               <Tag tone="accent">Kept</Tag>
             ) : null}
@@ -535,15 +535,10 @@ function ByPerson({
                     >
                       <Button variant="quiet" onClick={() => onOpen(e)}>
                         {label} {formatTime(e.startMin)}
-                        {e.takenAt !== null ? (
+                        {e.takenAt !== null || e.skippedAt != null ? (
                           <>
                             <Icon name="check" size="sm" />
-                            <span className="fx-visually-hidden">, taken</span>
-                          </>
-                        ) : e.skippedAt != null ? (
-                          <>
-                            <Icon name="close" size="sm" />
-                            <span className="fx-visually-hidden">, skipped</span>
+                            <span className="fx-visually-hidden">, done</span>
                           </>
                         ) : null}
                       </Button>

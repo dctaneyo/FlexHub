@@ -211,12 +211,6 @@
   .fx-timeline__block[data-readonly="true"] {
     cursor: default;
   }
-  .fx-timeline__block[data-state="skipped"] {
-    border-style: dashed;
-    border-color: var(--edge);
-    background: var(--tile-away-a);
-    color: var(--on-tile-dim);
-  }
   .fx-timeline__block[data-dragging="true"] {
     z-index: 3;
     cursor: grabbing;
@@ -308,11 +302,6 @@
   .fx-timeline__legend [data-key="meal"]::before {
     border-color: var(--tile-over);
     background: var(--tile-over);
-  }
-  .fx-timeline__legend [data-key="skipped"]::before {
-    border-style: dashed;
-    border-color: var(--edge);
-    background: var(--tile-away-a);
   }
   .fx-timeline__legend [data-key="spike"]::before {
     border-color: var(--over-tint);

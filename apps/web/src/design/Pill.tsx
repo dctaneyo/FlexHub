@@ -3,8 +3,8 @@ import './pill.css'
 export interface PillProps {
   /** What it is for: a break or a meal. */
   kind: 'break' | 'meal'
-  /** How it is going: coming, close, taken, skipped, long past, or nothing planned. */
-  state: 'coming' | 'soon' | 'taken' | 'skipped' | 'missed' | 'add'
+  /** How it is going: coming, close, done, long past, nothing planned, or not needed. */
+  state: 'coming' | 'soon' | 'taken' | 'missed' | 'add' | 'none'
   children: ReactNode
 }
 /** A short label in a pill shape, colored by its state. For break and meal. */

@@ -63,7 +63,11 @@ describe('countAlerts', () => {
       batches: [],
       now: at(12, 50),
     })
-    expect(r.compliance).toEqual([{ name: 'a', markMin: 13 * 60 }])
+    // c has no meal on the schedule at all, and needs one, so it is owed as well.
+    expect(r.compliance).toEqual([
+      { name: 'a', markMin: 13 * 60 },
+      { name: 'c', markMin: 13 * 60 },
+    ])
   })
   it('counts breaks and meals that are due, and how many are well late', () => {
     const r = countAlerts({

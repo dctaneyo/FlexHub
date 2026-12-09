@@ -64,50 +64,6 @@
     position: relative;
     overflow: hidden;
   }
-  /* Within 15 minutes of a meal, or past it: the tile pulses red. A timer's own color stays, so a
-     running tile pulses a red ring and an idle one pulses its fill as well. */
-  .fx-tile[data-pulse] {
-    outline: 0.1875rem solid transparent;
-    outline-offset: -0.1875rem;
-  }
-  @keyframes fx-pulse-ring {
-    0%,
-    100% {
-      outline-color: transparent;
-    }
-    50% {
-      outline-color: var(--pulse-ring, var(--tile-over));
-    }
-  }
-  @keyframes fx-pulse-fill {
-    0%,
-    100% {
-      background-color: var(--tile);
-    }
-    50% {
-      background-color: var(--over-tint);
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .fx-tile[data-pulse] {
-      animation: fx-pulse-ring 1.4s ease-in-out infinite;
-    }
-    .fx-tile[data-pulse]:not([data-running]) {
-      animation:
-        fx-pulse-ring 1.4s ease-in-out infinite,
-        fx-pulse-fill 1.4s ease-in-out infinite;
-    }
-  }
-  /* No motion wanted: the ring stays on, so the warning is still there. */
-  @media (prefers-reduced-motion: reduce) {
-    .fx-tile[data-pulse] {
-      outline-color: var(--pulse-ring, var(--tile-over));
-    }
-  }
-  /* A tile that is already red for its timer pulses a white ring, which still shows. */
-  .fx-tile[data-status="over"] {
-    --pulse-ring: var(--on-tile-over);
-  }
   /* The name, bold, with the shift beside it small and light. */
   .fx-tile__head {
     display: flex;
@@ -202,24 +158,7 @@
   .fx-tile[data-compliance] .fx-tile__when {
     font-size: var(--text-lead);
   }
-  /* Wins over the meal pulse and the timer colors: this is the loudest state there is. */
-  @media (prefers-reduced-motion: no-preference) {
-    .fx-batches .fx-tile[data-compliance],
-    .fx-batches .fx-tile[data-compliance][data-pulse]:not([data-running]) {
-      animation: fx-compliance 0.9s ease-in-out infinite;
-    }
-  }
-  @keyframes fx-compliance {
-    0%,
-    100% {
-      background-color: var(--tile-over);
-      outline-color: var(--on-tile-over);
-    }
-    50% {
-      background-color: var(--spruce);
-      outline-color: transparent;
-    }
-  }
+  /* Nothing flashes or pulses on the Floor. The only colors that change a whole tile are the timer's. */
   /* Solid blocks: green while timing, amber from 25 minutes or when a break is due, red past 30. */
   .fx-tile[data-running] {
     background: var(--tile-run);

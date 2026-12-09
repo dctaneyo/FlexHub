@@ -60,7 +60,8 @@ export interface SelectedActions {
   stop: () => void
   send: (entry: EntryRow) => void
   already: (entry: EntryRow) => void
-  skip: (entry: EntryRow) => void
+  /** Send a meal, or record that it happened, for someone who needs one and has none on the schedule. */
+  addMeal: ((already: boolean) => void) | null
   back: (entry: EntryRow) => void
   earlyOut: (() => void) | null
   calledOut: (() => void) | null
@@ -115,13 +116,12 @@ export function SelectedPanel(props: {
             <span className="fx-fact__label">{kindWord(e.kind)}</span>
             <span className="fx-fact__time">
               {formatTime(e.startMin)}
-              {e.takenAt !== null ? <Icon name="check" size="sm" /> : null}
-              {e.takenAt !== null ? <span className="fx-visually-hidden">taken</span> : null}
-              {e.takenAt === null && e.kind === 'break' && e.skippedAt != null ? (
-                <Icon name="close" size="sm" />
-              ) : null}
-              {e.takenAt === null && e.kind === 'break' && e.skippedAt != null ? (
-                <span className="fx-visually-hidden">skipped</span>
+              {/* A paid break taken and one skipped come to the same, so both are a tick. */}
+              {e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null) ? (
+                <>
+                  <Icon name="check" size="sm" />
+                  <span className="fx-visually-hidden">done</span>
+                </>
               ) : null}
             </span>
           </span>
@@ -168,28 +168,24 @@ export function SelectedPanel(props: {
             Called out
           </Button>
         ) : null}
-        {open.flatMap((e) => [
+        {open.map((e) => (
           <Button key={`${e.id}-a`} variant="quiet" onClick={() => actions.already(e)}>
-            {kindWord(e.kind)}
-            {when(e)} already taken
-          </Button>,
-          // A meal is never optional, so only a break can be skipped.
-          e.kind === 'break' ? (
-            <Button key={`${e.id}-s`} variant="quiet" onClick={() => actions.skip(e)}>
-              Skip {e.kind}
-              {when(e)}
+            {e.kind === 'break' ? `Break${when(e)} done` : `Meal${when(e)} already taken`}
+          </Button>
+        ))}
+        {actions.addMeal ? (
+          <>
+            <Button
+              variant={info.compliance ? 'primary' : 'secondary'}
+              onClick={() => actions.addMeal?.(false)}
+            >
+              Send Meal
             </Button>
-          ) : null,
-        ])}
-        {props.today
-          ? info.entries
-              .filter((e) => e.kind === 'break' && e.skippedAt != null && e.takenAt === null)
-              .map((e) => (
-                <Button key={`${e.id}-t`} variant="quiet" onClick={() => actions.already(e)}>
-                  {kindWord(e.kind)} was taken
-                </Button>
-              ))
-          : null}
+            <Button variant="quiet" onClick={() => actions.addMeal?.(true)}>
+              Meal already taken
+            </Button>
+          </>
+        ) : null}
         {props.timerMs !== null ? (
           <>
             <Button variant="quiet" onClick={actions.earlier}>

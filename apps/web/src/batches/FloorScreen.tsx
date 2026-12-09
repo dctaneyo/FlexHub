@@ -8,16 +8,16 @@ import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
 import {
+  addMeal,
   markNotReturned,
-  markNotSkipped,
   markNotTaken,
   markReturned,
-  markSkipped,
   markTaken,
   markTakenEarlier,
+  removeEntry,
 } from '../schedule/actions'
 import { useCarriedCrew } from '../schedule/carried'
-import { entriesFor, plannedAt } from '../schedule/model'
+import { entriesFor, needs as needsOf, plannedAt } from '../schedule/model'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
@@ -248,6 +248,9 @@ export function FloorScreen() {
   // Everyone on a break or meal right now, so "2 away" is a number you do not have to count.
   const awayCount = crew.filter((m) => infoById.get(m.id)?.line?.kind === 'away').length
   const kindWord = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
+  // A paid break taken and one skipped come to the same thing, so there is one way to say it.
+  const doneLabel = (e: { kind: 'break' | 'meal' }, when: string) =>
+    e.kind === 'break' ? `Break${when} done` : `Meal${when} already taken`
   /** Sends someone on their break or meal, or records one that already happened, with Undo. */
   const sendOut = (
     member: Member,
@@ -272,16 +275,34 @@ export function FloorScreen() {
       onAction: () => void markNotReturned(entry.id),
     })
   }
-  const skip = (member: Member, entry: { id: string; kind: 'break' | 'meal' }) => {
-    // A meal is never optional: only a break can be skipped.
-    if (entry.kind !== 'break') return
-    void markSkipped(entry.id)
+  /** A meal for someone who needs one and has none on the schedule: made when it is sent or said to have happened. */
+  const mealNow = async (member: Member, already: boolean) => {
+    const at = Date.now()
+    const startMin = Math.round((minutesIntoDay(date, at) ?? 0) / 15) * 15
+    const id = await addMeal({
+      date,
+      shiftId: member.id,
+      startMin,
+      takenAt: at,
+      returnedAt: already ? at : null,
+    })
     toast({
-      message: `${member.name} ${entry.kind} skipped`,
+      message: already ? `${member.name} meal recorded` : `${member.name} meal taken`,
       duration: 3000,
       actionLabel: 'Undo',
-      onAction: () => void markNotSkipped(entry.id),
+      onAction: () => void removeEntry(id),
     })
+  }
+  /** Whether they need a meal by now and have none on the schedule at all. */
+  const noMealFor = (m: Member) => {
+    if (!isToday || minutesNow === null) return false
+    const hours = working(m)
+    return (
+      needsOf(m, settings.rules).meal &&
+      !(infoById.get(m.id)?.entries ?? []).some((e) => e.kind === 'meal') &&
+      minutesNow >= hours.startMin + settings.rules.meal.earliest &&
+      minutesNow < hours.endMin
+    )
   }
   /**
    * The same one-tap changes for someone from the night before. Their shift is stored on that
@@ -336,22 +357,10 @@ export function FloorScreen() {
       return [
         ...(earlyOut ? [{ label: 'Early Out', onSelect: earlyOut }] : []),
         ...(callOut ? [{ label: 'Called out', destructive: true, onSelect: callOut }] : []),
-        // A break that was cleared as missed but did happen.
-        ...(isToday ? (info?.entries ?? []) : [])
-          .filter((e) => e.kind === 'break' && e.skippedAt != null && e.takenAt === null)
-          .map((e) => ({
-            label: `${kindWord(e.kind)} was taken`,
-            onSelect: () => sendOut(m, e, plannedAt(date, e), true),
-          })),
-        ...rest.flatMap((e) => [
-          {
-            label: `${kindWord(e.kind)}${when(e)} already taken`,
-            onSelect: () => sendOut(m, e, plannedAt(date, e), true),
-          },
-          ...(e.kind === 'break'
-            ? [{ label: `Skip ${e.kind}${when(e)}`, onSelect: () => skip(m, e) }]
-            : []),
-        ]),
+        ...rest.map((e) => ({
+          label: doneLabel(e, when(e)),
+          onSelect: () => sendOut(m, e, plannedAt(date, e), true),
+        })),
         { label: 'Back', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'main' }) },
       ]
     }
@@ -382,13 +391,14 @@ export function FloorScreen() {
         (a, b) => Number(b.kind === 'meal') - Number(a.kind === 'meal'),
       ))
         needs.push({
-          label: `${kindWord(e.kind)}${at(e)} already taken`,
+          label: doneLabel(e, at(e)),
           onSelect: () => sendOut(m, e, plannedAt(date, e), true),
         })
-      // Breaks can be skipped. Meals cannot: all that is offered for a meal is sending it or saying
-      // it was taken.
-      for (const e of missed.filter((x) => x.kind === 'break'))
-        needs.push({ label: `Skip ${e.kind}${at(e)}`, onSelect: () => skip(m, e) })
+      // Someone who needs a meal and has none on the schedule: it is made when it is sent.
+      if (noMealFor(m)) {
+        needs.unshift({ label: 'Send Meal', onSelect: () => void mealNow(m, false) })
+        needs.push({ label: 'Meal already taken', onSelect: () => void mealNow(m, true) })
+      }
     }
     // The most urgent thing is the one in the accent color. With nothing urgent, Start timer is.
     const first = needs[0]
@@ -410,18 +420,15 @@ export function FloorScreen() {
     return (
       <div role="group" aria-label={`${member.name}'s day`} className="fx-menu__facts">
         {info.entries.map((e) => {
-          const done = e.takenAt !== null
-          // Only a break can be skipped. A tick means taken, a cross means skipped.
-          const skipped = !done && e.kind === 'break' && e.skippedAt != null
+          // A tick means done, whether it was taken or skipped: a paid break comes to the same.
+          const done = e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null)
           return (
-            <span key={e.id} className="fx-menu__fact" data-done={done || skipped}>
+            <span key={e.id} className="fx-menu__fact" data-done={done}>
               <span className="fx-menu__fact-label">{kindWord(e.kind)}</span>
               <span className="fx-menu__fact-time">
                 {formatTime(e.startMin)}
                 {done ? <Icon name="check" size="sm" /> : null}
-                {done ? <span className="fx-visually-hidden">taken</span> : null}
-                {skipped ? <Icon name="close" size="sm" /> : null}
-                {skipped ? <span className="fx-visually-hidden">skipped</span> : null}
+                {done ? <span className="fx-visually-hidden">done</span> : null}
               </span>
             </span>
           )
@@ -456,6 +463,7 @@ export function FloorScreen() {
     } else if (item.action === 'back') {
       if (item.entry) bringBack(item.member, item.entry)
     } else if (item.entry) sendOut(item.member, item.entry, Date.now())
+    else if (item.action === 'send-meal') void mealNow(item.member, false)
   }
   const actionsFor = (m: Member): SelectedActions => {
     const r = runningById.get(m.id)
@@ -466,7 +474,7 @@ export function FloorScreen() {
       },
       send: (e) => sendOut(m, e, Date.now()),
       already: (e) => sendOut(m, e, plannedAt(date, e), true),
-      skip: (e) => skip(m, e),
+      addMeal: noMealFor(m) ? (already) => void mealNow(m, already) : null,
       back: (e) => bringBack(m, e),
       earlyOut: isToday ? quickFor(m, 'early-out') : null,
       calledOut: quickFor(m, 'call-out'),

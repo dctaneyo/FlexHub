@@ -42,6 +42,8 @@ const h = (hours: number, minutes = 0) => hours * 60 + minutes
 const at = (hours: number, minutes = 0) => new Date(2031, 0, 5, hours, minutes).getTime()
 describe('floorInfo', () => {
   const brk = entry('b', 'break', h(9, 30))
+  // A meal already taken, so a long shift is not owed one and the tile has nothing else to say.
+  const ate = entry('m0', 'meal', h(11), { takenAt: at(11) })
   it('is quiet when nothing is close', () => {
     expect(floorInfo(member(), [brk], h(8), at(8)).line).toBeNull()
   })
@@ -76,7 +78,7 @@ describe('floorInfo', () => {
     expect(floorInfo(member(), [brk], h(10, 29), at(10, 29)).line?.kind).toBe('due')
   })
   it('lets the end of the shift speak ahead of a missed break', () => {
-    expect(floorInfo(member(), [brk], h(14), at(14)).line?.kind).toBe('ends')
+    expect(floorInfo(member(), [brk, ate], h(14), at(14)).line?.kind).toBe('ends')
   })
   it('treats a skipped break as done', () => {
     const skipped = entry('b', 'break', h(9, 30), { skippedAt: at(9, 40) })
@@ -101,12 +103,12 @@ describe('floorInfo', () => {
     expect(floorInfo(member(), [out], h(9, 30), at(9, 30)).line).toBeNull()
   })
   it('says a shift ends within the hour when nothing more pressing is going on', () => {
-    expect(floorInfo(member(), [], h(14), at(14)).line).toMatchObject({
+    expect(floorInfo(member(), [ate], h(14), at(14)).line).toMatchObject({
       kind: 'ends',
       text: 'Ends 2:30p',
     })
-    expect(floorInfo(member(), [], h(13, 30), at(13, 30)).line?.text).toBe('Ends 2:30p')
-    expect(floorInfo(member(), [], h(13, 29), at(13, 29)).line).toBeNull()
+    expect(floorInfo(member(), [ate], h(13, 30), at(13, 30)).line?.text).toBe('Ends 2:30p')
+    expect(floorInfo(member(), [ate], h(13, 29), at(13, 29)).line).toBeNull()
   })
   it('says the shift ended, for someone still timing past it', () => {
     expect(floorInfo(member(), [], h(14, 40), at(14, 40)).line).toMatchObject({
@@ -123,7 +125,7 @@ describe('floorInfo', () => {
     expect(floorInfo(early, [], h(11), at(11)).line?.text).toBe('Early Out 9:07a')
     // A planned early leave still ahead is just a shift end.
     const planned = member({ leftMin: h(13) })
-    expect(floorInfo(planned, [], h(12, 30), at(12, 30)).line?.text).toBe('Ends 1:00p')
+    expect(floorInfo(planned, [ate], h(12, 30), at(12, 30)).line?.text).toBe('Ends 1:00p')
   })
   it('says when a shift starts, within the hour before it, until they are on the floor', () => {
     const late = member({ startMin: h(14), endMin: h(22) })
@@ -137,7 +139,7 @@ describe('floorInfo', () => {
   })
   it('puts a break coming up ahead of the end of the shift', () => {
     const late = entry('b', 'break', h(14, 15))
-    expect(floorInfo(member(), [late], h(14), at(14)).line?.kind).toBe('soon')
+    expect(floorInfo(member(), [late, ate], h(14), at(14)).line?.kind).toBe('soon')
   })
   it('says nothing about timing on a day that is not today', () => {
     expect(floorInfo(member(), [brk], null, at(9)).line).toBeNull()

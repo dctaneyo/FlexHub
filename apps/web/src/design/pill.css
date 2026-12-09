@@ -29,9 +29,13 @@
     border-color: var(--rule);
     color: var(--on-tile-dim);
   }
-  .fx-pill[data-state="skipped"],
   .fx-pill[data-state="add"] {
     border-style: dashed;
+    color: var(--on-tile-dim);
+  }
+  /* Not needed: the pill is there, quiet, so every tile reads the same. */
+  .fx-pill[data-state="none"] {
+    border-color: var(--rule);
     color: var(--on-tile-dim);
   }
   .fx-pill[data-state="missed"] {

@@ -92,7 +92,7 @@ export function floorInfo(
   const out = awayNow([member], mine, nowMs)[0]
   const hours = working(member)
   const endMin = hours.endMin
-  const compliance = mealComplianceFor(member, mine, nowMin)
+  const compliance = mealComplianceFor(member, mine, nowMin, rules)
   const base = {
     next,
     missed,

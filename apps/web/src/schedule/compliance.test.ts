@@ -51,10 +51,18 @@ describe('meal compliance', () => {
     expect(mealComplianceFor(member(), [meal({ skippedAt: 1 })], h(12))).toEqual({ markMin: h(12) })
   })
   it('needs a meal to be owed, and someone on shift who is not a lead or called out', () => {
-    expect(mealComplianceFor(member(), [], h(12))).toBeNull()
     expect(mealComplianceFor(member({ isTl: true }), [meal()], h(12))).toBeNull()
     expect(mealComplianceFor(member({ callOut: true }), [meal()], h(12))).toBeNull()
     expect(mealComplianceFor(member(), [meal()], h(15))).toBeNull()
+  })
+  it('is owed to someone who needs a meal and has none on the schedule, without writing one', () => {
+    expect(mealComplianceFor(member(), [], h(12))).toEqual({ markMin: h(12) })
+    // Not for a lead, someone called out, or a shift too short to need one.
+    expect(mealComplianceFor(member({ isTl: true }), [], h(12))).toBeNull()
+    expect(mealComplianceFor(member({ callOut: true }), [], h(12))).toBeNull()
+    expect(mealComplianceFor(member({ endMin: h(11, 50) }), [], h(11, 46))).toBeNull()
+    // And once it is taken, it is not owed.
+    expect(mealComplianceFor(member(), [meal({ takenAt: 1 })], h(12))).toBeNull()
   })
   it('lists the earliest 6 hour marks first', () => {
     const b = member({ id: 'b', name: 'Sam', startMin: h(5) })

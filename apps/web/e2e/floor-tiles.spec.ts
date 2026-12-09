@@ -56,9 +56,9 @@ test('every tile is the same height, shows the shift and a pill each, and a pers
   await expect(tile('Ren')).toContainText('(6a–2:30p)')
   await expect(tile('Ren').locator('.fx-pill[data-kind="break"]')).toBeVisible()
   await expect(tile('Ren').locator('.fx-pill[data-kind="meal"]')).toBeVisible()
-  // A four hour shift has a break and no meal, and says so quietly.
-  await expect(tile('Wes')).toContainText('No meal needed')
-  await expect(tile('Wes').locator('.fx-pill[data-kind="meal"]')).toHaveCount(0)
+  // A four hour shift has a break and no meal: the meal pill is there, with dashes for its time.
+  await expect(tile('Wes')).toContainText('Meal ---')
+  await expect(tile('Wes').locator('.fx-pill[data-kind="meal"][data-state="none"]')).toBeVisible()
   // Out on a break: greyed, with a sash saying when they are due back.
   await tile('Ren').click()
   await page.getByRole('menuitem', { name: /^Send Break/ }).click()

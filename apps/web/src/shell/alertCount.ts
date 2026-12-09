@@ -49,7 +49,7 @@ export function countAlerts(args: {
     dueLate: due.filter((d) => d.lateBy >= 15).length,
     watch: states.filter((s) => s === 'watch').length,
     over: states.filter((s) => s === 'over').length,
-    compliance: mealCompliance(members, entries, minutesNow).map((c) => ({
+    compliance: mealCompliance(members, entries, minutesNow, rules).map((c) => ({
       name: c.member.name,
       markMin: c.markMin,
     })),

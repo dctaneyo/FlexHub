@@ -40,7 +40,7 @@ export function needsYou(args: {
     if (!info) continue
     const next = info.next
     const owed = info.entries.find((e) => e.kind === 'meal' && e.takenAt === null) ?? null
-    if (info.compliance && owed)
+    if (info.compliance)
       out.push({
         member,
         action: 'send-meal',

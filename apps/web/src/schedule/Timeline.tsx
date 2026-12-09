@@ -83,17 +83,12 @@ export function Timeline({
   const lenOf = (start: number, length: number) =>
     `${(Math.max(0, Math.min(length, range.to - start)) / span) * 100}%`
   const stateOf = (e: EntryRow) =>
-    e.takenAt !== null ? 'taken' : e.kind === 'break' && e.skippedAt != null ? 'skipped' : 'open'
+    e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null) ? 'taken' : 'open'
   const said = (name: string, e: EntryRow, start: number) =>
     `${name}, ${wordFor(e.kind)}, ${formatTime(start)}${
       e.takenAt !== null ? `. Taken ${formatTime(minuteOfDay(e.takenAt))}` : ''
-    }${stateOf(e) === 'skipped' ? '. Skipped' : ''}${e.locked ? '. Kept' : ''}`
-  const marker = (e: EntryRow) =>
-    stateOf(e) === 'taken' ? (
-      <Icon name="check" size="sm" />
-    ) : stateOf(e) === 'skipped' ? (
-      <Icon name="close" size="sm" />
-    ) : null
+    }${e.takenAt === null && stateOf(e) === 'taken' ? '. Done' : ''}${e.locked ? '. Kept' : ''}`
+  const marker = (e: EntryRow) => (stateOf(e) === 'taken' ? <Icon name="check" size="sm" /> : null)
 
   return (
     <div className="fx-timeline" data-dragging={drag ? 'true' : undefined}>
@@ -102,8 +97,7 @@ export function Timeline({
         <span data-key="shift">Shift</span>
         <span data-key="break">Break</span>
         <span data-key="meal">Meal</span>
-        <span data-key="taken">Taken</span>
-        <span data-key="skipped">Skipped</span>
+        <span data-key="taken">Done</span>
         <span data-key="spike">Spike</span>
       </p>
       <div className="fx-timeline__scroll">

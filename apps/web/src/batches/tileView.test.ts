@@ -55,7 +55,6 @@ describe('tileView', () => {
       { kind: 'break', state: 'coming', time: '8:30a' },
       { kind: 'meal', state: 'coming', time: '11:00a' },
     ])
-    expect(v.ghost).toBeNull()
   })
   it('marks a break within half an hour or due as soon, and a long past one as missed', () => {
     expect(view(member(), both, h(8)).slots[0]?.state).toBe('soon')
@@ -66,27 +65,36 @@ describe('tileView', () => {
     expect(view(member(), both, h(10, 30)).slots[1]?.state).toBe('soon')
     expect(view(member(), [entry('m', 'meal', h(13))], h(11, 40)).slots[1]?.state).toBe('soon')
   })
-  it('shows what has happened: taken at the real time, and a skipped break', () => {
+  it('shows what has happened: taken at the real time, and a skipped break as the same thing', () => {
     const taken = entry('b', 'break', h(8, 30), { takenAt: new Date(2031, 0, 1, 8, 40).getTime() })
     const skipped = entry('b', 'break', h(8, 30), { skippedAt: 1 })
     expect(view(member(), [taken, both[1] as EntryRow], h(9)).slots[0]?.state).toBe('taken')
-    expect(view(member(), [skipped, both[1] as EntryRow], h(9)).slots[0]?.state).toBe('skipped')
+    // A paid break taken and one skipped come to the same, so both are simply done.
+    expect(view(member(), [skipped, both[1] as EntryRow], h(9)).slots[0]?.state).toBe('taken')
   })
   it('offers to add one that is needed and not planned, once there is a schedule', () => {
     const v = view(member(), [entry('b', 'break', h(8, 30))], h(7))
     expect(v.slots[1]).toEqual({ kind: 'meal', state: 'add', time: '' })
-    expect(view(member(), [], h(7), false)).toMatchObject({ slots: [], ghost: 'No schedule yet' })
+    // With no schedule yet, nothing is offered: both pills just show dashes.
+    expect(view(member(), [], h(7), false).slots).toEqual([
+      { kind: 'break', state: 'none', time: '---' },
+      { kind: 'meal', state: 'none', time: '---' },
+    ])
   })
-  it('says there is no meal on a short shift, and keeps its break', () => {
+  it('keeps the meal pill on a short shift, with dashes for its time', () => {
     const short = member({ startMin: h(9), endMin: h(13) })
     const v = view(short, [{ ...entry('b', 'break', h(10, 45)) }], h(9, 30))
-    expect(v.slots).toHaveLength(1)
-    expect(v.ghost).toBe('No meal needed')
+    expect(v.slots).toEqual([
+      { kind: 'break', state: 'coming', time: '10:45a' },
+      { kind: 'meal', state: 'none', time: '---' },
+    ])
   })
-  it('says why someone has no pills', () => {
-    expect(view(member({ startMin: h(11), endMin: h(14) }), [], h(11, 30)).ghost).toBe(
-      'No break or meal needed',
-    )
+  it('shows dashes for both when there is nothing to plan for them', () => {
+    const v = view(member({ startMin: h(11), endMin: h(14) }), [], h(11, 30))
+    expect(v.slots.map((x) => [x.kind, x.state, x.time])).toEqual([
+      ['break', 'none', '---'],
+      ['meal', 'none', '---'],
+    ])
   })
   it('replaces the lines with a note once the shift is over or cut short', () => {
     expect(view(member({ leftMin: h(13, 15) }), both, h(13, 30)).note).toBe('Early Out 1:15p')

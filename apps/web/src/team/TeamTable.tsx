@@ -49,22 +49,16 @@ export function Planned({ entries }: { entries: readonly EntryRow[] }) {
   return (
     <span className="fx-table__planned">
       {entries.map((e) => {
-        const taken = e.takenAt !== null
-        const skipped = e.kind === 'break' && e.skippedAt != null
+        // A paid break taken and one skipped come to the same, so both are done.
+        const done = e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null)
         return (
-          <span key={e.id} data-done={taken || skipped ? 'true' : undefined}>
+          <span key={e.id} data-done={done ? 'true' : undefined}>
             <span className="fx-table__kind">{e.kind === 'break' ? 'Break' : 'Meal'}</span>{' '}
             {formatTime(e.startMin)}
-            {taken ? (
+            {done ? (
               <>
                 <Icon name="check" size="sm" />
-                <span className="fx-visually-hidden">taken</span>
-              </>
-            ) : null}
-            {skipped ? (
-              <>
-                <Icon name="close" size="sm" />
-                <span className="fx-visually-hidden">skipped</span>
+                <span className="fx-visually-hidden">done</span>
               </>
             ) : null}
           </span>

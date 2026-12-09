@@ -1,8 +1,9 @@
+import { stableUuid } from '@flexhub/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { minutesIntoDay } from '../batches/timer'
 import { todayIso } from '../design/date'
-import { addOwedMeal, markSkipped } from '../schedule/actions'
-import { mealsToAdd, missedBreaksToClear } from '../schedule/autoMissed'
+import { markSkipped, removeEntry } from '../schedule/actions'
+import { missedBreaksToClear, ownedExtras, shiftsWithTwoMeals } from '../schedule/autoMissed'
 import { entriesFor } from '../schedule/model'
 import { useRows } from '../sync/useRows'
 import { dayIdFor } from '../team/actions'
@@ -11,8 +12,7 @@ import { useClock } from '../useClock'
 /**
  * Keeps today's missed breaks from lingering as questions: when someone's break is long past and
  * their meal is within the hour, it is marked missed with no one asked. It runs wherever the app
- * is open, whichever screen is showing. It also adds a meal for anyone who owes one and has none,
- * so the meal alerts never depend on the schedule having been built.
+ * is open, whichever screen is showing.
  */
 export function useAutoMissed(): void {
   const now = useClock(30_000)
@@ -47,11 +47,19 @@ export function useAutoMissed(): void {
       done.current.add(entry.id)
       void markSkipped(entry.id)
     }
-    for (const { member, startMin } of mealsToAdd(members, entries, nowMin)) {
-      const key = `meal:${member.id}`
-      if (done.current.has(key)) continue
-      done.current.add(key)
-      void addOwedMeal(today, member.id, startMin)
+    // An earlier version added a meal on its own for anyone it thought had none, and some people
+    // ended up with two. Those added ones are recognized by their id and taken away when the person
+    // has another meal. Nothing here adds a meal any more.
+    const twice = shiftsWithTwoMeals(entries)
+    const fresh = [...twice.keys()].filter((id) => !done.current.has(`owed:${id}`))
+    if (fresh.length > 0) {
+      for (const id of fresh) done.current.add(`owed:${id}`)
+      void Promise.all(
+        fresh.map(async (id) => [id, await stableUuid(`owed-meal:${id}`)] as const),
+      ).then((pairs) => {
+        const ids = new Map(pairs)
+        for (const id of ownedExtras(entries, (shiftId) => ids.get(shiftId))) void removeEntry(id)
+      })
     }
   }, [dayId, loaded, members, entries, now, today])
 }

@@ -117,8 +117,8 @@ test('a break that was missed can be marked taken, and someone can be sent home 
   // Marking it taken after the fact does not send them on a break.
   await due.click()
   await expect(page.getByRole('menuitem', { name: 'Send Break' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Break already taken' })).toBeVisible()
-  await page.getByRole('menuitem', { name: 'Break already taken' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Break done' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Break done' }).click()
   await expect(
     tile(page, who).locator('.fx-pill[data-kind="break"][data-state="soon"]'),
   ).toHaveCount(0)
@@ -140,7 +140,7 @@ test('a break that was missed can be marked taken, and someone can be sent home 
   await page.getByRole('button', { name: /^Show \d+ not on shift now/ }).click()
   await expect(tile(page, who)).toContainText(/Early Out \d+:\d\d[ap]/)
 })
-test('the menu shows the whole day, and a break missed an hour ago is asked about and can be skipped', async ({
+test('the menu shows the whole day, and a break missed an hour ago is asked about and can be marked done', async ({
   page,
 }) => {
   await setup(page, 2)
@@ -157,7 +157,7 @@ test('the menu shows the whole day, and a break missed an hour ago is asked abou
   await expect(day).toContainText('2:30p')
   await page.keyboard.press('Escape')
   // An hour later a break is no longer "due". Where the meal is more than an hour off, the tile
-  // asks, and the menu can skip it. Where the meal is within the hour there is nothing to ask:
+  // asks, and the menu can mark it done. Where the meal is within the hour there is nothing to ask:
   // the break was cleared as missed on its own.
   await page.clock.runFor('01:10:00')
   const asked = page.locator('.fx-tile:has(.fx-pill[data-state="missed"])').first()
@@ -169,21 +169,22 @@ test('the menu shows the whole day, and a break missed an hour ago is asked abou
   // A break that looks missed asks right away, with both answers on the first page.
   await asked.click()
   await expect(page.getByRole('menuitem').first()).toHaveText('Start timer')
-  await expect(page.getByRole('menuitem', { name: 'Break already taken' })).toBeVisible()
-  await page.getByRole('menuitem', { name: 'Skip break' }).click()
-  await expect(page.getByText(`${who} break skipped`)).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Break done' })).toBeVisible()
+  // A paid break taken and one skipped come to the same, so there is only "done".
+  await expect(page.getByRole('menuitem', { name: /skip/i })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Break done' }).click()
+  await expect(page.getByText(`${who} break taken`)).toBeVisible()
   await expect(tile(page, who)).not.toContainText('missed')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(tile(page, who)).toContainText('missed')
-  // The cleared one is shown as skipped, and can be corrected if it did happen.
+  // The one cleared on its own shows as done too: a tick, never a cross, and nothing to correct.
   await tile(page, 'Ren').click()
-  await expect(page.getByRole('group', { name: /'s day$/ })).toContainText('skipped')
-  // A tick means taken; a cross means skipped. It is an icon, not a word on the screen.
+  await expect(page.getByRole('group', { name: /'s day$/ })).toContainText('done')
   await expect(
     page.getByRole('group', { name: /'s day$/ }).locator('[data-icon="close"]'),
-  ).toBeVisible()
+  ).toHaveCount(0)
   await page.getByRole('menuitem', { name: 'More…' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Break was taken' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Break was taken' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   // Later, when their meal comes within the hour, the same happens for the rest.
   await page.clock.runFor('00:50:00')
@@ -200,12 +201,12 @@ test('the hint under the tiles goes away once the menu has been used a few times
   await page.keyboard.press('Escape')
   await expect(page.getByText('Tap a name for actions.')).toHaveCount(0)
 })
-test('a meal is red from 30 minutes out and pulses from 15, with or without a timer running', async ({
+test('a meal pill is filled from 30 minutes out, with or without a timer running, and nothing flashes', async ({
   page,
 }) => {
   await setup(page, 4)
   await page.getByRole('link', { name: /^Floor/ }).click()
-  // Meals land from 10:00a. At 9:35 the first is 25 minutes off: a red bar, no pulse yet.
+  // Meals land from 10:00a. At 9:35 the first is 25 minutes off: its pill is filled.
   await page.clock.runFor('02:35:00')
   const soon = page
     .locator('.fx-tile:has(.fx-pill[data-kind="meal"][data-state="soon"])', {
@@ -214,26 +215,22 @@ test('a meal is red from 30 minutes out and pulses from 15, with or without a ti
     .first()
   await expect(soon).toBeVisible()
   await expect(soon.locator('.fx-pill[data-kind="meal"][data-state="soon"]')).toBeVisible()
-  await expect(soon).not.toHaveAttribute('data-pulse', 'true')
   const who = (await soon.locator('.fx-tile__name').textContent()) ?? ''
-  // Within 15 minutes the tile pulses.
+  // Within 15 minutes it is the same: the pill is filled, and nothing moves.
   await page.clock.runFor('00:15:00')
   const near = page.locator('.fx-tile', {
     has: page.locator('.fx-tile__name', { hasText: new RegExp(`^${who}$`) }),
   })
-  await expect(near).toHaveAttribute('data-pulse', 'true')
   await expect(near).toContainText(/Meal \d+:\d\d[ap]/)
   // The same while their timer runs: the timer keeps its color, the meal still speaks.
   await near.click()
   await page.getByRole('menuitem', { name: 'Start timer' }).click()
   await expect(near.locator('.fx-tile__clock')).toBeVisible()
   await expect(near.locator('.fx-pill[data-kind="meal"][data-state="soon"]')).toBeVisible()
-  await expect(near).toHaveAttribute('data-pulse', 'true')
   await expect(near).toHaveAttribute('data-status', 'ok')
-  // Once it is due, the time it was planned for is on the tile, and it keeps pulsing.
+  // Once it is due, the time it was planned for is on the tile.
   await page.clock.runFor('00:12:00')
   await expect(near).toContainText(/Meal \d+:\d\da/)
-  await expect(near).toHaveAttribute('data-pulse', 'true')
   // Stop the timer, and the menu leads with the meal: send it, or say it already happened.
   await near.click()
   await expect(near.locator('.fx-tile__clock')).toHaveCount(0)

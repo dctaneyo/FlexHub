@@ -1,8 +1,7 @@
-import { DEFAULT_RULES, type Rules } from '@flexhub/shared'
 import { EARLY_MINUTES } from '../batches/timer'
 import { type Member, working } from '../team/roster'
 import { MISSED_MIN } from './due'
-import { type EntryRow, isDone, needs } from './model'
+import { type EntryRow, isDone } from './model'
 /** A missed break is cleared once their next meal is this close, or already due. */
 export const MEAL_WITHIN_MIN = 60
 /**
@@ -27,24 +26,27 @@ export function missedBreaksToClear(
   }
   return out
 }
+/** Who has more than one meal on the day, by shift. */
+export function shiftsWithTwoMeals(entries: readonly EntryRow[]): Map<string, EntryRow[]> {
+  const by = new Map<string, EntryRow[]>()
+  for (const e of entries)
+    if (e.kind === 'meal') by.set(e.shiftId, [...(by.get(e.shiftId) ?? []), e])
+  for (const [id, meals] of by) if (meals.length < 2) by.delete(id)
+  return by
+}
 /**
- * People who owe a meal but have none on the schedule, such as when the day was never built or the
- * entry was removed. From the earliest a meal may start, one is added so it can be sent, marked and
- * flagged like any other; a meal is never optional, so it must not depend on the schedule existing.
+ * The extra meals an earlier version made on its own, to take away. Those are recognized by their
+ * id, which came from the person, and only taken away when the person has another meal and this one
+ * was never taken. `owedId` gives the id the earlier version would have used for a shift.
  */
-export function mealsToAdd(
-  members: readonly Member[],
+export function ownedExtras(
   entries: readonly EntryRow[],
-  nowMin: number,
-  rules: Rules = DEFAULT_RULES,
-): { member: Member; startMin: number }[] {
-  const out: { member: Member; startMin: number }[] = []
-  for (const member of members) {
-    if (!needs(member, rules).meal) continue
-    const hours = working(member)
-    if (nowMin < hours.startMin + rules.meal.earliest || nowMin >= hours.endMin) continue
-    if (entries.some((e) => e.shiftId === member.id && e.kind === 'meal')) continue
-    out.push({ member, startMin: hours.startMin + rules.meal.latest })
+  owedId: (shiftId: string) => string | undefined,
+): string[] {
+  const out: string[] = []
+  for (const [shiftId, meals] of shiftsWithTwoMeals(entries)) {
+    const extra = meals.find((e) => e.id === owedId(shiftId))
+    if (extra && extra.takenAt === null) out.push(extra.id)
   }
   return out
 }

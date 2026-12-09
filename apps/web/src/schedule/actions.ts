@@ -79,33 +79,43 @@ async function runBuild(args: {
 }
 
 /**
- * Puts a meal on the schedule for someone who owes one and has none. The id comes from the person,
- * so two devices doing this at once write the same row instead of two.
+ * A meal for someone who needs one and has none on the schedule. It is made only when someone sends
+ * them or says it was taken, never on its own, and if one is already there that one is used, so
+ * two taps or two devices cannot make two.
  */
-export async function addOwedMeal(
-  date: string,
-  shiftId: string,
-  startMin: number,
-  lengthMin = DEFAULT_RULES.meal.length,
-): Promise<void> {
+export async function addMeal(args: {
+  date: string
+  shiftId: string
+  /** Where it sits on the day, in minutes. */
+  startMin: number
+  /** When they went, and when they were back if that is already over. */
+  takenAt: number
+  returnedAt?: number | null
+}): Promise<string> {
   const e = await engine()
-  const dayId = await ensureDay(date)
-  // Only for someone who has never had a meal on this day. One that is there is not needed twice,
-  // and one that was taken off on purpose stays off: the warning on Schedule says so instead.
-  const had = (await e.everRows('scheduleEntries')).some(
-    (r) => r.fields.dayTmId === shiftId && r.fields.kind === 'meal' && r.fields.dayId === dayId,
+  const dayId = await ensureDay(args.date)
+  const there = (await e.rows('scheduleEntries')).find(
+    (r) =>
+      r.fields.dayId === dayId && r.fields.dayTmId === args.shiftId && r.fields.kind === 'meal',
   )
-  if (had) return
-  await e.update('scheduleEntries', await stableUuid(`owed-meal:${shiftId}`), {
-    dayId,
-    dayTmId: shiftId,
-    kind: 'meal',
-    startMin,
-    lengthMin,
-    locked: false,
-    reason: null,
-    deletedAt: null,
+  const id = there?.id ?? (await stableUuid(`meal:${args.shiftId}`))
+  await e.update('scheduleEntries', id, {
+    ...(there
+      ? {}
+      : {
+          dayId,
+          dayTmId: args.shiftId,
+          kind: 'meal',
+          startMin: args.startMin,
+          lengthMin: DEFAULT_RULES.meal.length,
+          locked: true,
+          reason: null,
+          deletedAt: null,
+        }),
+    takenAt: args.takenAt,
+    returnedAt: args.returnedAt ?? null,
   })
+  return id
 }
 /** Marks a break or meal as started now. Rebuilding then leaves it where it happened. */
 export async function markTaken(id: string, now = Date.now()): Promise<void> {

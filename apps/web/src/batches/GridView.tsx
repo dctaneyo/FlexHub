@@ -92,7 +92,6 @@ function Tile({
                 `${word(x)}${x.time ? ` ${x.time}` : ''}${x.state === 'missed' ? ' missed' : ''}`,
             )
             .join(' '),
-    !compliance && !running ? (view?.ghost ?? '') : '',
     out ? `${out.kind === 'break' ? 'Break' : 'Meal'} Due back ${out.time}` : '',
   ]
     .filter(Boolean)
@@ -112,9 +111,6 @@ function Tile({
       data-away={out ? 'true' : undefined}
       data-arriving={line?.kind === 'starts' ? 'true' : undefined}
       data-status={tint ?? undefined}
-      // A meal that is close or past pulses, from 15 minutes out: meals must not be missed. It rides
-      // on the tile whether or not a timer is running.
-      data-pulse={info?.mealAlert === 'urgent' ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
       data-compliance={info?.compliance ? 'true' : undefined}
       aria-pressed={onSelect ? Boolean(selected) : undefined}
@@ -165,20 +161,11 @@ function Tile({
                   </Pill>{' '}
                   {x.time ? <span className="fx-tile__when">{x.time}</span> : null}{' '}
                   {x.state === 'taken' ? <Icon name="check" size="sm" /> : null}
-                  {x.state === 'skipped' ? <Icon name="close" size="sm" /> : null}
                   {x.state === 'missed' ? <span className="fx-tile__ghost">missed</span> : null}
                 </span>{' '}
               </Fragment>
             ))
           )}
-          {!running && view?.ghost ? (
-            <>
-              {' '}
-              <span className="fx-tile__ghost" aria-hidden="true">
-                {view.ghost}
-              </span>
-            </>
-          ) : null}
         </>
       )}
       {out ? ' ' : null}
@@ -196,10 +183,10 @@ function Tile({
 const SAID: Record<Slot['state'], string> = {
   coming: '',
   soon: ', close',
-  taken: ', taken',
-  skipped: ', skipped',
+  taken: ', done',
   missed: ', missed',
   add: '',
+  none: ', not needed',
 }
 export interface GridViewProps {
   /** Going home within the hour, or past it and still timing. Shown first. */
