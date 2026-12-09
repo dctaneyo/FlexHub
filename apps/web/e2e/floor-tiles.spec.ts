@@ -61,7 +61,10 @@ test('every tile is the same height, shows the shift and a pill each, and a pers
   await expect(tile('Wes').locator('.fx-pill[data-kind="meal"][data-state="none"]')).toBeVisible()
   // Out on a break: greyed, with a sash saying when they are due back.
   await tile('Ren').click()
-  await page.getByRole('menuitem', { name: /^Send Break/ }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Send Break/ })
+    .click()
   await expect(tile('Ren')).toHaveAttribute('data-away', 'true')
   await expect(tile('Ren').locator('.fx-tile__sash')).toContainText(/Due back \d+:\d\d[ap]/)
   // Same height whatever is on them: with a meal, without one, and out on a break.

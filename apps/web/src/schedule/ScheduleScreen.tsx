@@ -26,12 +26,11 @@ import { useClock } from '../useClock'
 import '../plan/plan.css'
 import {
   buildDay,
-  markNotTaken,
-  markTaken,
   removeEntry,
   removeSpike,
   restoreEntry,
   saveEntry,
+  saveEntryEdit,
   saveForecast,
   saveSpike,
   setIgnoredWarnings,
@@ -44,7 +43,6 @@ import {
   entriesFor,
   needs,
   peaks,
-  plannedAt,
   type SpikeRow,
   spikesFor,
 } from './model'
@@ -384,26 +382,15 @@ export function ScheduleScreen() {
             })
           }}
           onSave={(startMin, locked, taken) => {
-            const id = target.entry?.id
-            if (id && taken !== (target.entry?.takenAt != null)) {
-              // Marking one taken after its time has passed means it already happened, so it must not
-              // show them as away.
-              const over =
-                minutesNow !== null &&
-                target.entry &&
-                minutesNow - target.entry.startMin >= target.entry.lengthMin
-              void (taken
-                ? markTaken(id, over && target.entry ? plannedAt(date, target.entry) : Date.now())
-                : markNotTaken(id))
-            }
-            void saveEntry({
+            void saveEntryEdit({
               date,
-              id: target.entry?.id,
+              entry: target.entry,
               shiftId: target.member.id,
               kind: target.kind,
               startMin,
-              lengthMin: target.kind === 'break' ? 15 : 30,
               locked,
+              taken,
+              minutesNow,
             })
             setTarget(null)
           }}

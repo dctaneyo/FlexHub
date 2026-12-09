@@ -17,7 +17,7 @@ const tileOf = (page: Page, name: string) =>
 /** Tap a name, then choose what to do for them. */
 const choose = async (page: Page, name: string, item: string | RegExp) => {
   await tileOf(page, name).click()
-  await page.getByRole('menuitem', { name: item }).click()
+  await page.getByRole('dialog').getByRole('button', { name: item }).click()
 }
 const row = (extra: Record<string, unknown>) => ({
   group: 'FULFILLMENT',
@@ -226,7 +226,7 @@ test('the floor: names only until timed, three across, stable places, colors at 
 
   // Tap to start. Nobody moves.
   await tile('Ren').click()
-  await page.getByRole('menuitem', { name: 'Start timer' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Start timer' }).click()
   await expect(page.getByText('Started Ren')).toBeVisible()
   await expect(tile('Ren')).toContainText('0:00')
   const after = await Promise.all(['Sam', 'Tia', 'Uma'].map((n) => tile(n).boundingBox()))

@@ -67,7 +67,7 @@ test('Floor says what needs you, and who is away is visible on the tiles', async
   await expect(due).not.toHaveAttribute('data-status', /watch|over/)
   // One tap sends them on break; their tile says until when, so nobody times a batch for them.
   await due.click()
-  await page.getByRole('menuitem', { name: 'Send Break' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Send Break' }).click()
   await expect(tile(who)).toContainText('Due back')
   await expect(tile(who)).toHaveAttribute('data-away', 'true')
   await page.waitForFunction(() => document.getAnimations().length === 0)
@@ -76,7 +76,7 @@ test('Floor says what needs you, and who is away is visible on the tiles', async
   const other = page.locator('.fx-tile', { hasNotText: 'On break' }).first()
   const name = (await other.locator('.fx-tile__name').textContent()) ?? ''
   await other.click()
-  await page.getByRole('menuitem', { name: 'Start timer' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Start timer' }).click()
   await page.clock.runFor('26:00')
   await expect(floor).toContainText('need you')
   await page.getByRole('link', { name: /^Notes/ }).click()

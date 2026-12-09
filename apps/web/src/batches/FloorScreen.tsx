@@ -1,23 +1,33 @@
-import { type RefObject, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../design/Button'
 import { todayIso } from '../design/date'
-import { Icon } from '../design/Icon'
-import { Menu, type MenuItem, MenuPopover } from '../design/Menu'
+import { Menu } from '../design/Menu'
 import { Sheet } from '../design/Sheet'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
-import { formatTime } from '../design/time'
+import { formatRange } from '../design/time'
 import {
   addMeal,
+  changeShift,
   markNotReturned,
   markNotTaken,
   markReturned,
   markTaken,
   markTakenEarlier,
   removeEntry,
+  restoreEntry,
+  saveEntryEdit,
 } from '../schedule/actions'
 import { useCarriedCrew } from '../schedule/carried'
-import { entriesFor, needs as needsOf, plannedAt } from '../schedule/model'
+import { EntrySheet, type EntryTarget } from '../schedule/EntrySheet'
+import {
+  defaultStart,
+  type EntryRow,
+  entriesFor,
+  needs as needsOf,
+  plannedAt,
+  spikesFor,
+} from '../schedule/model'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
@@ -50,6 +60,7 @@ import { buildLog } from './log'
 import { type NeedItem, needsYou } from './needs'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
+import { ShiftSheet } from './ShiftSheet'
 import { tileView } from './tileView'
 import {
   type Batch,
@@ -104,13 +115,15 @@ export function FloorScreen() {
   const layout = useLayout()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [needsOpen, setNeedsOpen] = useState(false)
-  const [menu, setMenu] = useState<{
-    member: Member
-    anchor: RefObject<HTMLButtonElement | null>
-    page: 'main' | 'more'
-  } | null>(null)
+  // A phone shows the picked person in a sheet; a wide screen in a panel with a tab for them.
+  const [sheetId, setSheetId] = useState<string | null>(null)
+  const [panelTab, setPanelTab] = useState<'needs' | 'person'>('needs')
+  const [shiftFor, setShiftFor] = useState<Member | null>(null)
+  const [entryEdit, setEntryEdit] = useState<EntryTarget | null>(null)
   const rows = useRows('batchEvents')
   const entryRows = useRows('scheduleEntries')
+  const spikeRows = useRows('spikes')
+  const spikes = useMemo(() => spikesFor(dayId, spikeRows.rows), [dayId, spikeRows.rows])
   const batches = useMemo(() => batchesFor(dayId, rows.rows), [dayId, rows.rows])
 
   // Team leads do not run batches, and called-out team members are not here.
@@ -264,10 +277,6 @@ export function FloorScreen() {
       return c ? [{ name: m.name, markMin: c.markMin }] : []
     })
     .sort((a, b) => a.markMin - b.markMin || a.name.localeCompare(b.name))
-  const kindWord = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
-  // A paid break taken and one skipped come to the same thing, so there is one way to say it.
-  const doneLabel = (e: { kind: 'break' | 'meal' }, when: string) =>
-    e.kind === 'break' ? `Break${when} done` : `Meal${when} already taken`
   /** Sends someone on their break or meal, or records one that already happened, with Undo. */
   const sendOut = (
     member: Member,
@@ -349,122 +358,17 @@ export function FloorScreen() {
     if (!action) return null
     return carriedIds.has(m.id) ? () => void runCarried(m, action) : () => void runQuick(m, action)
   }
-  /** What the menu offers for the tapped name: the two likeliest things, then the rest. */
-  const menuItems = (): MenuItem[] => {
-    if (!menu) return []
-    const m = menu.member
-    const info = infoById.get(m.id)
-    const next = isToday ? (info?.next ?? null) : null
-    const out = isToday ? (info?.away ?? null) : null
-    // When their break or meal is due, or a meal is within 15 minutes, that is what they need.
-    const due =
-      info?.line?.kind === 'due' || (info?.mealAlert === 'urgent' && next?.kind === 'meal')
-    const quick = (id: 'early-out' | 'call-out') => quickFor(m, id)
-    // What the first page already offers, so the second page does not repeat it.
-    const surfaced = new Set([
-      ...(info?.missed ?? []).map((e) => e.id),
-      ...(due && next ? [next.id] : []),
-    ])
-    if (menu.page === 'more') {
-      const earlyOut = quick('early-out')
-      const callOut = quick('call-out')
-      const rest = isToday && next && !surfaced.has(next.id) ? [next] : []
-      const clash = (kind: 'break' | 'meal') => rest.filter((e) => e.kind === kind).length > 1
-      const when = (e: (typeof rest)[number]) => (clash(e.kind) ? ` ${formatTime(e.startMin)}` : '')
-      return [
-        ...(earlyOut ? [{ label: 'Early Out', onSelect: earlyOut }] : []),
-        ...(callOut ? [{ label: 'Called out', destructive: true, onSelect: callOut }] : []),
-        ...rest.map((e) => ({
-          label: doneLabel(e, when(e)),
-          onSelect: () => sendOut(m, e, plannedAt(date, e), true),
-        })),
-        { label: 'Back', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'main' }) },
-      ]
-    }
-    // Start timer is always first, so it is always in the same place under the thumb. After it
-    // comes what this person needs now, most urgent first: a break or meal that is due gets its
-    // button and "already taken" (it may have happened and not been marked), and one planned an
-    // hour ago and never marked asks the same. Everything else waits behind More.
-    const missed = isToday ? (info?.missed ?? []) : []
-    const urgent = [...(due && next ? [next] : []), ...missed]
-    const kinds = (kind: 'break' | 'meal') => urgent.filter((e) => e.kind === kind).length
-    const at = (e: (typeof urgent)[number]) =>
-      kinds(e.kind) > 1 ? ` ${formatTime(e.startMin)}` : ''
-    const needs: MenuItem[] = []
-    if (out) needs.push({ label: `Back from ${out.kind}`, onSelect: () => bringBack(m, out) })
-    else {
-      // Send comes first, and a meal before a break. A meal planned long ago and never taken still
-      // gets its Send button: it is the one that matters most.
-      const sends = [
-        ...(due && next ? [next] : []),
-        ...missed.filter((x) => x.kind === 'meal'),
-      ].sort((a, b) => Number(b.kind === 'meal') - Number(a.kind === 'meal'))
-      for (const e of sends)
-        needs.push({
-          label: `Send ${kindWord(e.kind)}${at(e)}`,
-          onSelect: () => sendOut(m, e, Date.now()),
-        })
-      for (const e of [...urgent].sort(
-        (a, b) => Number(b.kind === 'meal') - Number(a.kind === 'meal'),
-      ))
-        needs.push({
-          label: doneLabel(e, at(e)),
-          onSelect: () => sendOut(m, e, plannedAt(date, e), true),
-        })
-      // Someone who needs a meal and has none on the schedule: it is made when it is sent.
-      if (noMealFor(m)) {
-        needs.unshift({ label: 'Send Meal', onSelect: () => void mealNow(m, false) })
-        needs.push({ label: 'Meal already taken', onSelect: () => void mealNow(m, true) })
-      }
-    }
-    // The most urgent thing is the one in the accent color. With nothing urgent, Start timer is.
-    const first = needs[0]
-    if (first) first.primary = true
-    return [
-      { label: 'Start timer', primary: !first, onSelect: () => void start(m) },
-      ...needs,
-      // Coming up but not due: still one tap, after the urgent things.
-      ...(!out && next && !due
-        ? [{ label: `Send ${kindWord(next.kind)}`, onSelect: () => sendOut(m, next, Date.now()) }]
-        : []),
-      { label: 'More…', keepOpen: true, onSelect: () => setMenu({ ...menu, page: 'more' }) },
-    ]
-  }
-  /** Their day at a glance: each break and meal with its time, and when the shift ends. */
-  const facts = (member: Member) => {
-    const info = infoById.get(member.id)
-    if (!info) return null
-    return (
-      <div role="group" aria-label={`${member.name}'s day`} className="fx-menu__facts">
-        {info.entries.map((e) => {
-          // A tick means done, whether it was taken or skipped: a paid break comes to the same.
-          const done = e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null)
-          return (
-            <span key={e.id} className="fx-menu__fact" data-done={done}>
-              <span className="fx-menu__fact-label">{kindWord(e.kind)}</span>
-              <span className="fx-menu__fact-time">
-                {formatTime(e.startMin)}
-                {done ? <Icon name="check" size="sm" /> : null}
-                {done ? <span className="fx-visually-hidden">done</span> : null}
-              </span>
-            </span>
-          )
-        })}
-        <span className="fx-menu__fact">
-          <span className="fx-menu__fact-label">Shift ends</span>
-          <span className="fx-menu__fact-time">{formatTime(info.endMin)}</span>
-        </span>
-      </div>
-    )
-  }
-  // On a bigger screen a tap picks a person and the panel does the rest; the menu is for phones.
+  // On a bigger screen a tap picks a person and the panel does the rest; a phone gets a sheet.
   const selected = crew.find((m) => m.id === selectedId) ?? null
   const select =
     layout === 'phone'
       ? undefined
       : {
           selectedId: selected?.id ?? null,
-          onSelect: (m: Member) => setSelectedId((cur) => (cur === m.id ? null : m.id)),
+          onSelect: (m: Member) => {
+            setPanelTab('person')
+            setSelectedId((cur) => (cur === m.id ? null : m.id))
+          },
         }
   const needs = needsYou({
     members: crew,
@@ -482,9 +386,9 @@ export function FloorScreen() {
     } else if (item.entry) sendOut(item.member, item.entry, Date.now())
     else if (item.action === 'send-meal') void mealNow(item.member, false)
   }
-  const actionsFor = (m: Member): SelectedActions => {
+  const actionsFor = (m: Member, after?: () => void): SelectedActions => {
     const r = runningById.get(m.id)
-    return {
+    const base: SelectedActions = {
       start: () => void start(m),
       stop: () => {
         if (r) void stop(m, r.ids, r.ms)
@@ -505,19 +409,83 @@ export function FloorScreen() {
         if (r) discard(r)
       },
     }
+    if (!after) return base
+    // In a sheet, doing something is the end of it.
+    const wrap = <A extends unknown[]>(fn: (...a: A) => void) => {
+      return (...a: A) => {
+        fn(...a)
+        after()
+      }
+    }
+    return {
+      start: wrap(base.start),
+      stop: wrap(base.stop),
+      send: wrap(base.send),
+      already: wrap(base.already),
+      addMeal: base.addMeal ? wrap(base.addMeal) : null,
+      back: wrap(base.back),
+      earlyOut: base.earlyOut ? wrap(base.earlyOut) : null,
+      calledOut: base.calledOut ? wrap(base.calledOut) : null,
+      earlier: base.earlier,
+      later: base.later,
+      discard: wrap(base.discard),
+    }
   }
-  const selectedInfo = selected ? infoById.get(selected.id) : undefined
-  const selectedPanel =
-    selected && selectedInfo ? (
+  const openEntry = (member: Member, kind: 'break' | 'meal', entry: EntryRow | null) =>
+    setEntryEdit({
+      entry: entry ?? undefined,
+      member,
+      kind,
+      startMin: entry?.startMin ?? defaultStart(member, kind, settings.rules),
+    })
+  const saveShift = async (member: Member, startMin: number, endMin: number, moves: string[]) => {
+    setShiftFor(null)
+    const { undo } = await changeShift({
+      date,
+      member,
+      members: dayMembers,
+      startMin,
+      endMin,
+      spikes,
+      rules: settings.rules,
+    })
+    toast({
+      message: `${member.name} now ${formatRange(startMin, endMin)}${moves.length > 0 ? `. ${moves.join(', ')}` : ''}`,
+      duration: 6000,
+      actionLabel: 'Undo',
+      onAction: () => void undo(),
+    })
+  }
+  /** Their day and what can be done for them: the same in a panel, under the grid, and in a sheet. */
+  const panelFor = (m: Member, opts: { compact?: boolean; sheet?: boolean }) => {
+    const info = infoById.get(m.id)
+    const view = views.get(m.id)
+    if (!info || !view) return null
+    const mine = !carriedIds.has(m.id)
+    return (
       <SelectedPanel
-        member={selected}
-        info={selectedInfo}
-        timerMs={runningById.get(selected.id)?.ms ?? null}
+        member={m}
+        info={info}
+        view={view}
+        timerMs={runningById.get(m.id)?.ms ?? null}
         today={isToday}
-        actions={actionsFor(selected)}
-        compact={layout === 'tablet'}
+        actions={actionsFor(m, opts.sheet ? () => setSheetId(null) : undefined)}
+        editable={mine}
+        onChangeShift={() => {
+          setSheetId(null)
+          setShiftFor(m)
+        }}
+        onChangeEntry={(kind, entry) => {
+          setSheetId(null)
+          openEntry(m, kind, entry)
+        }}
+        compact={opts.compact}
+        bare={opts.sheet}
       />
-    ) : null
+    )
+  }
+  const selectedPanel = selected ? panelFor(selected, { compact: layout === 'tablet' }) : null
+  const sheetMember = crew.find((m) => m.id === sheetId) ?? null
   return (
     <LimitsProvider value={limits}>
       <div className="fx-team fx-batches fx-floor" data-layout={layout}>
@@ -571,9 +539,9 @@ export function FloorScreen() {
                 onToggleOthers={() => setShowOthers((open) => !open)}
                 showHint={showHint}
                 select={select}
-                onOpen={(member, anchor) => {
+                onOpen={(member) => {
                   hintUsed()
-                  setMenu({ member, anchor: { current: anchor }, page: 'main' })
+                  setSheetId(member.id)
                 }}
                 onStop={(info) => void stop(info.member, info.ids, info.ms)}
                 onEarlier={(info) => {
@@ -592,12 +560,54 @@ export function FloorScreen() {
             </div>
             {layout === 'wide' ? (
               <aside className="fx-floor__panel" aria-label="Floor details">
-                <NeedsList items={needs} onAct={act} onSelect={(m) => setSelectedId(m.id)} />
-                {selectedPanel ?? (
-                  <Text tone="graphite">
-                    Select a person to see their day and what can be done.
-                  </Text>
-                )}
+                <div role="tablist" aria-label="Floor details" className="fx-ptabs">
+                  <button
+                    type="button"
+                    role="tab"
+                    id="fx-tab-needs"
+                    aria-selected={panelTab === 'needs'}
+                    aria-controls="fx-tabpanel"
+                    className="fx-ptabs__tab"
+                    onClick={() => setPanelTab('needs')}
+                  >
+                    Needs you{needs.length > 0 ? ` ${needs.length}` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="fx-tab-person"
+                    aria-selected={panelTab === 'person'}
+                    aria-controls="fx-tabpanel"
+                    className="fx-ptabs__tab"
+                    onClick={() => setPanelTab('person')}
+                  >
+                    {selected ? selected.name : 'Person'}
+                  </button>
+                </div>
+                <div
+                  role="tabpanel"
+                  id="fx-tabpanel"
+                  aria-labelledby={panelTab === 'needs' ? 'fx-tab-needs' : 'fx-tab-person'}
+                  className="fx-floor__tabpanel"
+                >
+                  {panelTab === 'needs' ? (
+                    <NeedsList
+                      bare
+                      items={needs}
+                      onAct={act}
+                      onSelect={(m) => {
+                        setSelectedId(m.id)
+                        setPanelTab('person')
+                      }}
+                    />
+                  ) : (
+                    (selectedPanel ?? (
+                      <Text tone="graphite">
+                        Select a person to see their day and what can be done.
+                      </Text>
+                    ))
+                  )}
+                </div>
                 <BatchSummary
                   log={log}
                   running={running.length}
@@ -623,15 +633,58 @@ export function FloorScreen() {
             }}
           />
         </Sheet>
-        {menu ? (
-          <MenuPopover
-            // A new list is a new menu, so it is placed again and focus goes to its first item.
-            key={`${menu.member.id}-${menu.page}`}
-            label={`Actions for ${menu.member.name}`}
-            items={menuItems()}
-            header={facts(menu.member)}
-            anchor={menu.anchor}
-            onClose={() => setMenu(null)}
+        <Sheet
+          open={sheetMember !== null && layout === 'phone'}
+          title={sheetMember?.name ?? ''}
+          onClose={() => setSheetId(null)}
+        >
+          {sheetMember ? panelFor(sheetMember, { sheet: true }) : null}
+        </Sheet>
+        {shiftFor ? (
+          <ShiftSheet
+            key={shiftFor.id}
+            member={shiftFor}
+            members={dayMembers}
+            entries={entries}
+            spikes={spikes}
+            rules={settings.rules}
+            date={date}
+            onClose={() => setShiftFor(null)}
+            onSave={(startMin, endMin, moves) => void saveShift(shiftFor, startMin, endMin, moves)}
+          />
+        ) : null}
+        {entryEdit ? (
+          <EntrySheet
+            key={entryEdit.entry?.id ?? `${entryEdit.member.id}-${entryEdit.kind}`}
+            target={entryEdit}
+            spikes={spikes}
+            rules={settings.rules}
+            siblings={entries.filter((e) => e.shiftId === entryEdit.member.id)}
+            onClose={() => setEntryEdit(null)}
+            onRemove={() => {
+              const { entry, kind, member } = entryEdit
+              setEntryEdit(null)
+              if (!entry) return
+              void removeEntry(entry.id)
+              toast({
+                message: `Removed ${kind} for ${member.name}`,
+                actionLabel: 'Undo',
+                onAction: () => void restoreEntry(entry.id),
+              })
+            }}
+            onSave={(startMin, locked, taken) => {
+              void saveEntryEdit({
+                date,
+                entry: entryEdit.entry,
+                shiftId: entryEdit.member.id,
+                kind: entryEdit.kind,
+                startMin,
+                locked,
+                taken,
+                minutesNow,
+              })
+              setEntryEdit(null)
+            }}
           />
         ) : null}
         <Sheet open={logOpen} title="Log" onClose={() => setLogOpen(false)}>

@@ -57,7 +57,7 @@ test('the Floor opens with the day’s count up top and a quiet start', async ({
 
   const sam = page.locator('.fx-tile').filter({ hasText: /^Sam/ })
   await sam.click()
-  await page.getByRole('menuitem', { name: 'Start timer' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Start timer' }).click()
   // Being timed is still being on the floor.
   expect(await floorCount()).toBe(before)
   await expect(page.getByText('Started Sam')).toBeVisible()

@@ -465,29 +465,43 @@
   .fx-selected__name {
     margin: 0;
   }
-  .fx-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-6);
-  }
-  .fx-fact {
+  /* Shift, break and meal, one to a line, each with the button that changes it. */
+  .fx-rows {
     display: flex;
     flex-direction: column;
-    gap: 2px;
   }
-  .fx-fact__label {
+  .fx-row {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--panel-target);
+    border-bottom: var(--stroke) solid var(--rule);
+  }
+  .fx-row:last-child {
+    border-bottom: 0;
+  }
+  .fx-row__label {
     color: var(--graphite);
     font-size: var(--text-caption);
   }
-  .fx-fact__time {
+  .fx-row__value {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
     font-family: var(--font-data);
     font-weight: var(--weight-data);
   }
-  .fx-fact[data-done="true"] .fx-fact__time {
+  .fx-row[data-state="taken"] .fx-row__value,
+  .fx-row[data-state="none"] .fx-row__value {
     color: var(--graphite);
+  }
+  .fx-row .fx-button {
+    min-height: var(--panel-target);
+  }
+  .fx-shiftnote__list {
+    margin: var(--space-1) 0 0;
+    padding-left: var(--space-5);
   }
   .fx-selected__clock {
     font-family: var(--font-data);
@@ -535,6 +549,30 @@
   .fx-needsbar__go {
     color: var(--spruce);
     font-weight: var(--weight-title);
+  }
+  /* The wide panel's two tabs: who needs you, and the person picked on the grid. */
+  .fx-ptabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: var(--hairline) solid var(--rule);
+  }
+  .fx-ptabs__tab {
+    min-height: var(--panel-target);
+    margin-bottom: calc(var(--hairline) * -1);
+    padding: 0 var(--space-2);
+    border: 0;
+    border-bottom: var(--stroke) solid transparent;
+    background: none;
+    color: var(--graphite);
+    font: inherit;
+    font-weight: var(--weight-title);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fx-ptabs__tab[aria-selected="true"] {
+    border-bottom-color: var(--ink);
+    color: var(--ink);
   }
   @media (min-width: 48rem) and (max-width: 63.99rem) {
     .fx-floor__sheet {

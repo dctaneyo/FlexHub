@@ -1,5 +1,6 @@
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
+import { Pill } from '../design/Pill'
 import { Text } from '../design/Text'
 import { formatTime } from '../design/time'
 import type { EntryRow } from '../schedule/model'
@@ -7,6 +8,7 @@ import type { Member } from '../team/roster'
 import type { FloorInfo } from './floor'
 import type { Log } from './log'
 import type { NeedItem } from './needs'
+import type { TileView } from './tileView'
 import { formatElapsed } from './timer'
 
 const kindWord = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
@@ -21,12 +23,16 @@ export function NeedsList(props: {
   items: readonly NeedItem[]
   onAct: (item: NeedItem) => void
   onSelect: (member: Member) => void
+  /** Without its heading, for a tab that already says it. */
+  bare?: boolean
 }) {
   return (
     <section aria-label="Needs you" className="fx-panel__section">
-      <Text as="h2" variant="caption" className="fx-panel__title">
-        Needs you{props.items.length > 0 ? ` (${props.items.length})` : ''}
-      </Text>
+      {props.bare ? null : (
+        <Text as="h2" variant="caption" className="fx-panel__title">
+          Needs you{props.items.length > 0 ? ` (${props.items.length})` : ''}
+        </Text>
+      )}
       {props.items.length === 0 ? (
         <Text tone="graphite">Nothing needs anyone right now.</Text>
       ) : (
@@ -77,7 +83,15 @@ export function SelectedPanel(props: {
   timerMs: number | null
   today: boolean
   actions: SelectedActions
+  /** What the tile shows: the shift, and a pill for the break and the meal. */
+  view: TileView
+  /** Whether their shift, break and meal can be changed here. Not for the night before's crew. */
+  editable: boolean
+  onChangeShift: () => void
+  onChangeEntry: (kind: 'break' | 'meal', entry: EntryRow | null) => void
   compact?: boolean
+  /** Without the name on top, for a sheet that already has it as its title. */
+  bare?: boolean
 }) {
   const { member, info, actions } = props
   const next = props.today ? info.next : null
@@ -97,39 +111,60 @@ export function SelectedPanel(props: {
       data-compact={props.compact ? 'true' : undefined}
     >
       <div className="fx-selected__head">
-        <Text as="h2" variant="title2" className="fx-selected__name">
-          {member.name}
-        </Text>
+        {props.bare ? null : (
+          <Text as="h2" variant="title2" className="fx-selected__name">
+            {member.name}
+          </Text>
+        )}
         {info.line ? (
           <Text tone="graphite" className="fx-selected__line">
             {info.line.text}
           </Text>
         ) : null}
       </div>
-      <div role="group" aria-label={`${member.name}'s day`} className="fx-facts">
-        {info.entries.map((e) => (
-          <span
-            key={e.id}
-            className="fx-fact"
-            data-done={e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null)}
-          >
-            <span className="fx-fact__label">{kindWord(e.kind)}</span>
-            <span className="fx-fact__time">
-              {formatTime(e.startMin)}
-              {/* A paid break taken and one skipped come to the same, so both are a tick. */}
-              {e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null) ? (
-                <>
-                  <Icon name="check" size="sm" />
-                  <span className="fx-visually-hidden">done</span>
-                </>
-              ) : null}
-            </span>
-          </span>
-        ))}
-        <span className="fx-fact">
-          <span className="fx-fact__label">Shift ends</span>
-          <span className="fx-fact__time">{formatTime(info.endMin)}</span>
-        </span>
+      <div role="group" aria-label={`${member.name}'s day`} className="fx-rows">
+        <div className="fx-row">
+          <span className="fx-row__label">Shift</span>
+          <span className="fx-row__value">{props.view.range}</span>
+          {props.editable ? (
+            <Button variant="quiet" aria-label="Change shift" onClick={props.onChangeShift}>
+              Change
+            </Button>
+          ) : null}
+        </div>
+        {props.view.slots.length > 0
+          ? props.view.slots.map((slot) => {
+              const entry = info.entries.find((e) => e.kind === slot.kind)
+              const word = kindWord(slot.kind)
+              return (
+                <div key={slot.kind} className="fx-row" data-state={slot.state}>
+                  <span className="fx-row__label">
+                    <Pill kind={slot.kind} state={slot.state}>
+                      {word}
+                    </Pill>
+                  </span>
+                  <span className="fx-row__value">
+                    {slot.state === 'add' ? 'Not planned' : slot.time}
+                    {slot.state === 'taken' ? (
+                      <>
+                        <Icon name="check" size="sm" />
+                        <span className="fx-visually-hidden">done</span>
+                      </>
+                    ) : null}
+                  </span>
+                  {props.editable && slot.state !== 'none' ? (
+                    <Button
+                      variant="quiet"
+                      aria-label={`${entry ? 'Change' : 'Add'} ${slot.kind}`}
+                      onClick={() => props.onChangeEntry(slot.kind, entry ?? null)}
+                    >
+                      {entry ? 'Change' : 'Add'}
+                    </Button>
+                  ) : null}
+                </div>
+              )
+            })
+          : null}
       </div>
       {props.timerMs !== null ? (
         <div className="fx-selected__timer">

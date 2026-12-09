@@ -1,23 +1,9 @@
-import {
-  buildSchedule,
-  DEFAULT_RULES,
-  type PlannedEntry,
-  type Rules,
-  stableUuid,
-  uuidv7,
-} from '@flexhub/shared'
+import { DEFAULT_RULES, type PlannedEntry, type Rules, stableUuid, uuidv7 } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
 import { dayIdFor } from '../team/actions'
 import type { Member } from '../team/roster'
-import {
-  diffSchedule,
-  type EntryRow,
-  entriesFor,
-  fixedForRebuild,
-  needs,
-  type SpikeRow,
-  toShift,
-} from './model'
+import { type EntryRow, entriesFor, plannedAt, type SpikeRow } from './model'
+import { planDay } from './plan'
 
 async function engine() {
   const e = await openEngine()
@@ -54,18 +40,14 @@ async function runBuild(args: {
   // What is on the day right now, not what a screen last drew: a rebuild that planned from a stale
   // list would add a second break or meal for anyone it thought had none.
   const entries = entriesFor(dayId, await e.rows('scheduleEntries'))
-  const fixed = fixedForRebuild(entries, args.date, args.now ?? Date.now())
-  const result = buildSchedule({
-    shifts: args.members.map(toShift),
+  const { diff, result } = planDay({
+    date: args.date,
+    members: args.members,
+    entries,
     spikes: args.spikes,
-    locked: fixed.entries.filter((x) => x.locked),
     rules: args.rules,
-    notBefore: fixed.notBefore,
+    now: args.now ?? Date.now(),
   })
-  const scheduled = new Set(
-    args.members.filter((m) => !needs(m, args.rules).reason).map((m) => m.id),
-  )
-  const diff = diffSchedule(fixed.entries, result.entries, scheduled)
   for (const p of diff.create) await e.update('scheduleEntries', uuidv7(), entryFields(dayId, p))
   for (const u of diff.update)
     await e.update('scheduleEntries', u.id, { startMin: u.startMin, reason: u.reason })
@@ -235,4 +217,109 @@ export async function saveForecast(args: {
 
 export async function removeSpike(id: string): Promise<void> {
   await (await engine()).remove('spikes', id)
+}
+/**
+ * Saves a break or meal after it was changed by hand: where it sits, whether it is kept on a
+ * rebuild, and whether it counts as started. One that is marked taken after its time has passed
+ * already happened, so it must not show them as away.
+ */
+export async function saveEntryEdit(args: {
+  date: string
+  entry?: EntryRow
+  shiftId: string
+  kind: 'break' | 'meal'
+  startMin: number
+  locked: boolean
+  taken: boolean
+  /** Minutes into the day now, or null when this is not today. */
+  minutesNow: number | null
+}): Promise<void> {
+  const { entry } = args
+  if (entry && args.taken !== (entry.takenAt != null)) {
+    const over = args.minutesNow !== null && args.minutesNow - entry.startMin >= entry.lengthMin
+    if (args.taken) await markTaken(entry.id, over ? plannedAt(args.date, entry) : Date.now())
+    else await markNotTaken(entry.id)
+  }
+  await saveEntry({
+    date: args.date,
+    id: entry?.id,
+    shiftId: args.shiftId,
+    kind: args.kind,
+    startMin: args.startMin,
+    lengthMin: args.kind === 'break' ? 15 : 30,
+    locked: args.locked,
+  })
+}
+/**
+ * Changes someone's hours and moves their untaken break and meal to fit, in one step, leaving
+ * everyone else's alone. The hours they had are replaced rather than added to, so an arrival or
+ * leave time set earlier does not quietly outvote the new ones. Returns how to put it all back.
+ */
+export async function changeShift(args: {
+  date: string
+  member: Member
+  members: readonly Member[]
+  startMin: number
+  endMin: number
+  spikes: readonly SpikeRow[]
+  rules?: Rules
+  now?: number
+}): Promise<{ undo: () => Promise<void> }> {
+  const run = building.then(async () => {
+    const e = await engine()
+    const dayId = await ensureDay(args.date)
+    const before = {
+      startMin: args.member.startMin,
+      endMin: args.member.endMin,
+      arrivedMin: args.member.arrivedMin,
+      leftMin: args.member.leftMin,
+    }
+    await e.update('dayTms', args.member.id, {
+      startMin: args.startMin,
+      endMin: args.endMin,
+      arrivedMin: null,
+      leftMin: null,
+    })
+    const changed = {
+      ...args.member,
+      startMin: args.startMin,
+      endMin: args.endMin,
+      arrivedMin: null,
+      leftMin: null,
+    }
+    const members = args.members.map((m) => (m.id === args.member.id ? changed : m))
+    const entries = entriesFor(dayId, await e.rows('scheduleEntries'))
+    const { diff } = planDay({
+      date: args.date,
+      members,
+      entries,
+      spikes: args.spikes,
+      rules: args.rules,
+      now: args.now ?? Date.now(),
+      only: args.member.id,
+    })
+    const was = new Map(entries.map((x) => [x.id, x]))
+    const made: string[] = []
+    for (const p of diff.create) {
+      const id = uuidv7()
+      made.push(id)
+      await e.update('scheduleEntries', id, entryFields(dayId, p))
+    }
+    for (const u of diff.update)
+      await e.update('scheduleEntries', u.id, { startMin: u.startMin, reason: u.reason })
+    for (const id of diff.remove) await e.remove('scheduleEntries', id)
+    const undo = async () => {
+      await e.update('dayTms', args.member.id, before)
+      for (const id of made) await e.remove('scheduleEntries', id)
+      for (const u of diff.update) {
+        const old = was.get(u.id)
+        if (old)
+          await e.update('scheduleEntries', u.id, { startMin: old.startMin, reason: old.reason })
+      }
+      for (const id of diff.remove) await e.update('scheduleEntries', id, { deletedAt: null })
+    }
+    return { undo }
+  })
+  building = run.catch(() => undefined)
+  return run
 }

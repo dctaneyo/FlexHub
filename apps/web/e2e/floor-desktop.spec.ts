@@ -59,6 +59,10 @@ test('on a wide screen a click picks a person, and the panel beside the grid doe
   await setup(page, '2031-12-08', ['9861', '9862', '9863'])
   const panel = page.getByRole('complementary', { name: 'Floor details' })
   await expect(panel).toBeVisible()
+  // Two tabs: who needs you, which is open to begin with, and the person picked.
+  const needsTab = panel.getByRole('tab', { name: /^Needs you/ })
+  await expect(needsTab).toHaveAttribute('aria-selected', 'true')
+  await expect(panel.getByRole('tab', { name: 'Person' })).toHaveAttribute('aria-selected', 'false')
   // What needs doing is listed with its button, and no menu pops up anywhere.
   const sendBreak = panel.getByRole('button', { name: /^Send Break for / }).first()
   await expect(sendBreak).toBeVisible()
@@ -68,7 +72,14 @@ test('on a wide screen a click picks a person, and the panel beside the grid doe
   await tile(page, 'Ren').click()
   await expect(tile(page, 'Ren')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect(panel.getByRole('group', { name: "Ren's day" })).toContainText('Shift ends')
+  // Picking someone switches to their tab, named for them.
+  await expect(panel.getByRole('tab', { name: 'Ren' })).toHaveAttribute('aria-selected', 'true')
+  const day = panel.getByRole('group', { name: "Ren's day" })
+  await expect(day).toContainText('Shift')
+  await expect(day).toContainText('6a–2:30p')
+  await expect(day.getByRole('button', { name: 'Change break' })).toBeVisible()
+  await expect(day.getByRole('button', { name: 'Change meal' })).toBeVisible()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // Start timer is always the first action.
   await expect(panel.getByRole('button', { name: 'Start timer' })).toBeVisible()
   await panel.getByRole('button', { name: 'Start timer' }).click()
@@ -80,6 +91,7 @@ test('on a wide screen a click picks a person, and the panel beside the grid doe
   await panel.getByRole('button', { name: 'Stop timer' }).click()
   await expect(tile(page, 'Ren').locator('.fx-tile__clock')).toHaveCount(0)
   // A button in "Needs you" does its job in one click.
+  await needsTab.click()
   const who = (await sendBreak.getAttribute('aria-label'))?.replace('Send Break for ', '') ?? ''
   await sendBreak.click()
   await expect(tile(page, who)).toContainText('Due back')
@@ -106,4 +118,53 @@ test('on a tablet held upright, a bar says what needs you and a sheet holds the 
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(56)
   await sheet.getByRole('button', { name: 'Start timer' }).tap()
   await expect(tile(page, 'Ren').locator('.fx-tile__clock')).toBeVisible()
+})
+test('on a wide screen a shift is changed from the panel, moves only that person, and can be undone', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-light', 'wide screens only')
+  await setup(page, '2031-12-15', ['9921', '9922', '9923'])
+  const panel = page.getByRole('complementary', { name: 'Floor details' })
+  const breakOf = (name: string) => tile(page, name).locator('.fx-tile__slot').first()
+  const samBefore = await tile(page, 'Sam').textContent()
+  await tile(page, 'Ren').click()
+  await panel.getByRole('button', { name: 'Change shift' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Shift for Ren' })
+  // Save waits until something is different.
+  await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await sheet.getByRole('button', { name: /^Starts/ }).click()
+  await page.getByRole('slider', { name: 'Starts' }).focus()
+  await page.keyboard.press('PageUp')
+  await page.getByRole('button', { name: 'Set time' }).click()
+  await sheet.getByRole('button', { name: /^Ends/ }).click()
+  await page.getByRole('slider', { name: 'Ends' }).focus()
+  await page.keyboard.press('PageUp')
+  await page.getByRole('button', { name: 'Set time' }).click()
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/^Ren now 7a–3:30p/)).toBeVisible()
+  await expect(tile(page, 'Ren')).toContainText('(7a–3:30p)')
+  await expect(breakOf('Ren')).toBeVisible()
+  // Nobody else was touched.
+  expect(await tile(page, 'Sam').textContent()).toBe(samBefore)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(tile(page, 'Ren')).toContainText('(6a–2:30p)')
+})
+test('on a wide screen a break is moved from the panel', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-light', 'wide screens only')
+  await setup(page, '2031-12-16', ['9931', '9932', '9933'])
+  const panel = page.getByRole('complementary', { name: 'Floor details' })
+  await tile(page, 'Tia').click()
+  const row = panel
+    .getByRole('group', { name: "Tia's day" })
+    .locator('.fx-row')
+    .filter({ hasText: 'Break' })
+  const before = await row.locator('.fx-row__value').textContent()
+  await row.getByRole('button', { name: 'Change break' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Break for Tia' })
+  await sheet.getByRole('button', { name: /^Starts/ }).click()
+  await page.getByRole('slider', { name: 'Starts' }).focus()
+  await page.keyboard.press('PageUp')
+  await page.getByRole('button', { name: 'Set time' }).click()
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(row.locator('.fx-row__value')).not.toHaveText(before ?? '')
 })
