@@ -77,6 +77,15 @@ describe('scheduleWarnings', () => {
     expect(a?.id).not.toBe(b?.id)
   })
 })
+describe('the same break or meal twice', () => {
+  it('says so, with both times, and that a rebuild keeps one', () => {
+    const out = texts(
+      [member()],
+      [entry('b', 'break', h(8)), entry('m1', 'meal', h(10, 30)), entry('m2', 'meal', h(11, 30))],
+    )
+    expect(out).toEqual(['Ren has 2 meals, at 10:30a and 11:30a. Rebuild keeps one.'])
+  })
+})
 describe('the ignore list', () => {
   it('round trips, and an empty list is nothing', () => {
     const ids = ['missing:a:meal', 'stale:x:480:360-540']

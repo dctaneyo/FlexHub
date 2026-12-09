@@ -41,6 +41,20 @@ export function scheduleWarnings(
         text: `${m.name} has no ${lacking.join(' or ')} yet.`,
       })
   }
+  // The same break or meal twice for one person. A rebuild keeps the one that matters and removes
+  // the other, and this says so before it happens.
+  for (const m of members) {
+    for (const kind of ['break', 'meal'] as const) {
+      const twice = entries
+        .filter((e) => e.shiftId === m.id && e.kind === kind)
+        .sort((a, b) => a.startMin - b.startMin)
+      if (twice.length < 2) continue
+      out.push({
+        id: `twice:${m.id}:${kind}:${twice.map((e) => e.id).join(',')}`,
+        text: `${m.name} has ${twice.length} ${kind}s, at ${twice.map((e) => formatTime(e.startMin)).join(' and ')}. Rebuild keeps one.`,
+      })
+    }
+  }
   const byId = new Map(members.map((m) => [m.id, m]))
   for (const e of staleEntries(members, entries, rules)) {
     const m = byId.get(e.shiftId)

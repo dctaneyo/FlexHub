@@ -12,6 +12,7 @@ import type { Member } from '../team/roster'
 import {
   diffSchedule,
   type EntryRow,
+  entriesFor,
   fixedForRebuild,
   needs,
   type SpikeRow,
@@ -31,8 +32,16 @@ async function ensureDay(date: string): Promise<string> {
   return dayId
 }
 
+// Rebuilds run one after another. Two at once, such as two quick changes in a row, would each plan
+// from the same starting point and both add the same breaks and meals.
+let building: Promise<unknown> = Promise.resolve()
 /** Plans the day again. Locked entries stay put; everything else is placed afresh around them. */
-export async function buildDay(args: {
+export function buildDay(args: Parameters<typeof runBuild>[0]): ReturnType<typeof runBuild> {
+  const run = building.then(() => runBuild(args))
+  building = run.catch(() => undefined)
+  return run
+}
+async function runBuild(args: {
   date: string
   members: readonly Member[]
   entries: readonly EntryRow[]
@@ -42,7 +51,10 @@ export async function buildDay(args: {
 }): Promise<{ created: number; moved: number; removed: number; problems: number }> {
   const e = await engine()
   const dayId = await ensureDay(args.date)
-  const fixed = fixedForRebuild(args.entries, args.date, args.now ?? Date.now())
+  // What is on the day right now, not what a screen last drew: a rebuild that planned from a stale
+  // list would add a second break or meal for anyone it thought had none.
+  const entries = entriesFor(dayId, await e.rows('scheduleEntries'))
+  const fixed = fixedForRebuild(entries, args.date, args.now ?? Date.now())
   const result = buildSchedule({
     shifts: args.members.map(toShift),
     spikes: args.spikes,
@@ -78,6 +90,12 @@ export async function addOwedMeal(
 ): Promise<void> {
   const e = await engine()
   const dayId = await ensureDay(date)
+  // Only for someone who has never had a meal on this day. One that is there is not needed twice,
+  // and one that was taken off on purpose stays off: the warning on Schedule says so instead.
+  const had = (await e.everRows('scheduleEntries')).some(
+    (r) => r.fields.dayTmId === shiftId && r.fields.kind === 'meal' && r.fields.dayId === dayId,
+  )
+  if (had) return
   await e.update('scheduleEntries', await stableUuid(`owed-meal:${shiftId}`), {
     dayId,
     dayTmId: shiftId,

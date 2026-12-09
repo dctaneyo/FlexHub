@@ -463,3 +463,32 @@ test('the spike shading sits behind the shift bars and the lines, so they show o
   expect(order.layer).toBeLessThan(0)
   expect(order.grid).toBe('isolate')
 })
+
+test('a meal that was taken off stays off, and nobody ends up with a second one', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-light', 'one screen is enough')
+  await setup(page, '2032-05-05', ['9811', '9812', '9813'], true)
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  const meals = page.locator('.fx-timeline__block').filter({ hasText: 'Meal, 30 min' })
+  await expect(meals).toHaveCount(3)
+  // Take one off, as when moving it by deleting and adding again.
+  await meals.first().click()
+  await page.getByRole('button', { name: 'Remove meal' }).click()
+  await expect(meals).toHaveCount(2)
+  // Hours later, with the app opened fresh, it is not quietly put back.
+  await page.clock.runFor('04:30:00')
+  await page.reload()
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  await expect(page.locator('.fx-timeline__block').first()).toBeVisible()
+  await page.waitForTimeout(1500)
+  await expect(meals).toHaveCount(2)
+  await expect(page.getByText(/has no meal yet/)).toBeVisible()
+  // Adding one by hand gives that person one meal, not two.
+  await page.getByRole('radio', { name: 'By person' }).click()
+  await page.getByRole('button', { name: /^Add meal/ }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.waitForTimeout(500)
+  await page.getByRole('radio', { name: /^(By time|Timeline)$/ }).click()
+  await expect(meals).toHaveCount(3)
+})

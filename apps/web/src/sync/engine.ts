@@ -86,6 +86,10 @@ export class SyncEngine {
       (row) => row.fields.deletedAt == null,
     )
   }
+  /** Every row of a table, including ones that were deleted. For asking whether something ever existed. */
+  async everRows(table: TableName): Promise<StoredRow[]> {
+    return this.db.rows.where('table').equals(table).toArray()
+  }
   async row(table: TableName, id: string): Promise<StoredRow | undefined> {
     const row = await this.db.rows.get([table, id])
     return row && row.fields.deletedAt == null ? row : undefined

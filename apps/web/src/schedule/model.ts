@@ -148,15 +148,20 @@ export function diffSchedule(
   const diff: ScheduleDiff = { create: [], update: [], remove: [] }
   const key = (shiftId: string, kind: string) => `${shiftId}|${kind}`
   const current = new Map<string, EntryRow>()
-  for (const e of existing) {
+  // When someone has the same break or meal more than once, the one that happened stays, then the
+  // one that was set by hand, then the earliest. The others are removed, unless they happened too.
+  const rank = (e: EntryRow) => (isDone(e) ? 0 : e.locked ? 1 : 2)
+  const ordered = [...existing].sort((a, b) => rank(a) - rank(b) || a.startMin - b.startMin)
+  for (const e of ordered) {
     if (!scheduled.has(e.shiftId)) {
       // A break that was taken is a record of what happened, so it stays.
       if (!isDone(e)) diff.remove.push(e.id)
       continue
     }
     const k = key(e.shiftId, e.kind)
-    if (current.has(k)) diff.remove.push(e.id)
-    else current.set(k, e)
+    if (current.has(k)) {
+      if (!isDone(e)) diff.remove.push(e.id)
+    } else current.set(k, e)
   }
   const wanted = new Set<string>()
   for (const p of planned) {

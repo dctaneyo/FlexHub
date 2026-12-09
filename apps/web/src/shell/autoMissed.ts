@@ -34,8 +34,11 @@ export function useAutoMissed(): void {
     [dayId, people.rows, shifts.rows],
   )
   const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
+  // Nothing is decided until everything has been read: with the breaks and meals not yet loaded,
+  // everyone looks as if they have none.
+  const loaded = people.ready && shifts.ready && entryRows.ready
   useEffect(() => {
-    if (!dayId) return
+    if (!dayId || !loaded) return
     const nowMin = minutesIntoDay(today, now)
     if (nowMin === null) return
     for (const entry of missedBreaksToClear(members, entries, nowMin)) {
@@ -50,5 +53,5 @@ export function useAutoMissed(): void {
       done.current.add(key)
       void addOwedMeal(today, member.id, startMin)
     }
-  }, [dayId, members, entries, now, today])
+  }, [dayId, loaded, members, entries, now, today])
 }

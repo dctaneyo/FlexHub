@@ -210,6 +210,28 @@ describe('diffSchedule and taken entries', () => {
   })
 })
 
+describe('diffSchedule and a break or meal that is there twice', () => {
+  const planned = [
+    { shiftId: 'a', kind: 'meal', startMin: 660, lengthMin: 30, locked: false, reason: null },
+  ] as PlannedEntry[]
+  const both = (x: Partial<EntryRow>, y: Partial<EntryRow>) => [
+    entry('1', 'a', 'meal', 600, x),
+    entry('2', 'a', 'meal', 690, y),
+  ]
+  it('keeps the earliest and removes the other, whatever order they arrive in', () => {
+    expect(diffSchedule(both({}, {}), planned, new Set(['a'])).remove).toEqual(['2'])
+    expect(diffSchedule(both({}, {}).reverse(), planned, new Set(['a'])).remove).toEqual(['2'])
+  })
+  it('keeps the one that was set by hand over an earlier one that was not', () => {
+    expect(diffSchedule(both({}, { locked: true }), planned, new Set(['a'])).remove).toEqual(['1'])
+  })
+  it('keeps the one that was taken, and never removes a taken one', () => {
+    expect(diffSchedule(both({}, { takenAt: 5 }), planned, new Set(['a'])).remove).toEqual(['1'])
+    expect(
+      diffSchedule(both({ takenAt: 4 }, { takenAt: 5 }), planned, new Set(['a'])).remove,
+    ).toEqual([])
+  })
+})
 describe('staleEntries', () => {
   const ren = member('a', 420, 930)
   it('finds entries that no longer fit after a late arrival or an early leave', () => {
