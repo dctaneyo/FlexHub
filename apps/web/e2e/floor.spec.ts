@@ -349,6 +349,15 @@ test('on a phone a name opens their day in a sheet, where the shift can be chang
   await tile(page, 'Ren').click()
   const sheet = page.getByRole('dialog', { name: 'Ren' })
   await expect(sheet.getByRole('group', { name: "Ren's day" })).toContainText('6a–2:30p')
+  // Every button in the sheet is a full-size tap target, not squeezed to its text.
+  const small = await sheet
+    .getByRole('button')
+    .evaluateAll((els) =>
+      els
+        .map((el) => ({ t: el.textContent?.trim(), h: el.getBoundingClientRect().height }))
+        .filter((b) => b.h > 0 && b.h < 47.5),
+    )
+  expect(small).toEqual([])
   await sheet.getByRole('button', { name: 'Change shift' }).click()
   // The first sheet gives way to the shift sheet, so there is only ever one.
   const shift = page.getByRole('dialog', { name: 'Shift for Ren' })

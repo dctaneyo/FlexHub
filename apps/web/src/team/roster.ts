@@ -138,6 +138,33 @@ export type MemberErrors = Partial<
   Record<'gridName' | 'employeeId' | 'startMin' | 'endMin' | 'arrivedMin' | 'leftMin', string>
 >
 
+/** What is wrong with a person's name and ID, if anything. The ID must be free for anyone else. */
+export function validatePerson(
+  form: Pick<MemberForm, 'gridName' | 'employeeId'>,
+  others: readonly NamedPerson[],
+): Pick<MemberErrors, 'gridName' | 'employeeId'> {
+  const errors: Pick<MemberErrors, 'gridName' | 'employeeId'> = {}
+  if (form.gridName.trim() === '') errors.gridName = 'Enter a name.'
+  const id = form.employeeId.trim()
+  if (id !== '' && !/^\d{4}$/.test(id)) errors.employeeId = 'The ID is 4 digits.'
+  else if (id !== '' && others.some((p) => p.employeeId === id))
+    errors.employeeId = 'Someone else already has that ID.'
+  return errors
+}
+/** Arriving must come before leaving, whichever of the grid hours or the actual ones apply. */
+export function validateHours(h: {
+  startMin: number
+  endMin: number
+  arrivedMin: number | null
+  leftMin: number | null
+}): Partial<Record<'arrivedMin' | 'leftMin', string>> {
+  const from = h.arrivedMin ?? h.startMin
+  const to = h.leftMin ?? h.endMin
+  if (to > from) return {}
+  return h.leftMin !== null
+    ? { leftMin: 'They must leave after they arrive.' }
+    : { arrivedMin: 'They must arrive before the shift ends.' }
+}
 /**
  * What is wrong with a form, if anything. `others` are the people other than the one being edited,
  * so an ID that already belongs to someone else is caught here rather than rejected by the server.

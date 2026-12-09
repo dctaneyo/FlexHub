@@ -85,6 +85,8 @@ export async function quickUpdate(
   patch: {
     callOut?: boolean
     training?: boolean
+    isTl?: boolean
+    sfs?: boolean
     arrivedMin?: number | null
     leftMin?: number | null
   },
@@ -94,6 +96,40 @@ export async function quickUpdate(
   await engine.update('dayTms', shiftId, patch)
 }
 
+/** Changes who a person is, on every day: their name, nickname, ID and where they usually work. */
+export async function savePerson(args: {
+  personId: string
+  gridName: string
+  preferredName: string
+  employeeId: string
+  homeCenter: string | null
+}): Promise<void> {
+  const engine = await openEngine()
+  if (!engine) throw new Error('This browser cannot store data on the device.')
+  await engine.update('people', args.personId, {
+    gridName: args.gridName.trim(),
+    preferredName: args.preferredName.trim() || null,
+    employeeId: args.employeeId.trim() || null,
+    homeCenter: toStored(args.homeCenter),
+    deletedAt: null,
+  })
+}
+/** Badges and who to take breaks and meals with, for one person on one day. */
+export async function saveToday(args: {
+  shiftId: string
+  badges: string
+  partnerId: string | null
+  members: readonly Pick<Member, 'id' | 'partnerId'>[]
+}): Promise<void> {
+  const engine = await openEngine()
+  if (!engine) throw new Error('This browser cannot store data on the device.')
+  await engine.update('dayTms', args.shiftId, { badges: parseBadges(args.badges) })
+  // The link is kept on both people, so it reads the same whichever one you open.
+  const current = new Map(args.members.map((m) => [m.id, m.partnerId]))
+  for (const [id, partnerId] of relink(args.shiftId, args.partnerId, current)) {
+    if ((current.get(id) ?? null) !== partnerId) await engine.update('dayTms', id, { partnerId })
+  }
+}
 /** Marks team members as on the SFS team for their day, or not. Each day is chosen on its own. */
 export async function setSfs(shiftIds: readonly string[], sfs: boolean): Promise<void> {
   const engine = await openEngine()

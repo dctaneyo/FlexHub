@@ -38,10 +38,19 @@ async function secondDevice(browser: Browser) {
 async function addMember(page: Page, name: string, goesBy?: string) {
   await page.getByRole('button', { name: 'Add TM' }).click()
   await page.getByLabel('Name', { exact: true }).fill(name)
-  if (goesBy) await page.getByLabel('Goes by (optional)').fill(goesBy)
   await page.getByRole('button', { name: 'Starts' }).click()
   await page.getByRole('button', { name: 'Set time' }).click()
   await page.getByRole('button', { name: 'Add to day' }).click()
+  if (goesBy) {
+    // A nickname is about the person, so it is set from Edit person once they are on the day.
+    await page
+      .getByRole('button')
+      .filter({ hasText: new RegExp(`^${name.split(', ')[1]}`) })
+      .click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Edit person' }).click()
+    await page.getByLabel('Goes by (optional)').fill(goesBy)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+  }
 }
 /** Scans measure contrast on the resting state, so wait for entry animations to end. */
 async function scan(page: Page) {
@@ -74,12 +83,36 @@ test('adds team members, keeps them after a reload, and tells apart two with the
 test('checks the form before saving', async ({ page }) => {
   await page.goto('/team')
   await page.getByRole('button', { name: 'Add TM' }).click()
-  await page.getByLabel('Employee ID (optional)').fill('12')
   await page.getByRole('button', { name: 'Add to day' }).click()
   await expect(page.getByText('Enter a name.')).toBeVisible()
-  await expect(page.getByText('The ID is 4 digits.')).toBeVisible()
   await expect(page.getByText('Choose a start time.')).toBeVisible()
   expect(await scan(page)).toEqual([])
+})
+test('a person is edited apart from their shift, and the ID is checked', async ({ page }) => {
+  await page.goto('/team')
+  await addMember(page, 'Cruz, Dee')
+  await row(page, 'Dee').click()
+  const panel = page.getByRole('dialog', { name: 'Dee' })
+  const small = await panel
+    .getByRole('button')
+    .evaluateAll((els) =>
+      els
+        .map((el) => ({ t: el.textContent?.trim(), h: el.getBoundingClientRect().height }))
+        .filter((b) => b.h > 0 && b.h < 47.5),
+    )
+  expect(small).toEqual([])
+  await panel.getByRole('button', { name: 'Edit person' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Edit Dee' })
+  await sheet.getByLabel('Employee ID (optional)').fill('12')
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(sheet.getByText('The ID is 4 digits.')).toBeVisible()
+  await sheet.getByLabel('Goes by (optional)').fill('Dede')
+  await sheet.getByLabel('Employee ID (optional)').fill('')
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(row(page, 'Dede')).toBeVisible()
+  // Undo puts the name back.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(row(page, /^Dee/)).toBeVisible()
 })
 
 test('a change on one device appears on another straight away, including edits and undo', async ({
@@ -92,9 +125,10 @@ test('a change on one device appears on another straight away, including edits a
   await expect(row(other.page, 'Kimmy')).toBeVisible()
 
   await row(other.page, 'Kimmy').click()
-  await other.page.getByRole('switch', { name: 'Called out' }).click()
-  await other.page.getByRole('button', { name: 'Save' }).click()
+  // A switch does its job when it is flipped: there is no Save.
+  await other.page.getByRole('dialog').getByRole('switch', { name: 'Called out' }).click()
   await expect(row(page, 'Kimmy')).toContainText('Called out')
+  await other.page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
 
   await row(page, 'Kimmy').click()
   await page.getByRole('button', { name: 'Remove from day' }).click()

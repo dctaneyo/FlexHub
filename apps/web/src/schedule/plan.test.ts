@@ -133,3 +133,32 @@ describe('another work center', () => {
     expect(diff.create).toEqual([])
   })
 })
+
+describe('moving someone between work centers', () => {
+  const ren = member('ren', h(6), h(14.5))
+  const mine = [entry('rb', 'ren', 'break', h(8)), entry('rm', 'ren', 'meal', h(10))]
+  it('takes their untaken break and meal off the schedule when they go to another center', () => {
+    const moved = { ...ren, workCenter: 'Market' }
+    const lines = shiftPreview({
+      date,
+      member: moved,
+      members: [moved],
+      entries: mine,
+      spikes: [],
+      now,
+    })
+    expect(lines).toEqual(['Break 8:00a is no longer needed', 'Meal 10:00a is no longer needed'])
+  })
+  it('plans a break and meal for someone who comes into Fulfillment', () => {
+    const lines = shiftPreview({
+      date,
+      member: ren,
+      members: [ren],
+      entries: [],
+      spikes: [],
+      now: new Date(2031, 0, 5, 5, 0).getTime(),
+    })
+    expect(lines.map((l) => l.split(' ')[0])).toEqual(['Break', 'Meal'])
+    expect(lines.every((l) => l.includes('added'))).toBe(true)
+  })
+})

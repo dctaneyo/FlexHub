@@ -47,10 +47,8 @@ test('someone from another work center is not scheduled, and is remembered for t
   await page.getByRole('searchbox', { name: 'Search Someone from an earlier day' }).fill('Kimura')
   await page.getByRole('option', { name: 'Kimura, Pua' }).click()
   await expect(page.getByRole('button', { name: /^Works in today/ })).toContainText('Market')
-  await expect(page.getByRole('button', { name: /^Usually works in/ })).toContainText('Market')
   // A pickup: Fulfillment for the day, and the usual center stays Market.
   await pick(page, 'Works in today', 'Fulfillment')
-  await expect(page.getByRole('button', { name: /^Usually works in/ })).toContainText('Market')
   await page.getByRole('button', { name: 'Starts' }).click()
   await page.getByRole('button', { name: 'Set time' }).click()
   await page.getByRole('button', { name: 'Add to day' }).click()

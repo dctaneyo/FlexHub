@@ -76,7 +76,7 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   const teamBox = await teamPanel.boundingBox()
   expect(Math.round((teamBox?.y ?? 0) + (teamBox?.height ?? 0))).toBe(page.viewportSize()?.height)
   await page.getByRole('button', { name: /^Ren$/ }).click()
-  await expect(teamPanel.getByRole('button', { name: 'Edit shift' })).toBeVisible()
+  await expect(teamPanel.getByRole('button', { name: 'Change shift' })).toBeVisible()
   await noSidewaysScroll(page)
 
   // Schedule: the controls across the top, and the timeline using the whole width below them.

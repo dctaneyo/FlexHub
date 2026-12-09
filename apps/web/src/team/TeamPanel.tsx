@@ -1,9 +1,14 @@
+import type { Rules } from '@flexhub/shared'
 import { Button } from '../design/Button'
+import { Icon } from '../design/Icon'
+import { Pill } from '../design/Pill'
+import { Switch } from '../design/Switch'
 import { Text } from '../design/Text'
-import { formatTime } from '../design/time'
-import type { EntryRow } from '../schedule/model'
+import { formatRange, formatTime } from '../design/time'
+import { type EntryRow, needs } from '../schedule/model'
+import { centerName, isOwned } from './centers'
 import { MemberTags } from './MemberTags'
-import { type QuickAction, quickActions } from './quick'
+import { type QuickAction, quickActions, TODAY_FLAGS, type TodayFlag } from './quick'
 import { type Member, working } from './roster'
 export interface TeamPanelProps {
   member: Member | null
@@ -13,13 +18,23 @@ export interface TeamPanelProps {
   entries: readonly EntryRow[]
   away: ReadonlyMap<string, 'break' | 'meal'>
   nowMin: number | null
-  onEdit: (member: Member) => void
+  rules: Rules
+  /** Whether their shift, break and meal can be changed here. */
+  onChangeShift: (member: Member) => void
+  onChangeEntry: (member: Member, kind: 'break' | 'meal', entry: EntryRow | null) => void
+  /** Who to take breaks and meals with, and badges. */
+  onToday: (member: Member) => void
+  /** Name, nickname, ID and where they usually work. */
+  onPerson: (member: Member) => void
+  onToggle: (member: Member, flag: TodayFlag, on: boolean) => void
   onProfile: (member: Member) => void
   onQuick: (member: Member, action: QuickAction) => void
   onRemove: (member: Member) => void
   onSfs: (members: readonly Member[], on: boolean) => void
   onRemoveMany: (members: readonly Member[]) => void
   onClearTicks: () => void
+  /** Without the heading and the name on top, for a sheet that already has it as its title. */
+  bare?: boolean
 }
 /** Beside the table: the person picked, with what can be done, or what can be done to those ticked. */
 export function TeamPanel(props: TeamPanelProps) {
@@ -63,57 +78,141 @@ export function TeamPanel(props: TeamPanelProps) {
       </section>
     )
   const hours = working(member)
-  const mine = props.entries
-    .filter((e) => e.shiftId === member.id)
-    .sort((a, b) => a.startMin - b.startMin)
+  const need = needs(member, props.rules)
   const partner = props.all.find((o) => o.id === member.partnerId)?.name
+  // Only the two quick actions that are about the hours: the rest are the switches below.
+  const timeActions = quickActions(member, props.nowMin).filter(
+    (a) => a.id === 'arrived' || a.id === 'early-out',
+  )
   return (
     <section className="fx-panel__section fx-selected" aria-label={`${member.name}, details`}>
-      <Text as="h2" variant="caption" className="fx-panel__title">
-        Selected
-      </Text>
-      <div className="fx-selected__head">
-        <Text as="p" variant="title2" className="fx-selected__name">
-          {member.name}
+      {props.bare ? null : (
+        <Text as="h2" variant="caption" className="fx-panel__title">
+          Selected
         </Text>
+      )}
+      <div className="fx-selected__head">
+        {props.bare ? null : (
+          <Text as="p" variant="title2" className="fx-selected__name">
+            {member.name}
+          </Text>
+        )}
         <Text tone="graphite" data>
-          {formatTime(hours.startMin)} to {formatTime(hours.endMin)}
-          {member.employeeId ? ` · ID ${member.employeeId}` : ''}
+          {member.employeeId ? `ID ${member.employeeId}` : 'No ID'}
           {partner ? ` · with ${partner}` : ''}
         </Text>
       </div>
       <span className="fx-roster__tags fx-table__tags">
         <MemberTags member={member} away={props.away.get(member.id)} nowMin={props.nowMin} />
       </span>
-      {mine.length > 0 ? (
-        <div role="group" aria-label={`${member.name}'s breaks and meals`} className="fx-facts">
-          {mine.map((e) => (
-            <span
-              key={e.id}
-              className="fx-fact"
-              data-done={e.takenAt !== null || e.skippedAt != null ? 'true' : undefined}
-            >
-              <span className="fx-fact__label">{e.kind === 'break' ? 'Break' : 'Meal'}</span>
-              <span className="fx-fact__time">
-                {formatTime(e.startMin)}
-                {e.takenAt !== null ? <span className="fx-visually-hidden">taken</span> : null}
-              </span>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      <div className="fx-actions">
-        <Button variant="primary" onClick={() => props.onEdit(member)}>
-          Edit shift
-        </Button>
-        {quickActions(member, props.nowMin).map((a) => (
-          <Button key={a.id} variant="secondary" onClick={() => props.onQuick(member, a)}>
-            {a.label}
+      <div role="group" aria-label={`${member.name}'s day`} className="fx-rows">
+        <div className="fx-row">
+          <span className="fx-row__label">Shift</span>
+          <span className="fx-row__value">
+            {formatRange(hours.startMin, hours.endMin)}
+            {isOwned(member.workCenter) ? '' : ` · ${centerName(member.workCenter)}`}
+          </span>
+          <Button
+            variant="quiet"
+            aria-label="Change shift"
+            onClick={() => props.onChangeShift(member)}
+          >
+            Change
           </Button>
+        </div>
+        {(['break', 'meal'] as const).map((kind) => {
+          const entry = props.entries.find((e) => e.shiftId === member.id && e.kind === kind)
+          const word = kind === 'break' ? 'Break' : 'Meal'
+          const done = entry
+            ? entry.takenAt !== null || (kind === 'break' && entry.skippedAt != null)
+            : false
+          // Someone who needs nothing has no row to change; one who needs it and has none can add it.
+          if (!entry && !need[kind])
+            return (
+              <div key={kind} className="fx-row" data-state="none">
+                <span className="fx-row__label">
+                  <Pill kind={kind} state="none">
+                    {word}
+                  </Pill>
+                </span>
+                <span className="fx-row__value">---</span>
+              </div>
+            )
+          return (
+            <div
+              key={kind}
+              className="fx-row"
+              data-state={done ? 'taken' : entry ? 'coming' : 'add'}
+            >
+              <span className="fx-row__label">
+                <Pill kind={kind} state={done ? 'taken' : entry ? 'coming' : 'add'}>
+                  {word}
+                </Pill>
+              </span>
+              <span className="fx-row__value">
+                {entry ? formatTime(entry.startMin) : 'Not planned'}
+                {done ? (
+                  <>
+                    <Icon name="check" size="sm" />
+                    <span className="fx-visually-hidden">done</span>
+                  </>
+                ) : null}
+              </span>
+              <Button
+                variant="quiet"
+                aria-label={`${entry ? 'Change' : 'Add'} ${kind}`}
+                onClick={() => props.onChangeEntry(member, kind, entry ?? null)}
+              >
+                {entry ? 'Change' : 'Add'}
+              </Button>
+            </div>
+          )
+        })}
+      </div>
+      <div role="group" aria-label="Today" className="fx-today">
+        <Text as="h3" variant="caption" className="fx-panel__title">
+          Today
+        </Text>
+        {TODAY_FLAGS.map(({ flag, label }) => (
+          <Switch
+            key={flag}
+            label={label}
+            checked={member[flag]}
+            onChange={(on) => props.onToggle(member, flag, on)}
+          />
         ))}
-        <Button variant="quiet" onClick={() => props.onProfile(member)}>
-          Open profile
-        </Button>
+        <div className="fx-row fx-row--two">
+          <span>Partner and badges</span>
+          <Button
+            variant="quiet"
+            aria-label="Edit partner and badges"
+            onClick={() => props.onToday(member)}
+          >
+            Edit
+          </Button>
+        </div>
+      </div>
+      <div className="fx-actions">
+        {timeActions.length > 0 ? (
+          <div className="fx-actions__pair">
+            {timeActions.map((a) => (
+              <Button key={a.id} variant="secondary" onClick={() => props.onQuick(member, a)}>
+                {a.label}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+        <Text as="h3" variant="caption" className="fx-panel__title">
+          Person
+        </Text>
+        <div className="fx-actions__pair">
+          <Button variant="secondary" onClick={() => props.onPerson(member)}>
+            Edit person
+          </Button>
+          <Button variant="secondary" onClick={() => props.onProfile(member)}>
+            Open profile
+          </Button>
+        </div>
         <Button variant="quiet" onClick={() => props.onRemove(member)}>
           Remove from day
         </Button>

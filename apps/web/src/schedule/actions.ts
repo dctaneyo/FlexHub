@@ -1,6 +1,7 @@
 import { DEFAULT_RULES, type PlannedEntry, type Rules, stableUuid, uuidv7 } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
 import { dayIdFor } from '../team/actions'
+import { toStored } from '../team/centers'
 import type { Member } from '../team/roster'
 import { type EntryRow, entriesFor, plannedAt, type SpikeRow } from './model'
 import { planDay } from './plan'
@@ -252,8 +253,9 @@ export async function saveEntryEdit(args: {
 }
 /**
  * Changes someone's hours and moves their untaken break and meal to fit, in one step, leaving
- * everyone else's alone. The hours they had are replaced rather than added to, so an arrival or
- * leave time set earlier does not quietly outvote the new ones. Returns how to put it all back.
+ * everyone else's alone. The arrival and leave times are set along with the grid hours, so what the
+ * sheet showed is what is saved. Moving them into or out of Fulfillment adds or removes their break
+ * and meal the same way. Returns how to put it all back.
  */
 export async function changeShift(args: {
   date: string
@@ -261,6 +263,11 @@ export async function changeShift(args: {
   members: readonly Member[]
   startMin: number
   endMin: number
+  /** When they actually arrived and leave, if that differs from the grid. Null for as scheduled. */
+  arrivedMin: number | null
+  leftMin: number | null
+  /** The work center they work in today. Null is Fulfillment. */
+  workCenter: string | null
   spikes: readonly SpikeRow[]
   rules?: Rules
   now?: number
@@ -273,19 +280,23 @@ export async function changeShift(args: {
       endMin: args.member.endMin,
       arrivedMin: args.member.arrivedMin,
       leftMin: args.member.leftMin,
+      workCenter: toStored(args.member.workCenter),
     }
+    const workCenter = toStored(args.workCenter)
     await e.update('dayTms', args.member.id, {
       startMin: args.startMin,
       endMin: args.endMin,
-      arrivedMin: null,
-      leftMin: null,
+      arrivedMin: args.arrivedMin,
+      leftMin: args.leftMin,
+      workCenter,
     })
     const changed = {
       ...args.member,
       startMin: args.startMin,
       endMin: args.endMin,
-      arrivedMin: null,
-      leftMin: null,
+      arrivedMin: args.arrivedMin,
+      leftMin: args.leftMin,
+      workCenter,
     }
     const members = args.members.map((m) => (m.id === args.member.id ? changed : m))
     const entries = entriesFor(dayId, await e.rows('scheduleEntries'))

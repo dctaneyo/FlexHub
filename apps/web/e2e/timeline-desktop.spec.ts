@@ -237,8 +237,8 @@ test('the team is a table you can search, and on a wide screen tick, pick and ch
   await panel.getByRole('button', { name: 'Clear selection' }).click()
   // Picking one shows their day and what can be done.
   // Tia was picked by the row click above, and is still the one shown.
-  await expect(panel.getByRole('button', { name: 'Called out' })).toBeVisible()
-  await panel.getByRole('button', { name: 'Called out' }).click()
+  await expect(panel.getByRole('switch', { name: 'Called out' })).toBeVisible()
+  await panel.getByRole('switch', { name: 'Called out' }).click()
   await expect(page.getByRole('row').filter({ hasText: 'Tia' })).toContainText('Called out')
 })
 
@@ -287,7 +287,7 @@ test('a profile opens in a sheet over the team, and Notes keep an editor open be
   // Open profile: a sheet over the table, not a page of its own.
   if (tablet) {
     await page.getByRole('button', { name: /^Ren$/ }).click()
-    await page.getByRole('button', { name: 'History and notes' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Open profile' }).click()
   } else {
     await page.getByRole('button', { name: /^Ren$/ }).click()
     await page

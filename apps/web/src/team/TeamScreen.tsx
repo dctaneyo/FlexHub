@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { sameName } from '../batches/quickAdd'
 import { minutesIntoDay } from '../batches/timer'
 import { Button } from '../design/Button'
 import { ConfirmDialog } from '../design/ConfirmDialog'
@@ -14,25 +15,38 @@ import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
 import { PersonProfile } from '../person/PersonScreen'
 import { awayNow } from '../schedule/due'
-import { entriesFor } from '../schedule/model'
+import { entriesFor, spikesFor } from '../schedule/model'
+import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import { useClock } from '../useClock'
-import { applyImport, removeMember, restoreMember, saveMember, setSfs } from './actions'
+import {
+  applyImport,
+  removeMember,
+  restoreMember,
+  saveMember,
+  savePerson,
+  saveToday,
+  setSfs,
+} from './actions'
+import { toStored } from './centers'
 import { clearDay, type DayClear, describeClear, inspectDay, restoreDay } from './clearDay'
 import { importAvailable } from './import/api'
 import { ImportSheet } from './import/ImportSheet'
 import { MemberSheet } from './MemberSheet'
 import { MemberTags } from './MemberTags'
-import { quickActions } from './quick'
+import { PersonSheet } from './PersonSheet'
+import { quickActions, todayToggle } from './quick'
 import { type Member, summary } from './roster'
 import { SfsSheet } from './SfsSheet'
 import { TeamPanel } from './TeamPanel'
 import { arrange, type SortKey, type TableSort, TeamTable } from './TeamTable'
+import { TodaySheet } from './TodaySheet'
 import { useDayRoster } from './useDayRoster'
 import { useQuickRun } from './useQuickRun'
+import { useShiftEdits } from './useShiftEdits'
 import './team.css'
 
 /** The people working on one day. Add, change or remove anyone at any time. */
@@ -42,8 +56,14 @@ export function TeamScreen() {
   const runQuick = useQuickRun(date, dayId, members)
   const minutesNowOrNull = () => (date === todayIso() ? minutesIntoDay(date, Date.now()) : null)
   const entryRows = useRows('scheduleEntries')
+  const spikeRows = useRows('spikes')
+  const { settings } = useSettings()
   const now = useClock(30_000)
-  const [editing, setEditing] = useState<Member | 'new' | null>(null)
+  const [adding, setAdding] = useState(false)
+  // Off a wide screen, the person picked is in a sheet, since there is no panel to hold them.
+  const [sheetId, setSheetId] = useState<string | null>(null)
+  const [personEdit, setPersonEdit] = useState<Member | null>(null)
+  const [todayFor, setTodayFor] = useState<Member | null>(null)
   const [importing, setImporting] = useState(false)
   const [picking, setPicking] = useState(false)
   const [clearing, setClearing] = useState<DayClear | null>(null)
@@ -81,6 +101,14 @@ export function TeamScreen() {
   const dayEntries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
   const onDay = useMemo(() => new Set(members.map((m) => m.personId)), [members])
   const isToday = date === todayIso()
+  const spikes = useMemo(() => spikesFor(dayId, spikeRows.rows), [dayId, spikeRows.rows])
+  const edits = useShiftEdits({
+    date,
+    members,
+    entries: dayEntries,
+    spikes,
+    minutesNow: isToday ? minutesIntoDay(date, Date.now()) : null,
+  })
 
   /** Starts the day over: everything on it goes, and Undo brings it all back. */
   const confirmClear = async () => {
@@ -97,7 +125,7 @@ export function TeamScreen() {
     })
   }
   const remove = async (member: Member) => {
-    setEditing(null)
+    setSheetId(null)
     await removeMember(member.id)
     toast({
       message: `Removed ${member.name}`,
@@ -107,6 +135,7 @@ export function TeamScreen() {
   }
 
   const openProfile = (personId: string) => {
+    setSheetId(null)
     if (table) setProfileId(personId)
     else navigate(`/team/${personId}`)
   }
@@ -135,6 +164,52 @@ export function TeamScreen() {
     }))
   const sortBy = (key: SortKey) =>
     setSort((cur) => (cur.key === key ? { key, dir: cur.dir === 1 ? -1 : 1 } : { key, dir: 1 }))
+  /** The person picked, with their day and everything that can be done: in the panel or a sheet. */
+  const panelFor = (m: Member | null, bare = false) => (
+    <TeamPanel
+      member={m}
+      checked={ticked}
+      all={members}
+      entries={dayEntries}
+      away={awayById}
+      nowMin={minutesNowOrNull()}
+      rules={settings.rules}
+      bare={bare}
+      onChangeShift={(x) => {
+        setSheetId(null)
+        edits.changeShift(x)
+      }}
+      onChangeEntry={(x, kind, entry) => {
+        setSheetId(null)
+        edits.changeEntry(x, kind, entry)
+      }}
+      onToday={(x) => {
+        setSheetId(null)
+        setTodayFor(x)
+      }}
+      onPerson={(x) => {
+        setSheetId(null)
+        setPersonEdit(x)
+      }}
+      onToggle={(x, flag, on) => void runQuick(x, todayToggle(x, flag, on))}
+      onProfile={(x) => openProfile(x.personId)}
+      onQuick={(x, a) => {
+        // The time is read when you tap, not when the screen was last drawn.
+        const fresh = quickActions(x, minutesNowOrNull()).find((q) => q.id === a.id) ?? a
+        void runQuick(x, fresh)
+      }}
+      onRemove={(x) => void remove(x)}
+      onSfs={(list, on) => {
+        void setSfs(
+          list.map((x) => x.id),
+          on,
+        )
+        toast({ message: `${list.length} ${on ? 'put on' : 'taken off'} SFS` })
+      }}
+      onRemoveMany={(list) => void removeMany(list)}
+      onClearTicks={() => setChecked(new Set())}
+    />
+  )
   return (
     <div className={cx('fx-team', split && 'fx-team--split')}>
       <div className="fx-team__main">
@@ -156,7 +231,7 @@ export function TeamScreen() {
                 <Button
                   variant={canImport === false ? 'primary' : 'secondary'}
                   icon="plus"
-                  onClick={() => setEditing('new')}
+                  onClick={() => setAdding(true)}
                 >
                   Add TM
                 </Button>
@@ -190,7 +265,7 @@ export function TeamScreen() {
                 <Button
                   variant={canImport === false ? 'primary' : 'secondary'}
                   icon="plus"
-                  onClick={() => setEditing('new')}
+                  onClick={() => setAdding(true)}
                 >
                   Add TM
                 </Button>
@@ -227,7 +302,7 @@ export function TeamScreen() {
                   sort={sort}
                   onSort={sortBy}
                   onPick={(m) =>
-                    wide ? setSelectedId((cur) => (cur === m.id ? null : m.id)) : setEditing(m)
+                    wide ? setSelectedId((cur) => (cur === m.id ? null : m.id)) : setSheetId(m.id)
                   }
                   onCheck={(id, on) =>
                     setChecked((cur) => {
@@ -249,7 +324,7 @@ export function TeamScreen() {
                       type="button"
                       className="fx-roster__row"
                       data-called-out={m.callOut || undefined}
-                      onClick={() => setEditing(m)}
+                      onClick={() => setSheetId(m.id)}
                     >
                       <span className="fx-roster__who">
                         <Text as="strong" variant="lead">
@@ -294,27 +369,7 @@ export function TeamScreen() {
       </div>
       {split ? (
         <aside className="fx-team__panel" aria-label="Team details">
-          <TeamPanel
-            member={picked}
-            checked={ticked}
-            all={members}
-            entries={dayEntries}
-            away={awayById}
-            nowMin={minutesNowOrNull()}
-            onEdit={setEditing}
-            onProfile={(m) => openProfile(m.personId)}
-            onQuick={(m, a) => void runQuick(m, a)}
-            onRemove={(m) => void remove(m)}
-            onSfs={(list, on) => {
-              void setSfs(
-                list.map((m) => m.id),
-                on,
-              )
-              toast({ message: `${list.length} ${on ? 'put on' : 'taken off'} SFS` })
-            }}
-            onRemoveMany={(list) => void removeMany(list)}
-            onClearTicks={() => setChecked(new Set())}
-          />
+          {panelFor(picked)}
         </aside>
       ) : null}
       {profileId ? (
@@ -371,31 +426,81 @@ export function TeamScreen() {
         />
       ) : null}
 
-      {editing ? (
+      {adding ? (
         <MemberSheet
-          key={editing === 'new' ? 'new' : editing.id}
-          member={editing === 'new' ? null : editing}
           people={known}
           onDay={onDay}
-          partnerOptions={members
-            .filter((o) => (editing === 'new' || o.id !== editing.id) && !o.isTl && !o.callOut)
-            .map((o) => ({ id: o.id, label: o.name }))}
-          onProfile={() => {
-            if (editing === 'new') return
-            const personId = editing.personId
-            setEditing(null)
-            openProfile(personId)
-          }}
-          nowMin={date === todayIso() ? minutesIntoDay(date, Date.now()) : null}
-          onClose={() => setEditing(null)}
-          onRemove={() => editing !== 'new' && void remove(editing)}
+          onClose={() => setAdding(false)}
           onSave={(form, personId) => {
-            const memberId = editing === 'new' ? undefined : editing.id
-            setEditing(null)
-            void saveMember({ date, form, memberId, personId, knownPeople: known, members })
+            setAdding(false)
+            // Typing the name of someone known adds that person, not a second copy of them.
+            const same = personId ? undefined : sameName(form.gridName, known, onDay)
+            void saveMember({
+              date,
+              form: same ? { ...form, homeCenter: toStored(same.homeCenter) } : form,
+              personId: personId ?? same?.id,
+              knownPeople: known,
+              members,
+            })
           }}
         />
       ) : null}
+      <Sheet
+        open={sheetId !== null && !wide && members.some((m) => m.id === sheetId)}
+        title={members.find((m) => m.id === sheetId)?.name ?? ''}
+        onClose={() => setSheetId(null)}
+      >
+        {panelFor(members.find((m) => m.id === sheetId) ?? null, true)}
+      </Sheet>
+      {personEdit ? (
+        <PersonSheet
+          key={personEdit.personId}
+          title={`Edit ${personEdit.name}`}
+          initial={{
+            gridName: personEdit.gridName,
+            preferredName: personEdit.preferredName,
+            employeeId: personEdit.employeeId,
+            homeCenter: personEdit.homeCenter ?? null,
+          }}
+          others={known.filter((p) => p.id !== personEdit.personId)}
+          onClose={() => setPersonEdit(null)}
+          onSave={(form) => {
+            const was = personEdit
+            setPersonEdit(null)
+            void savePerson({ personId: was.personId, ...form })
+            toast({
+              message: `Saved ${was.name}`,
+              actionLabel: 'Undo',
+              onAction: () =>
+                void savePerson({
+                  personId: was.personId,
+                  gridName: was.gridName,
+                  preferredName: was.preferredName,
+                  employeeId: was.employeeId,
+                  homeCenter: was.homeCenter ?? null,
+                }),
+            })
+          }}
+        />
+      ) : null}
+      {todayFor ? (
+        <TodaySheet
+          key={todayFor.id}
+          title={`${todayFor.name} today`}
+          badges={todayFor.badges.join(', ')}
+          partnerId={todayFor.partnerId}
+          partnerOptions={members
+            .filter((o) => o.id !== todayFor.id && !o.isTl && !o.callOut)
+            .map((o) => ({ id: o.id, label: o.name }))}
+          onClose={() => setTodayFor(null)}
+          onSave={(badges, partnerId) => {
+            const who = todayFor
+            setTodayFor(null)
+            void saveToday({ shiftId: who.id, badges, partnerId, members })
+          }}
+        />
+      ) : null}
+      {edits.sheets}
     </div>
   )
 }

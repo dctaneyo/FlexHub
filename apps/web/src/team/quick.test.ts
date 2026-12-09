@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quickActions } from './quick'
+import { quickActions, todayToggle } from './quick'
 import type { Member } from './roster'
 
 const member = (extra: Partial<Member> = {}): Member => ({
@@ -55,5 +55,21 @@ describe('quickActions', () => {
       destructive: true,
       affectsSchedule: true,
     })
+  })
+})
+
+describe('todayToggle', () => {
+  const m = { name: 'Ren', callOut: false } as never
+  it('says what was done, and whether the schedule may need to follow', () => {
+    expect(todayToggle(m, 'callOut', true)).toMatchObject({
+      patch: { callOut: true },
+      message: 'Ren called out',
+      affectsSchedule: true,
+    })
+    expect(todayToggle(m, 'isTl', false)).toMatchObject({
+      patch: { isTl: false },
+      message: 'Ren is not team lead today',
+    })
+    expect(todayToggle(m, 'sfs', true).affectsSchedule).toBe(false)
   })
 })

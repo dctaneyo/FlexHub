@@ -3,11 +3,13 @@ import { type Member, working } from './roster'
 export interface QuickPatch {
   callOut?: boolean
   training?: boolean
+  isTl?: boolean
+  sfs?: boolean
   arrivedMin?: number | null
   leftMin?: number | null
 }
 export interface QuickAction {
-  id: 'call-out' | 'back-in' | 'arrived' | 'early-out' | 'training-on' | 'training-off'
+  id: 'call-out' | 'back-in' | 'arrived' | 'early-out' | 'training-on' | 'training-off' | 'toggle'
   label: string
   patch: QuickPatch
   /** What to say after it is done. */
@@ -80,4 +82,29 @@ export function quickActions(m: Member, nowMin: number | null): QuickAction[] {
           },
     )
   return out
+}
+/** The four things that are so or not so for a person today, each a switch on their panel. */
+export type TodayFlag = 'callOut' | 'isTl' | 'sfs' | 'training'
+export const TODAY_FLAGS: ReadonlyArray<{ flag: TodayFlag; label: string }> = [
+  { flag: 'callOut', label: 'Called out' },
+  { flag: 'isTl', label: 'Team lead' },
+  { flag: 'sfs', label: 'On the SFS team' },
+  { flag: 'training', label: 'In Workday training' },
+]
+/** Turning one of those on or off, as an action that can be run and undone like the others. */
+export function todayToggle(m: Member, flag: TodayFlag, on: boolean): QuickAction {
+  const said: Record<TodayFlag, [string, string]> = {
+    callOut: [`${m.name} called out`, `${m.name} is back in`],
+    isTl: [`${m.name} is team lead today`, `${m.name} is not team lead today`],
+    sfs: [`${m.name} is on SFS`, `${m.name} is off SFS`],
+    training: [`${m.name} is in training`, `${m.name} is out of training`],
+  }
+  return {
+    id: 'toggle',
+    label: TODAY_FLAGS.find((f) => f.flag === flag)?.label ?? flag,
+    patch: { [flag]: on },
+    message: said[flag][on ? 0 : 1],
+    // SFS only changes who may overlap whom, which the next rebuild picks up.
+    affectsSchedule: flag !== 'sfs',
+  }
 }

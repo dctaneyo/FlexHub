@@ -5,29 +5,17 @@ import { Menu } from '../design/Menu'
 import { Sheet } from '../design/Sheet'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
-import { formatRange } from '../design/time'
 import {
   addMeal,
-  changeShift,
   markNotReturned,
   markNotTaken,
   markReturned,
   markTaken,
   markTakenEarlier,
   removeEntry,
-  restoreEntry,
-  saveEntryEdit,
 } from '../schedule/actions'
 import { useCarriedCrew } from '../schedule/carried'
-import { EntrySheet, type EntryTarget } from '../schedule/EntrySheet'
-import {
-  defaultStart,
-  type EntryRow,
-  entriesFor,
-  needs as needsOf,
-  plannedAt,
-  spikesFor,
-} from '../schedule/model'
+import { entriesFor, needs as needsOf, plannedAt, spikesFor } from '../schedule/model'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
@@ -39,6 +27,7 @@ import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
 import { type Member, working } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
 import { useQuickRun } from '../team/useQuickRun'
+import { useShiftEdits } from '../team/useShiftEdits'
 import { useWakeLock } from '../useWakeLock'
 import {
   discardBatch,
@@ -61,7 +50,6 @@ import { buildLog } from './log'
 import { type NeedItem, needsYou } from './needs'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
-import { ShiftSheet } from './ShiftSheet'
 import { tileView } from './tileView'
 import {
   type Batch,
@@ -119,8 +107,6 @@ export function FloorScreen() {
   // A phone shows the picked person in a sheet; a wide screen in a panel with a tab for them.
   const [sheetId, setSheetId] = useState<string | null>(null)
   const [panelTab, setPanelTab] = useState<'needs' | 'person'>('needs')
-  const [shiftFor, setShiftFor] = useState<Member | null>(null)
-  const [entryEdit, setEntryEdit] = useState<EntryTarget | null>(null)
   const rows = useRows('batchEvents')
   const entryRows = useRows('scheduleEntries')
   const spikeRows = useRows('spikes')
@@ -438,31 +424,13 @@ export function FloorScreen() {
       discard: wrap(base.discard),
     }
   }
-  const openEntry = (member: Member, kind: 'break' | 'meal', entry: EntryRow | null) =>
-    setEntryEdit({
-      entry: entry ?? undefined,
-      member,
-      kind,
-      startMin: entry?.startMin ?? defaultStart(member, kind, settings.rules),
-    })
-  const saveShift = async (member: Member, startMin: number, endMin: number, moves: string[]) => {
-    setShiftFor(null)
-    const { undo } = await changeShift({
-      date,
-      member,
-      members: dayMembers,
-      startMin,
-      endMin,
-      spikes,
-      rules: settings.rules,
-    })
-    toast({
-      message: `${member.name} now ${formatRange(startMin, endMin)}${moves.length > 0 ? `. ${moves.join(', ')}` : ''}`,
-      duration: 6000,
-      actionLabel: 'Undo',
-      onAction: () => void undo(),
-    })
-  }
+  const edits = useShiftEdits({
+    date,
+    members: dayMembers,
+    entries,
+    spikes,
+    minutesNow: isToday ? minutesIntoDay(date, now) : null,
+  })
   /** Their day and what can be done for them: the same in a panel, under the grid, and in a sheet. */
   const panelFor = (m: Member, opts: { compact?: boolean; sheet?: boolean }) => {
     const info = infoById.get(m.id)
@@ -480,11 +448,11 @@ export function FloorScreen() {
         editable={mine}
         onChangeShift={() => {
           setSheetId(null)
-          setShiftFor(m)
+          edits.changeShift(m)
         }}
         onChangeEntry={(kind, entry) => {
           setSheetId(null)
-          openEntry(m, kind, entry)
+          edits.changeEntry(m, kind, entry)
         }}
         compact={opts.compact}
         bare={opts.sheet}
@@ -642,53 +610,7 @@ export function FloorScreen() {
         >
           {sheetMember ? panelFor(sheetMember, { sheet: true }) : null}
         </Sheet>
-        {shiftFor ? (
-          <ShiftSheet
-            key={shiftFor.id}
-            member={shiftFor}
-            members={dayMembers}
-            entries={entries}
-            spikes={spikes}
-            rules={settings.rules}
-            date={date}
-            onClose={() => setShiftFor(null)}
-            onSave={(startMin, endMin, moves) => void saveShift(shiftFor, startMin, endMin, moves)}
-          />
-        ) : null}
-        {entryEdit ? (
-          <EntrySheet
-            key={entryEdit.entry?.id ?? `${entryEdit.member.id}-${entryEdit.kind}`}
-            target={entryEdit}
-            spikes={spikes}
-            rules={settings.rules}
-            siblings={entries.filter((e) => e.shiftId === entryEdit.member.id)}
-            onClose={() => setEntryEdit(null)}
-            onRemove={() => {
-              const { entry, kind, member } = entryEdit
-              setEntryEdit(null)
-              if (!entry) return
-              void removeEntry(entry.id)
-              toast({
-                message: `Removed ${kind} for ${member.name}`,
-                actionLabel: 'Undo',
-                onAction: () => void restoreEntry(entry.id),
-              })
-            }}
-            onSave={(startMin, locked, taken) => {
-              void saveEntryEdit({
-                date,
-                entry: entryEdit.entry,
-                shiftId: entryEdit.member.id,
-                kind: entryEdit.kind,
-                startMin,
-                locked,
-                taken,
-                minutesNow,
-              })
-              setEntryEdit(null)
-            }}
-          />
-        ) : null}
+        {edits.sheets}
         <Sheet open={logOpen} title="Log" onClose={() => setLogOpen(false)}>
           <BatchLog
             log={log}

@@ -72,6 +72,7 @@ test('links a pair, marks the SFS team and Workday training, and the schedule fo
 
   // Link Sam and Ren from Sam's side. Ren's row then shows the link too.
   await person(page, 'Sam').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit partner and badges' }).click()
   await page.getByRole('button', { name: /Takes breaks and meals with/ }).click()
   await page.getByRole('option', { name: 'Ren' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -80,9 +81,9 @@ test('links a pair, marks the SFS team and Workday training, and the schedule fo
 
   // Wes is in Workday training today.
   await person(page, 'Wes').click()
-  await page.getByRole('switch', { name: 'In Workday training today' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('dialog').getByRole('switch', { name: 'In Workday training' }).click()
   await expect(person(page, 'Wes')).toContainText('Training')
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
 
   // The SFS team is picked from one list, and sticks to the person.
   await page.getByRole('button', { name: 'SFS team' }).click()
@@ -150,12 +151,14 @@ test('unlinking from one side frees both, and SFS is chosen day by day', async (
   await importDay('2031-07-15')
 
   await person(page, 'Sam').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit partner and badges' }).click()
   await page.getByRole('button', { name: /Takes breaks and meals with/ }).click()
   await page.getByRole('option', { name: 'Ren' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(person(page, 'Ren')).toContainText('with Sam')
 
   await person(page, 'Ren').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit partner and badges' }).click()
   await page.getByRole('button', { name: 'Clear link' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(person(page, 'Ren')).not.toContainText('with')
