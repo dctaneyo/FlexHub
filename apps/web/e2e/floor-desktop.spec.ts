@@ -84,6 +84,10 @@ test('on a wide screen a click picks a person, and the panel beside the grid doe
   await expect(panel.getByRole('button', { name: 'Start timer' })).toBeVisible()
   await panel.getByRole('button', { name: 'Start timer' }).click()
   await expect(tile(page, 'Ren').locator('.fx-tile__clock')).toBeVisible()
+  // The timer is on the tile and nowhere else, and the log has one way in.
+  await expect(panel).not.toContainText(/\d:\d\d(?![ap\d])/)
+  await expect(page.getByRole('button', { name: 'Log' })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /Open the log/ })).toHaveCount(0)
   // Clicking the running tile only picks it; stopping is a button in the panel.
   await tile(page, 'Ren').click()
   await tile(page, 'Ren').click()

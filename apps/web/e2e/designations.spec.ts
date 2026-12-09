@@ -56,15 +56,14 @@ async function addTheTeam(page: Page) {
 // Rows begin with the name, and another row can mention it ('with Sam'), so match the start.
 const person = (page: Page, name: string) =>
   page.getByRole('button').filter({ hasText: new RegExp(`^${name}`) })
-const startOf = async (page: Page, who: string, kind: 'Break' | 'Meal') => {
-  const text = await page
-    .getByRole('listitem')
-    .filter({ hasText: new RegExp(`^\\d+:\\d\\d[ap]${who}`) })
-    .filter({ hasText: kind === 'Break' ? 'Break, 15 min' : 'Meal, 30 min' })
-    .first()
-    .textContent()
-  return /^\d+:\d\d[ap]/.exec(text ?? '')?.[0]
-}
+/** A phone lists the day by person: each name with its break and meal as buttons. */
+const entryButton = (page: Page, who: string, kind: 'Break' | 'Meal') =>
+  page
+    .locator('.fx-schedule__person')
+    .filter({ hasText: new RegExp(`^${who}\\b`) })
+    .getByRole('button', { name: new RegExp(`^${kind} \\d`) })
+const startOf = async (page: Page, who: string, kind: 'Break' | 'Meal') =>
+  /\d+:\d\d[ap]/.exec((await entryButton(page, who, kind).textContent()) ?? '')?.[0]
 
 test('links a pair, marks the SFS team and Workday training, and the schedule follows', async ({
   page,
@@ -105,14 +104,17 @@ test('links a pair, marks the SFS team and Workday training, and the schedule fo
   expect(await startOf(page, 'Sam', 'Meal')).toBe(await startOf(page, 'Ren', 'Meal'))
   expect(await startOf(page, 'Tia', 'Break')).not.toBe(await startOf(page, 'Uma', 'Break'))
   expect(await startOf(page, 'Tia', 'Meal')).not.toBe(await startOf(page, 'Uma', 'Meal'))
-  await expect(page.getByText(/Together with/).first()).toBeVisible()
+  // The reason is in the break's own sheet.
+  await entryButton(page, 'Sam', 'Break').click()
+  await expect(page.getByRole('dialog').getByText(/Together with/)).toBeVisible()
+  await page.getByRole('button', { name: 'Close' }).click()
   // Every meal is on the hour or the half hour here: there is room, so nothing needs staggering.
   const meals = await page
-    .getByRole('listitem')
-    .filter({ hasText: 'Meal, 30 min' })
+    .locator('.fx-schedule__person')
+    .getByRole('button', { name: /^Meal \d/ })
     .allTextContents()
   expect(meals.length).toBeGreaterThan(0)
-  for (const m of meals) expect(/^\d+:(00|30)[ap]/.test(m), m).toBe(true)
+  for (const m of meals) expect(/^Meal \d+:(00|30)[ap]/.test(m), m).toBe(true)
 
   // The Plan names them for the sheet's own boxes.
   await page.getByRole('radio', { name: 'Plan' }).click()

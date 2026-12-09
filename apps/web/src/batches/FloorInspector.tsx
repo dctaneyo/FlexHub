@@ -6,10 +6,8 @@ import { formatTime } from '../design/time'
 import type { EntryRow } from '../schedule/model'
 import type { Member } from '../team/roster'
 import type { FloorInfo } from './floor'
-import type { Log } from './log'
 import type { NeedItem } from './needs'
 import type { TileView } from './tileView'
-import { formatElapsed } from './timer'
 
 const kindWord = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
 const ACTION_LABEL: Record<NeedItem['action'], string> = {
@@ -166,14 +164,6 @@ export function SelectedPanel(props: {
             })
           : null}
       </div>
-      {props.timerMs !== null ? (
-        <div className="fx-selected__timer">
-          <span className="fx-selected__clock" aria-hidden="true">
-            {formatElapsed(props.timerMs)}
-          </span>
-          <span className="fx-visually-hidden">Timing {formatElapsed(props.timerMs)}</span>
-        </div>
-      ) : null}
       <div className="fx-actions">
         {props.timerMs !== null ? (
           <Button variant="primary" onClick={actions.stop}>
@@ -235,24 +225,6 @@ export function SelectedPanel(props: {
           </>
         ) : null}
       </div>
-    </section>
-  )
-}
-/** The day's batches in a line, with the way into the full log. */
-export function BatchSummary(props: { log: Log; running: number; onOpenLog: () => void }) {
-  return (
-    <section aria-label="Batches today" className="fx-panel__section">
-      <Text as="h2" variant="caption" className="fx-panel__title">
-        Batches today
-      </Text>
-      <Text data>
-        {props.running} timing, {props.log.finished} done
-        {props.log.averageMs !== null ? `, average ${formatElapsed(props.log.averageMs)}` : ''}
-        {props.log.over > 0 ? `, ${props.log.over} over 30` : ''}
-      </Text>
-      <Button variant="quiet" onClick={props.onOpenLog}>
-        Open the log
-      </Button>
     </section>
   )
 }

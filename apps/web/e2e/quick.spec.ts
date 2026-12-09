@@ -58,15 +58,16 @@ const quick = async (page: Page, who: string, item: string) => {
 }
 const entriesOf = async (page: Page, who: string) => {
   await page.getByRole('link', { name: /^Schedule/ }).click()
-  await page.getByRole('radio', { name: /^(By time|Timeline)$/ }).click()
-  // A phone lists them by time; a tablet or desktop has blocks on a timeline.
+  await page.getByRole('radio', { name: 'By person' }).click()
+  // Each break and meal is a button under the name, "Break 8:00a"; the time comes first here.
   const texts = await page
-    .locator('.fx-schedule__main .fx-roster__row, .fx-schedule__main .fx-timeline__block')
+    .locator('.fx-schedule__person')
+    .filter({ hasText: new RegExp(`^${who}\\b`) })
+    .getByRole('button', { name: /^(Break|Meal) \d/ })
     .allTextContents()
   await page.getByRole('link', { name: /^Team/ }).click()
-  return texts.filter((t) => new RegExp(`^(\\d+:\\d\\d[ap])?${who}`).test(t))
+  return texts.map((t) => t.replace(/^(Break|Meal) (\d+:\d\d[ap])/, '$2 $1'))
 }
-
 test('a call-out is one tap, the schedule follows, and Undo puts it back', async ({ page }) => {
   await teamWithSchedule(page, 0)
   expect((await entriesOf(page, 'Ren')).length).toBe(2)

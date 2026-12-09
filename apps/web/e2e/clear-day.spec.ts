@@ -75,5 +75,5 @@ test('Undo brings the whole day back', async ({ page }) => {
   await expect(page.getByRole('button').filter({ hasText: /^Tia/ })).toBeVisible()
   await page.getByRole('link', { name: /^Schedule/ }).click()
   await expect(page.getByRole('button', { name: 'Schedule options' })).toBeVisible()
-  await expect(page.getByText(/Break, 15 min/).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Break \d+:\d\d[ap]/ }).first()).toBeVisible()
 })

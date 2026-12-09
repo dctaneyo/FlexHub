@@ -68,10 +68,9 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
 
   await page.getByRole('button', { name: 'Build schedule' }).click()
   await expect(page.getByText(/At most \d on break and \d on meal at once/)).toBeVisible()
-  await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(4)
-  await expect(rowsOf(page, 'Meal, 30 min')).toHaveCount(3)
-
-  // The team lead is named but gets nothing.
+  // A phone opens by person: four breaks and three meals, and the team lead gets nothing.
+  await expect(rowsOf(page, /^Break \d+:\d\d[ap]/)).toHaveCount(4)
+  await expect(rowsOf(page, /^Meal \d+:\d\d[ap]/)).toHaveCount(3)
   await page.getByRole('radio', { name: 'By person' }).click()
   await expect(page.getByText('Team lead, no schedule needed')).toBeVisible()
   // The length of each shift is shown with its times, meal included, and a short one just has no meal line.
@@ -79,7 +78,6 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await expect(page.getByText('10:00a to 3:00p (5 hrs)')).toBeVisible()
   // A short shift has no meal line at all: nothing is shown where a meal would be.
   await expect(page.getByText(/under 6 hours/)).toHaveCount(0)
-  await page.getByRole('radio', { name: /^(By time|Timeline)$/ }).click()
 
   // A spike at 8:00 is avoided on a rebuild.
   // Spikes are always in reach, not behind a menu.
@@ -108,7 +106,8 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // Move one break by hand: it is allowed, the rules are named, and it is kept on rebuild.
-  const first = rowsOf(page, 'Break, 15 min').first()
+  const first = rowsOf(page, /^Break \d+:\d\d[ap]/).first()
+  const before = await first.textContent()
   await first.click()
   await page.getByRole('button', { name: 'Starts' }).click()
   await page.getByRole('button', { name: 'Forward 1 hour' }).click()
@@ -116,11 +115,12 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await page.getByRole('button', { name: 'Set time' }).click()
   await expect(page.getByText(/Heads up: Too late/)).toBeVisible()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Kept')).toHaveCount(1)
-  const kept = await rowsOf(page, 'Kept').textContent()
+  await expect(first).not.toHaveText(before ?? '')
+  const kept = await first.textContent()
   await fromMenu(page, 'Rebuild')
   await expect(page.getByText('Schedule built.')).toBeVisible()
-  expect(await rowsOf(page, 'Kept').textContent()).toBe(kept)
+  // Rebuilt, and still where it was put.
+  await expect(first).toHaveText(kept ?? '')
 
   // The plan: type the forecast, see the table, and download a real PDF.
   await page.getByRole('radio', { name: 'Plan' }).click()
@@ -149,8 +149,7 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
 
   // Everything is on the device: it is all still there after a reload.
   await page.goto(`/schedule?day=${DAY}`)
-  await expect(rowsOf(page, 'Break, 15 min')).toHaveCount(4)
-  await expect(rowsOf(page, 'Kept')).toHaveCount(1)
+  await expect(rowsOf(page, /^Break \d+:\d\d[ap]/)).toHaveCount(4)
   await page.getByRole('radio', { name: 'Plan' }).click()
   await expect(page.getByLabel('Forecast OPU')).toHaveValue('1240')
 })

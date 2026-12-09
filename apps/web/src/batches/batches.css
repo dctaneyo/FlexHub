@@ -503,13 +503,6 @@
     margin: var(--space-1) 0 0;
     padding-left: var(--space-5);
   }
-  .fx-selected__clock {
-    font-family: var(--font-data);
-    font-size: var(--text-numeral);
-    font-weight: var(--weight-data);
-    letter-spacing: var(--tracking-numeral);
-    line-height: var(--leading-numeral);
-  }
   .fx-actions {
     display: flex;
     flex-direction: column;
@@ -557,7 +550,7 @@
     border-bottom: var(--hairline) solid var(--rule);
   }
   .fx-ptabs__tab {
-    min-height: var(--panel-target);
+    min-height: 3rem;
     margin-bottom: calc(var(--hairline) * -1);
     padding: 0 var(--space-2);
     border: 0;

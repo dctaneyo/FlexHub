@@ -23,7 +23,7 @@ const ORDER: Record<NeedItem['action'], number> = {
   back: 3,
 }
 /**
- * Who needs something done right now, most urgent first: meals within 15 minutes or past, timers
+ * Who needs something done right now, most urgent first: meals that are due, timers
  * that are long or over, breaks that are due, and people due back from a break or meal.
  */
 export function needsYou(args: {
@@ -49,11 +49,16 @@ export function needsYou(args: {
         entry: owed,
         compliance: true,
       })
-    else if (info.mealAlert === 'urgent' && next?.kind === 'meal')
+    else if (
+      info.mealAlert === 'urgent' &&
+      next?.kind === 'meal' &&
+      next.startMin <= minuteOfDay(args.nowMs)
+    )
+      // Only a meal that is due now: one still coming has its pill on the tile and waits.
       out.push({
         member,
         action: 'send-meal',
-        text: `Meal${next.startMin <= minuteOfDay(args.nowMs) ? ' due' : ''} ${formatTime(next.startMin)}`,
+        text: `Meal due ${formatTime(next.startMin)}`,
         tone: 'over',
         entry: next,
       })

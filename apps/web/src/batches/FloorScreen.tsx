@@ -50,7 +50,7 @@ import {
 } from './actions'
 import { BatchLog } from './BatchLog'
 import { ComplianceLine } from './ComplianceLine'
-import { BatchSummary, NeedsList, type SelectedActions, SelectedPanel } from './FloorInspector'
+import { NeedsList, type SelectedActions, SelectedPanel } from './FloorInspector'
 import { FloorStats } from './FloorStats'
 import { bandOf, type FloorInfo, floorInfo } from './floor'
 import { GridView, type RunningInfo } from './GridView'
@@ -608,11 +608,6 @@ export function FloorScreen() {
                     ))
                   )}
                 </div>
-                <BatchSummary
-                  log={log}
-                  running={running.length}
-                  onOpenLog={() => setLogOpen(true)}
-                />
               </aside>
             ) : null}
           </>

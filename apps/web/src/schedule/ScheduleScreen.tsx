@@ -1,6 +1,5 @@
 import { type Rules, type Spike, spikeWindows } from '@flexhub/shared'
 import { useMemo, useState } from 'react'
-import { minuteOfDay } from '../batches/log'
 import { minutesIntoDay } from '../batches/timer'
 import { Button } from '../design/Button'
 import { todayIso } from '../design/date'
@@ -9,7 +8,6 @@ import { Menu } from '../design/Menu'
 import { Rule } from '../design/Rule'
 import { Segmented } from '../design/Segmented'
 import { Sheet } from '../design/Sheet'
-import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
@@ -60,7 +58,7 @@ const SKIPPED = {
   'under-4-hours': 'Under 4 hours, no break',
 } as const
 
-/** The day's breaks and meals: build them, see them by time or by person, adjust any of them. */
+/** The day's breaks and meals: build them, see them on a timeline or by person, adjust any of them. */
 export function ScheduleScreen() {
   const { navigate } = useRouter()
   const { toast } = useToast()
@@ -76,9 +74,10 @@ export function ScheduleScreen() {
   const carried = useCarriedOver(date)
   const isToday = date === todayIso()
   const minutesNow = isToday ? minutesIntoDay(date, now) : null
-  // Floor is where breaks and meals get sent out, so this screen is for the plan: opens by time.
-  const [view, setView] = useState<View>('time')
-  const shownView: View = view
+  // Floor is where breaks and meals get sent out, so this screen is for the plan. A tablet or
+  // desktop opens on the timeline; a phone has no room for one, so it opens by person.
+  const [view, setView] = useState<View>(roomy ? 'time' : 'person')
+  const shownView: View = view === 'time' && !roomy ? 'person' : view
   // The day before may have people still working into this one, even with no team of its own.
   const overnightOnly = ready && members.length === 0 && carried.length > 0 && roomy
   const [target, setTarget] = useState<EntryTarget | null>(null)
@@ -193,11 +192,9 @@ export function ScheduleScreen() {
                   onChange={setView}
                   iconOnly
                   options={[
-                    {
-                      value: 'time' as const,
-                      label: roomy ? 'Timeline' : 'By time',
-                      icon: 'timeline' as const,
-                    },
+                    ...(roomy
+                      ? [{ value: 'time' as const, label: 'Timeline', icon: 'timeline' as const }]
+                      : []),
                     { value: 'person' as const, label: 'By person', icon: 'person' as const },
                     { value: 'plan' as const, label: 'Plan', icon: 'plan' as const },
                   ]}
@@ -285,20 +282,16 @@ export function ScheduleScreen() {
               onForecast={(opu, sfs) => void saveForecast({ date, opu, sfs })}
             />
           ) : shownView === 'time' || overnightOnly ? (
-            roomy ? (
-              <Timeline
-                members={members}
-                entries={shown}
-                carried={carried}
-                range={timelineRange(members, shown, carried.length > 0)}
-                spikes={spikeWindows(spikes as readonly Spike[], rules.spikeLength)}
-                nowMin={minutesNow}
-                onOpen={open}
-                onMove={move}
-              />
-            ) : (
-              <ByTime entries={shown} byId={byId} onOpen={open} />
-            )
+            <Timeline
+              members={members}
+              entries={shown}
+              carried={carried}
+              range={timelineRange(members, shown, carried.length > 0)}
+              spikes={spikeWindows(spikes as readonly Spike[], rules.spikeLength)}
+              nowMin={minutesNow}
+              onOpen={open}
+              onMove={move}
+            />
           ) : (
             <ByPerson
               rules={rules}
@@ -421,54 +414,6 @@ function SpikeList({
                 {s.delta} more needed
               </Text>
             </span>
-          </button>
-          <Rule />
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function ByTime({
-  entries,
-  byId,
-  onOpen,
-}: {
-  entries: readonly EntryRow[]
-  byId: ReadonlyMap<string, Member>
-  onOpen: (e: EntryRow) => void
-}) {
-  const sorted = [...entries].sort(
-    (a, b) => a.startMin - b.startMin || a.kind.localeCompare(b.kind),
-  )
-  return (
-    <ul className="fx-roster fx-roster--columns">
-      {sorted.map((e) => (
-        <li key={e.id} className="fx-roster__item">
-          <button
-            type="button"
-            className="fx-roster__row fx-schedule__entry"
-            onClick={() => onOpen(e)}
-          >
-            <Text as="span" variant="lead" data className="fx-schedule__time">
-              {formatTime(e.startMin)}
-            </Text>
-            <span className="fx-roster__who">
-              <Text as="strong" variant="lead">
-                {byId.get(e.shiftId)?.name}
-              </Text>
-              <Text as="span" variant="label" tone="graphite">
-                {e.kind === 'break' ? 'Break, 15 min' : 'Meal, 30 min'}
-                {e.reason ? `. ${e.reason}` : ''}
-              </Text>
-            </span>
-            {e.takenAt !== null ? (
-              <Tag>Taken {formatTime(minuteOfDay(e.takenAt))}</Tag>
-            ) : e.skippedAt != null ? (
-              <Tag>Done</Tag>
-            ) : e.locked ? (
-              <Tag tone="accent">Kept</Tag>
-            ) : null}
           </button>
           <Rule />
         </li>

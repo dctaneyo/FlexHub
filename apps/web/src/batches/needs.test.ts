@@ -62,17 +62,16 @@ describe('needsYou', () => {
     const [item] = run([ren], [entry('b1', 'a', 'break', h(9))], h(9, 10))
     expect(item).toMatchObject({ action: 'send-break', tone: 'watch', text: 'Break due 9:00a' })
   })
-  it('lists a meal from 15 minutes out, as the most urgent kind', () => {
-    const items = run(
-      [ren, sam],
-      [entry('b1', 'a', 'break', h(9)), entry('m1', 'b', 'meal', h(10))],
-      h(9, 50),
-    )
+  it('lists a meal once it is due, as the most urgent kind, and not before', () => {
+    const entries = [entry('b1', 'a', 'break', h(9, 45)), entry('m1', 'b', 'meal', h(10))]
+    // Fifteen minutes out the meal has its pill on the tile and does not ask for anything yet.
+    expect(run([ren, sam], entries, h(9, 50)).map((i) => i.member.name)).toEqual(['Ren'])
+    const items = run([ren, sam], entries, h(10, 2))
     expect(items.map((i) => [i.member.name, i.action, i.tone])).toEqual([
       ['Sam', 'send-meal', 'over'],
       ['Ren', 'send-break', 'watch'],
     ])
-    expect(items[0]?.text).toBe('Meal 10:00a')
+    expect(items[0]?.text).toBe('Meal due 10:00a')
   })
   it('lists a timer that is long or over, to stop', () => {
     const timers = new Map([
