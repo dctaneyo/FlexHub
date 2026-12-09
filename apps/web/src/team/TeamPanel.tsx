@@ -110,7 +110,9 @@ export function TeamPanel(props: TeamPanelProps) {
           <span className="fx-row__label">Shift</span>
           <span className="fx-row__value">
             {formatRange(hours.startMin, hours.endMin)}
-            {isOwned(member.workCenter) ? '' : ` · ${centerName(member.workCenter)}`}
+            {isOwned(member.workCenter) ? null : (
+              <span className="fx-row__sub">{centerName(member.workCenter)}</span>
+            )}
           </span>
           <Button
             variant="quiet"

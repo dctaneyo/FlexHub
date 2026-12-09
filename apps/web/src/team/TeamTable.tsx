@@ -3,6 +3,7 @@ import { Icon } from '../design/Icon'
 import { Menu, type MenuItem } from '../design/Menu'
 import { formatTime } from '../design/time'
 import type { EntryRow } from '../schedule/model'
+import { centerName, inCenter, isOwned, leafName } from './centers'
 import { MemberTags } from './MemberTags'
 import { type Member, working } from './roster'
 export type SortKey = 'shift' | 'name'
@@ -12,11 +13,20 @@ export interface TableSort {
   dir: 1 | -1
 }
 /** Everyone in the order asked for, and only those matching the search. */
-export function arrange(members: readonly Member[], query: string, sort: TableSort): Member[] {
+export function arrange(
+  members: readonly Member[],
+  query: string,
+  sort: TableSort,
+  /** Only those in this top-level work center, or everyone when null. */
+  center: string | null = null,
+): Member[] {
   const q = query.trim().toLowerCase()
   const hit = (m: Member) =>
-    q === '' ||
-    [m.name, m.gridName, m.preferredName, m.employeeId].some((t) => t.toLowerCase().includes(q))
+    (center === null || inCenter(m, center)) &&
+    (q === '' ||
+      [m.name, m.gridName, m.preferredName, m.employeeId, centerName(m.workCenter)].some((t) =>
+        t.toLowerCase().includes(q),
+      ))
   const by = (a: Member, b: Member) =>
     sort.key === 'name'
       ? a.name.localeCompare(b.name)
@@ -29,6 +39,8 @@ export interface TeamTableProps {
   entries: readonly EntryRow[]
   away: ReadonlyMap<string, 'break' | 'meal'>
   nowMin: number | null
+  /** Whether people from more than one work center are on the day, so each row says which. */
+  showCenter: boolean
   /** A wide screen: rows can be ticked, and a click picks a person for the panel. */
   wide: boolean
   selectedId: string | null
@@ -97,6 +109,7 @@ export function TeamTable(props: TeamTableProps) {
           ) : null}
           {heading('name', 'Name')}
           {heading('shift', 'Shift')}
+          {props.showCenter ? <th scope="col">Work center</th> : null}
           <th scope="col">Break and meal</th>
           <th scope="col">Today</th>
           {wide ? (
@@ -147,8 +160,15 @@ export function TeamTable(props: TeamTableProps) {
               <td className="fx-table__time">
                 {formatTime(hours.startMin)} to {formatTime(hours.endMin)}
               </td>
+              {props.showCenter ? (
+                <td className="fx-table__center">{leafName(m.workCenter)}</td>
+              ) : null}
               <td>
-                <Planned entries={dayOf(m, props.entries)} />
+                {isOwned(m.workCenter) ? (
+                  <Planned entries={dayOf(m, props.entries)} />
+                ) : (
+                  <span className="fx-table__none">---</span>
+                )}
               </td>
               <td>
                 <span className="fx-roster__tags fx-table__tags">

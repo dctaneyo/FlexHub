@@ -80,11 +80,27 @@ test('the Floor add sheet has a work center that starts on the last one used', a
   await pick(page, 'Work center', 'Market')
   await sheet.getByRole('button', { name: 'Add Ito, Mel' }).click()
   await expect(page.getByText('Added Ito, Mel to the day')).toBeVisible()
-  // The tile is there, with nothing planned for it.
-  const tile = page
+  // Mel is in a group of their own under the tiles, saying where they are from, and Ren is not.
+  const helping = page.getByRole('region', { name: 'Helping from other work centers' })
+  const tile = helping
     .locator('.fx-tile')
     .filter({ has: page.locator('.fx-tile__name', { hasText: /^Mel$/ }) })
-  await expect(tile.locator('.fx-pill[data-state="none"]')).toHaveCount(2)
+  await expect(tile).toBeVisible()
+  await expect(tile).toContainText('Market')
+  await expect(helping.locator('.fx-tile')).toHaveCount(1)
+  await expect(tile.locator('.fx-pill')).toHaveCount(0)
+  // The counts are of Fulfillment's own team.
+  await expect(page.locator('.fx-stat').filter({ hasText: 'On the floor' })).toContainText('1')
+  // Team can show one center at a time, and says which each is in.
+  await page.getByRole('link', { name: /^Team/ }).click()
+  const chips = page.getByRole('group', { name: 'Work center' })
+  await expect(chips.getByRole('button', { name: /^All/ })).toContainText('2')
+  await chips.getByRole('button', { name: /^Market/ }).click()
+  await expect(person(page, /^Mel/)).toContainText('Market')
+  await expect(person(page, /^Ren/)).toHaveCount(0)
+  await chips.getByRole('button', { name: /^Market/ }).click()
+  await expect(person(page, /^Ren/)).toBeVisible()
+  await page.getByRole('link', { name: /^Floor/ }).click()
   // The next new person starts on Market.
   await page.getByRole('button', { name: 'Floor options' }).click()
   await page.getByRole('menuitem', { name: 'Add TM' }).click()

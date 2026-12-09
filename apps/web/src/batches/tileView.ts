@@ -2,6 +2,7 @@ import type { Rules } from '@flexhub/shared'
 import { formatRange, formatTime } from '../design/time'
 import { MISSED_MIN } from '../schedule/due'
 import { type EntryRow, needs } from '../schedule/model'
+import { leafName } from '../team/centers'
 import { type Member, working } from '../team/roster'
 import { type FloorInfo, HEADS_UP_MIN } from './floor'
 import { minuteOfDay } from './log'
@@ -63,6 +64,10 @@ export function tileView(
   const ended = info.line?.kind === 'ends' && /^(Early Out|Ended)/.test(info.line.label)
   if (ended) return { range, slots: [], note: info.line?.text ?? null, out }
   const need = needs(member, rules)
+  // Helping from another work center: timed for batches, with no break or meal here. The tile says
+  // where they are from instead of showing two empty pills.
+  if (need.reason === 'other-center')
+    return { range, slots: [], note: leafName(member.workCenter), out }
   const dashes: Slot[] = [
     { kind: 'break', state: 'none', time: NOT_NEEDED },
     { kind: 'meal', state: 'none', time: NOT_NEEDED },

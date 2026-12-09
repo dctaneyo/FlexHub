@@ -233,6 +233,38 @@
     font-size: var(--text-caption);
     font-weight: var(--weight-regular);
   }
+  /* One tap to see a single work center. Only there when the day has more than one. */
+  .fx-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .fx-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 3rem;
+    padding: 0 var(--space-4);
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: var(--weight-label);
+  }
+  .fx-chip[aria-pressed="true"] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .fx-chip__count {
+    font-family: var(--font-data);
+    font-weight: var(--weight-data);
+    opacity: 0.8;
+  }
+  .fx-table__center {
+    color: var(--graphite);
+  }
   .fx-table__time {
     font-family: var(--font-data);
     font-weight: var(--weight-data);

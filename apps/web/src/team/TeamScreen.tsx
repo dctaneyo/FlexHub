@@ -31,7 +31,8 @@ import {
   saveToday,
   setSfs,
 } from './actions'
-import { toStored } from './centers'
+import { CenterChips } from './CenterChips'
+import { centerName, centersOnDay, inCenter, isOwned, toStored } from './centers'
 import { clearDay, type DayClear, describeClear, inspectDay, restoreDay } from './clearDay'
 import { importAvailable } from './import/api'
 import { ImportSheet } from './import/ImportSheet'
@@ -76,6 +77,8 @@ export function TeamScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [query, setQuery] = useState('')
+  // Only one work center, or everyone. Cleared when the center is no longer on the day.
+  const [centerFilter, setCenterFilter] = useState<string | null>(null)
   // A tablet or desktop shows a profile in a sheet over the team; a phone goes to its own page.
   const [profileId, setProfileId] = useState<string | null>(null)
   const [sort, setSort] = useState<TableSort>({ key: 'shift', dir: 1 })
@@ -150,7 +153,12 @@ export function TeamScreen() {
       },
     })
   }
-  const shown = useMemo(() => arrange(members, query, sort), [members, query, sort])
+  const centers = useMemo(() => centersOnDay(members), [members])
+  const activeCenter = centers.some((c) => c.name === centerFilter) ? centerFilter : null
+  const shown = useMemo(
+    () => arrange(members, query, sort, activeCenter),
+    [members, query, sort, activeCenter],
+  )
   const picked = members.find((m) => m.id === selectedId) ?? null
   const ticked = members.filter((m) => checked.has(m.id))
   const split = wide && members.length > 0
@@ -286,12 +294,19 @@ export function TeamScreen() {
                 </div>
               ) : null}
             </div>
+            <CenterChips
+              centers={centers}
+              total={members.length}
+              value={activeCenter}
+              onChange={setCenterFilter}
+            />
             {table ? (
               shown.length === 0 ? (
                 <Text tone="graphite">No one matches “{query.trim()}”.</Text>
               ) : (
                 <TeamTable
                   members={shown}
+                  showCenter={centers.length > 1}
                   all={members}
                   entries={dayEntries}
                   away={awayById}
@@ -318,37 +333,40 @@ export function TeamScreen() {
               )
             ) : (
               <ul className="fx-roster fx-roster--columns">
-                {members.map((m) => (
-                  <li key={m.id} className="fx-roster__item">
-                    <button
-                      type="button"
-                      className="fx-roster__row"
-                      data-called-out={m.callOut || undefined}
-                      onClick={() => setSheetId(m.id)}
-                    >
-                      <span className="fx-roster__who">
-                        <Text as="strong" variant="lead">
-                          {m.name}
-                        </Text>
-                        <Text as="span" variant="label" tone="graphite" data>
-                          {formatTime(m.startMin)} to {formatTime(m.endMin)}
-                          {m.partnerId
-                            ? ` · with ${members.find((o) => o.id === m.partnerId)?.name ?? ''}`
-                            : ''}
-                        </Text>
-                      </span>
-                      <span className="fx-roster__tags">
-                        <MemberTags
-                          member={m}
-                          away={awayById.get(m.id)}
-                          nowMin={minutesNowOrNull()}
-                        />
-                      </span>
-                    </button>
-                    <Menu label={`Quick actions for ${m.name}`} items={quickItems(m)} />
-                    <Rule />
-                  </li>
-                ))}
+                {members
+                  .filter((m) => activeCenter === null || inCenter(m, activeCenter))
+                  .map((m) => (
+                    <li key={m.id} className="fx-roster__item">
+                      <button
+                        type="button"
+                        className="fx-roster__row"
+                        data-called-out={m.callOut || undefined}
+                        onClick={() => setSheetId(m.id)}
+                      >
+                        <span className="fx-roster__who">
+                          <Text as="strong" variant="lead">
+                            {m.name}
+                          </Text>
+                          <Text as="span" variant="label" tone="graphite" data>
+                            {formatTime(m.startMin)} to {formatTime(m.endMin)}
+                            {isOwned(m.workCenter) ? '' : ` · ${centerName(m.workCenter)}`}
+                            {m.partnerId
+                              ? ` · with ${members.find((o) => o.id === m.partnerId)?.name ?? ''}`
+                              : ''}
+                          </Text>
+                        </span>
+                        <span className="fx-roster__tags">
+                          <MemberTags
+                            member={m}
+                            away={awayById.get(m.id)}
+                            nowMin={minutesNowOrNull()}
+                          />
+                        </span>
+                      </button>
+                      <Menu label={`Quick actions for ${m.name}`} items={quickItems(m)} />
+                      <Rule />
+                    </li>
+                  ))}
               </ul>
             )}
           </>

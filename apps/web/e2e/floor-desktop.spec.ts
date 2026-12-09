@@ -172,3 +172,45 @@ test('on a wide screen a break is moved from the panel', async ({ page }, testIn
   await sheet.getByRole('button', { name: 'Save' }).click()
   await expect(row.locator('.fx-row__value')).not.toHaveText(before ?? '')
 })
+test('on a wide screen, people from another work center have a column on Team and a group on the Floor', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-light', 'wide screens only')
+  await setup(page, '2031-12-17', ['9951', '9952', '9953'])
+  await page.getByRole('link', { name: /^Team/ }).click()
+  // Everyone in Fulfillment: no column and no filter, since there is nothing to tell apart.
+  await expect(page.getByRole('columnheader', { name: 'Work center' })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Work center' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Add TM' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Ito, Mel')
+  await page.getByRole('button', { name: /^Works in today/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Works in today' })
+    .getByRole('option', { name: 'Specialty › Tech', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Starts' }).click()
+  await page.getByRole('button', { name: 'Set time' }).click()
+  await page.getByRole('button', { name: 'Add to day' }).click()
+  await expect(page.getByRole('columnheader', { name: 'Work center' })).toBeVisible()
+  const mel = page.getByRole('row').filter({ hasText: 'Mel' })
+  await expect(mel).toContainText('Tech')
+  // A chip for Specialty covers what is inside it.
+  const chips = page.getByRole('group', { name: 'Work center' })
+  await chips.getByRole('button', { name: /^Specialty/ }).click()
+  await expect(page.getByRole('row')).toHaveCount(2)
+  await chips.getByRole('button', { name: /^All/ }).click()
+  await expect(page.getByRole('row')).toHaveCount(5)
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  // The panel says where they work, and the switches are there.
+  await mel.click()
+  const panel = page.getByRole('complementary', { name: 'Team details' })
+  await expect(panel.getByRole('group', { name: "Mel's day" })).toContainText('Specialty › Tech')
+  await expect(panel.getByRole('group', { name: "Mel's day" })).toContainText('---')
+  // On the Floor they are timed from a group of their own.
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  const helping = page.getByRole('region', { name: 'Helping from other work centers' })
+  await expect(helping).toContainText('Mel')
+  await expect(helping).toContainText('Tech')
+  await expect(page.locator('.fx-tile')).toHaveCount(4)
+})

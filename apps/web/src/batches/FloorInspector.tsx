@@ -4,6 +4,7 @@ import { Pill } from '../design/Pill'
 import { Text } from '../design/Text'
 import { formatTime } from '../design/time'
 import type { EntryRow } from '../schedule/model'
+import { centerName, isOwned } from '../team/centers'
 import type { Member } from '../team/roster'
 import type { FloorInfo } from './floor'
 import type { NeedItem } from './needs'
@@ -123,7 +124,12 @@ export function SelectedPanel(props: {
       <div role="group" aria-label={`${member.name}'s day`} className="fx-rows">
         <div className="fx-row">
           <span className="fx-row__label">Shift</span>
-          <span className="fx-row__value">{props.view.range}</span>
+          <span className="fx-row__value">
+            {props.view.range}
+            {isOwned(member.workCenter) ? null : (
+              <span className="fx-row__sub">{centerName(member.workCenter)}</span>
+            )}
+          </span>
           {props.editable ? (
             <Button variant="quiet" aria-label="Change shift" onClick={props.onChangeShift}>
               Change

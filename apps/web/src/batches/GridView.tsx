@@ -172,6 +172,8 @@ const SAID: Record<Slot['state'], string> = {
 export interface GridViewProps {
   /** Going home within the hour, or past it and still timing. Shown first. */
   leaving: readonly Member[]
+  /** People from other work centers who are here now, in a group under the tiles. */
+  helping: readonly Member[]
   /** Everyone else on the floor, in a fixed order so a tile stays where the thumb expects it. */
   onFloor: readonly Member[]
   /** Coming in within the hour, shown last and quieter. */
@@ -224,7 +226,11 @@ export function GridView(props: GridViewProps) {
   )
   return (
     <section className="fx-batches__section" aria-label="Team">
-      {props.leaving.length + props.onFloor.length + props.arriving.length === 0 ? (
+      {props.leaving.length +
+        props.onFloor.length +
+        props.arriving.length +
+        props.helping.length ===
+      0 ? (
         <Text tone="graphite">Nobody is on shift right now.</Text>
       ) : null}
       {props.leaving.length > 0 ? grid(props.leaving) : null}
@@ -243,6 +249,14 @@ export function GridView(props: GridViewProps) {
           </p>
           {grid(props.arriving)}
         </>
+      ) : null}
+      {props.helping.length > 0 ? (
+        <section className="fx-tiles__group" aria-label="Helping from other work centers">
+          <Text as="h2" variant="caption" className="fx-tiles__group-title">
+            Helping from other work centers
+          </Text>
+          {grid(props.helping)}
+        </section>
       ) : null}
       {props.showHint && !props.select ? (
         <Text tone="graphite" variant="label">

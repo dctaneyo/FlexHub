@@ -3,7 +3,9 @@ import {
   addCenter,
   centerName,
   centerOptions,
+  centersOnDay,
   DEFAULT_CENTERS,
+  inCenter,
   isOwned,
   leafName,
   removeCenter,
@@ -67,5 +69,26 @@ describe('work centers', () => {
   it('offers a center someone has even after it was taken off the list', () => {
     const options = centerOptions(['Fulfillment', 'Market'], ['Old center', null, 'Market'])
     expect(options.map((o) => o.value)).toEqual(['Fulfillment', 'Market', 'Old center'])
+  })
+})
+
+describe('centers on a day', () => {
+  const day = [
+    { workCenter: null },
+    { workCenter: 'Market' },
+    { workCenter: 'Specialty › Tech' },
+    { workCenter: 'Specialty › VM' },
+    { workCenter: null },
+  ]
+  it('counts the top-level centers with Fulfillment first, sub-centers inside their parent', () => {
+    expect(centersOnDay(day)).toEqual([
+      { name: 'Fulfillment', count: 2 },
+      { name: 'Market', count: 1 },
+      { name: 'Specialty', count: 2 },
+    ])
+  })
+  it('says who is in one', () => {
+    expect(day.filter((m) => inCenter(m, 'Specialty'))).toHaveLength(2)
+    expect(day.filter((m) => inCenter(m, 'Fulfillment'))).toHaveLength(2)
   })
 })

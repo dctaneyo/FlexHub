@@ -309,6 +309,19 @@
     height: var(--hairline);
     background: var(--rule);
   }
+  /* People from other work centers, in a group of their own under the tiles. */
+  .fx-tiles__group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: var(--hairline) solid var(--rule);
+  }
+  .fx-tiles__group-title {
+    margin: 0;
+    color: var(--graphite);
+    font-weight: var(--weight-title);
+  }
   /* Coming in within the hour: outlined and quiet, still there to tap if they arrive early. */
   .fx-tile[data-arriving] {
     border: var(--hairline) solid var(--rule);
@@ -498,6 +511,19 @@
   }
   .fx-row .fx-button {
     min-height: var(--panel-target, var(--target-min));
+  }
+  .fx-row__value:has(> .fx-row__sub) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  /* Under the hours: where they work, when it is not Fulfillment. */
+  .fx-row__sub {
+    display: block;
+    color: var(--graphite);
+    font-family: var(--font-ui);
+    font-size: var(--text-label);
+    font-weight: var(--weight-regular);
   }
   .fx-row--two {
     grid-template-columns: 1fr auto;

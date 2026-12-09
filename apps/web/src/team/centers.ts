@@ -106,3 +106,26 @@ export function addCenter(
 /** The list without one center. Fulfillment stays, and so does anything inside the one removed. */
 export const removeCenter = (list: readonly string[], name: string): string[] =>
   list.filter((c) => c === OWNED_CENTER || c !== name)
+/**
+ * The top-level centers among those on a day, Fulfillment first, each with how many are in it. Used
+ * for the filter on Team, which is only worth showing when there is more than one.
+ */
+export function centersOnDay(
+  members: ReadonlyArray<{ workCenter?: Center }>,
+): Array<{ name: string; count: number }> {
+  const counts = new Map<string, number>()
+  for (const m of members) {
+    const top = topCenter(m.workCenter)
+    counts.set(top, (counts.get(top) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort(
+      (a, b) =>
+        Number(b.name === OWNED_CENTER) - Number(a.name === OWNED_CENTER) ||
+        a.name.localeCompare(b.name),
+    )
+}
+/** Whether someone is in a top-level center, counting its sub-centers. */
+export const inCenter = (m: { workCenter?: Center }, top: string): boolean =>
+  topCenter(m.workCenter) === top

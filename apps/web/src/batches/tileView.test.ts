@@ -48,6 +48,12 @@ const view = (m: Member, e: EntryRow[], now: number | null, built = true) => {
 }
 const both = [entry('b', 'break', h(8, 30)), entry('m', 'meal', h(11))]
 describe('tileView', () => {
+  it('says where someone from another work center is from, instead of two empty pills', () => {
+    const v = view(member({ workCenter: 'Specialty › Tech' }), both, h(8))
+    expect(v.slots).toEqual([])
+    expect(v.note).toBe('Tech')
+    expect(v.range).toBe('6a–2:30p')
+  })
   it('shows the shift short, and a pill each for break and meal', () => {
     const v = view(member(), both, h(7))
     expect(v.range).toBe('6a–2:30p')

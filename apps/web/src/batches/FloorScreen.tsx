@@ -22,7 +22,7 @@ import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import { quickUpdate, saveMember } from '../team/actions'
-import { type Center, toStored } from '../team/centers'
+import { type Center, isOwned, toStored } from '../team/centers'
 import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
 import { type Member, working } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
@@ -115,6 +115,8 @@ export function FloorScreen() {
 
   // Team leads do not run batches, and called-out team members are not here.
   const crew = members.filter((m) => !m.isTl && !m.callOut)
+  // Fulfillment's own: the ones whose breaks and meals are ours, and who the counts are of.
+  const ours = crew.filter((m) => isOwned(m.workCenter))
   const byMember = useMemo(() => {
     const map = new Map<string, Batch[]>()
     for (const b of batches) map.set(b.shiftId, [...(map.get(b.shiftId) ?? []), b])
@@ -154,7 +156,10 @@ export function FloorScreen() {
       { member: r.member, ids: r.ids, startedAt: r.batch.startedAt, ms: r.ms, batchId: r.batch.id },
     ]),
   )
-  const placed = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
+  const placedAll = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
+  // People from other work centers who are here now are a group of their own under the tiles.
+  const placed = placedAll.filter((m) => isOwned(m.workCenter))
+  const helping = placedAll.filter((m) => !isOwned(m.workCenter))
   const bandFor = (m: Member) => bandOf(m, minutesNow, runningById.has(m.id))
   // Going home within the hour sit apart, soonest first, and so do those coming in within the hour.
   // Everyone else keeps their place, so a tile does not move for no reason.
@@ -164,10 +169,10 @@ export function FloorScreen() {
   const onFloor = placed.filter((m) => bandFor(m) !== 'leaving')
   const arriving = dutyMode
     ? idle
-        .filter((m) => !placed.includes(m) && bandFor(m) === 'arriving')
+        .filter((m) => !placedAll.includes(m) && isOwned(m.workCenter) && bandFor(m) === 'arriving')
         .sort((a, b) => working(a).startMin - working(b).startMin)
     : []
-  const others = dutyMode ? idle.filter((m) => !placed.includes(m) && !arriving.includes(m)) : []
+  const others = dutyMode ? idle.filter((m) => !placedAll.includes(m) && !arriving.includes(m)) : []
   const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
   const log = buildLog(crew, byMember, now, limits)
   const entries = useMemo(
@@ -255,16 +260,16 @@ export function FloorScreen() {
   }
   // Where everyone is right now: out on a break, out on a meal, and the rest of those on shift.
   const outOf = (kind: 'break' | 'meal') =>
-    crew.filter((m) => infoById.get(m.id)?.away?.kind === kind).length
+    ours.filter((m) => infoById.get(m.id)?.away?.kind === kind).length
   const onBreakNow = outOf('break')
   const onMealNow = outOf('meal')
-  const onFloorNow = crew.filter(
+  const onFloorNow = ours.filter(
     (m) =>
       (runningById.has(m.id) || (minutesNow !== null && onDuty(working(m), minutesNow))) &&
       !infoById.get(m.id)?.away,
   ).length
   // Who is about to be out of meal compliance, earliest 6 hour mark first.
-  const atRisk = crew
+  const atRisk = ours
     .flatMap((m) => {
       const c = infoById.get(m.id)?.compliance
       return c ? [{ name: m.name, markMin: c.markMin }] : []
@@ -504,6 +509,7 @@ export function FloorScreen() {
               </div>
               <GridView
                 leaving={leaving}
+                helping={helping}
                 onFloor={onFloor}
                 arriving={arriving}
                 others={others}
