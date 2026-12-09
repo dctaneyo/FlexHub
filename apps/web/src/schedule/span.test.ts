@@ -120,10 +120,15 @@ describe('the night crew on the next day', () => {
     const early = { ...entry(1300), shiftId: 'a', id: 'early' }
     const out = carriedCrew([overnight, member('b', 'Sam', 360, 870)], [late, early])
     expect(out.members.map((m) => [m.id, m.startMin, m.endMin])).toEqual([['a', -180, 120]])
-    expect(out.entries.map((e) => [e.id, e.startMin])).toEqual([
-      ['late', 60],
-      ['early', -140],
-    ])
+    // The evening's break is the day before's business, not this day's.
+    expect(out.entries.map((e) => [e.id, e.startMin])).toEqual([['late', 60]])
+  })
+  it('keeps one that was started before midnight and is still going, and nothing else from before', () => {
+    const going = { ...entry(1430, 30), shiftId: 'a', id: 'going', takenAt: 1 }
+    const over = { ...entry(1380, 30), shiftId: 'a', id: 'over', takenAt: 1 }
+    const undone = { ...entry(1430, 30), shiftId: 'a', id: 'undone' }
+    const out = carriedCrew([overnight], [going, over, undone])
+    expect(out.entries.map((e) => e.id)).toEqual(['going'])
   })
   it('moves actual arrival and early departure along with it', () => {
     const out = carriedCrew([{ ...overnight, arrivedMin: 1275, leftMin: 1500 }], [])

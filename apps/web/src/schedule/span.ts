@@ -109,8 +109,12 @@ export function carriedCrew(members: readonly Member[], entries: readonly EntryR
   const ids = new Set(out.map((m) => m.id))
   return {
     members: out,
+    // Only what belongs to this day: breaks and meals from midnight on, and one that was started
+    // before midnight and is still going. What was left undone on the evening before stays with
+    // that day, so it never turns up here as missed.
     entries: entries
       .filter((e) => ids.has(e.shiftId))
-      .map((e) => ({ ...e, startMin: e.startMin - DAY })),
+      .map((e) => ({ ...e, startMin: e.startMin - DAY }))
+      .filter((e) => e.startMin >= 0 || (e.takenAt !== null && e.startMin + e.lengthMin > 0)),
   }
 }

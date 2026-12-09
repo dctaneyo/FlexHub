@@ -492,3 +492,59 @@ test('a meal that was taken off stays off, and nobody ends up with a second one'
   await page.getByRole('radio', { name: /^(By time|Timeline)$/ }).click()
   await expect(meals).toHaveCount(3)
 })
+
+test('two days with the same people stay apart: nothing from one day shows up on the other', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-light', 'one screen is enough')
+  const ids: [string, string, string] = ['9821', '9822', '9823']
+  await setup(page, '2032-05-10', ids, true)
+  const blocks = page.locator('.fx-timeline__block')
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  await expect(blocks).toHaveCount(6)
+  // The same three people are imported for the next day, and nothing is built for it.
+  await page.unroute('**/api/import/grid')
+  const rows = ['Alva, Ren', 'Bock, Sam', 'Cole, Tia'].map((gridName, i) => ({
+    group: 'FULFILLMENT',
+    gridName,
+    employeeId: ids[i] as string,
+    badges: [],
+    isTl: false,
+    warnings: [],
+    startMin: 360,
+    endMin: 870,
+  }))
+  await page.route('**/api/import/grid', (route) =>
+    route.fulfill({ json: { gridDate: '2032-05-11', notes: [], rows, model: 'test' } }),
+  )
+  await page.getByRole('link', { name: /^Team/ }).click()
+  await page.getByRole('button', { name: 'Import from photos' }).click()
+  const jpeg = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 20
+    c.height = 20
+    c.getContext('2d')?.fillRect(0, 0, 10, 10)
+    return c.toDataURL('image/jpeg').split(',')[1] as string
+  })
+  await page
+    .getByLabel('Photos of the daily grid')
+    .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
+  await page.getByRole('button', { name: 'Read the grid' }).click()
+  await page.getByRole('button', { name: /^Add 3 to / }).click()
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  await expect(page.getByRole('button', { name: /Tue, May 11/ })).toBeVisible()
+  // Next day has people and no breaks or meals of its own, however long the app has been open.
+  await expect(page.getByRole('button', { name: 'Build schedule' })).toBeVisible()
+  await expect(blocks).toHaveCount(0)
+  await page.clock.runFor('26:00:00')
+  await expect(page.getByRole('button', { name: 'Build schedule' })).toBeVisible()
+  // Building it gives it its own, and leaves the first day exactly as it was.
+  await page.getByRole('button', { name: 'Build schedule' }).click()
+  await expect(blocks).toHaveCount(6)
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page.getByRole('button', { name: /Mon, May 10/ })).toBeVisible()
+  await expect(blocks).toHaveCount(6)
+  await expect(page.locator('.fx-timeline__block').filter({ hasText: 'Meal, 30 min' })).toHaveCount(
+    3,
+  )
+})
