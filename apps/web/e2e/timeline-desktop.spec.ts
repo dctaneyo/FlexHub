@@ -117,7 +117,7 @@ test('with no schedule built nothing is added on its own, and a meal is still ow
   await expect(page.locator('.fx-timeline__block')).toHaveCount(0)
   // But a meal not taken at 5.75 hours is still owed, so it still shows, and sending it makes it.
   await page.getByRole('link', { name: /^Floor/ }).click()
-  await expect(page.getByRole('alert')).toContainText('MEAL COMPLIANCE')
+  await expect(page.getByRole('alert')).toContainText(/meal compliance/i)
   const ren = page
     .locator('.fx-tile')
     .filter({ has: page.locator('.fx-tile__name', { hasText: /^Ren$/ }) })

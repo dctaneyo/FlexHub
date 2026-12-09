@@ -74,7 +74,6 @@ function Tile({
   // While a timer runs only what is close is shown; otherwise the whole day.
   const slots: readonly Slot[] = view ? (running ? closeSlots(view.slots) : view.slots) : []
   const out = !running && view?.out ? view.out : null
-  const compliance = info?.compliance ? line : null
   // The name says exactly what is on the tile, in the same order, then adds what the colors mean.
   const word = (x: Slot) =>
     `${x.state === 'add' ? '+ ' : ''}${x.kind === 'break' ? 'Break' : 'Meal'}`
@@ -82,16 +81,7 @@ function Tile({
     member.name,
     view ? `(${view.range})` : '',
     running ? formatElapsed(running.ms) : '',
-    compliance
-      ? `${compliance.label} ${compliance.time}`
-      : view?.note
-        ? view.note
-        : slots
-            .map(
-              (x) =>
-                `${word(x)}${x.time ? ` ${x.time}` : ''}${x.state === 'missed' ? ' missed' : ''}`,
-            )
-            .join(' '),
+    view?.note ? view.note : slots.map((x) => `${word(x)}${x.time ? ` ${x.time}` : ''}`).join(' '),
     out ? `${out.kind === 'break' ? 'Break' : 'Meal'} Due back ${out.time}` : '',
   ]
     .filter(Boolean)
@@ -140,33 +130,23 @@ function Tile({
           {formatElapsed(running.ms)}
         </span>
       ) : null}
-      {compliance ? (
-        <span className="fx-tile__alert" aria-hidden="true">
-          <span className="fx-tile__what">{compliance.label}</span>{' '}
-          <span className="fx-tile__when">{compliance.time}</span>
+      {view?.note ? (
+        <span className="fx-tile__ghost" aria-hidden="true">
+          {view.note}
         </span>
       ) : (
-        <>
-          {view?.note ? (
-            <span className="fx-tile__ghost" aria-hidden="true">
-              {view.note}
-            </span>
-          ) : (
-            slots.map((x) => (
-              <Fragment key={x.kind}>
-                <span className="fx-tile__slot" aria-hidden="true">
-                  <Pill kind={x.kind} state={x.state}>
-                    {x.state === 'add' ? '+ ' : ''}
-                    {x.kind === 'break' ? 'Break' : 'Meal'}
-                  </Pill>{' '}
-                  {x.time ? <span className="fx-tile__when">{x.time}</span> : null}{' '}
-                  {x.state === 'taken' ? <Icon name="check" size="sm" /> : null}
-                  {x.state === 'missed' ? <span className="fx-tile__ghost">missed</span> : null}
-                </span>{' '}
-              </Fragment>
-            ))
-          )}
-        </>
+        slots.map((x) => (
+          <Fragment key={x.kind}>
+            <span className="fx-tile__slot" data-state={x.state} aria-hidden="true">
+              <Pill kind={x.kind} state={x.state}>
+                {x.state === 'add' ? '+ ' : ''}
+                {x.kind === 'break' ? 'Break' : 'Meal'}
+              </Pill>{' '}
+              {x.time ? <span className="fx-tile__when">{x.time}</span> : null}{' '}
+              {x.state === 'taken' ? <Icon name="check" size="sm" /> : null}
+            </span>{' '}
+          </Fragment>
+        ))
       )}
       {out ? ' ' : null}
       {out ? (
@@ -184,7 +164,8 @@ const SAID: Record<Slot['state'], string> = {
   coming: '',
   soon: ', close',
   taken: ', done',
-  missed: ', missed',
+  risk: ', meal compliance',
+  lapsed: '',
   add: '',
   none: ', not needed',
 }

@@ -117,46 +117,81 @@
   .fx-tile[data-running] .fx-tile__ghost {
     color: inherit;
   }
-  /* On a running timer's color, an outline is the tile's own text color, and a close one is that
-     color filled with the tile showing through. */
+  /* On a running timer's color, an outline is the tile's own text color, and a pill that is close,
+     or a meal at risk, is that color turned around, so it still shows. */
   .fx-tile[data-running] .fx-pill,
   .fx-tile[data-status] .fx-pill {
     border-color: currentColor;
   }
   .fx-tile[data-running] .fx-pill[data-state="soon"],
-  .fx-tile[data-status] .fx-pill[data-state="soon"] {
+  .fx-tile[data-running] .fx-pill[data-state="risk"],
+  .fx-tile[data-status] .fx-pill[data-state="soon"],
+  .fx-tile[data-status] .fx-pill[data-state="risk"] {
+    border-color: var(--on-tile-run);
     background: var(--on-tile-run);
     color: var(--tile-run);
   }
-  .fx-tile[data-status="watch"] .fx-pill[data-state="soon"] {
+  .fx-tile[data-status="watch"] .fx-pill[data-state="soon"],
+  .fx-tile[data-status="watch"] .fx-pill[data-state="risk"] {
+    border-color: var(--on-tile-watch);
     background: var(--on-tile-watch);
     color: var(--tile-watch);
   }
-  .fx-tile[data-status="over"] .fx-pill[data-state="soon"] {
+  .fx-tile[data-status="over"] .fx-pill[data-state="soon"],
+  .fx-tile[data-status="over"] .fx-pill[data-state="risk"] {
+    border-color: var(--on-tile-over);
     background: var(--on-tile-over);
     color: var(--tile-over);
   }
-  /* A meal not taken at 5.75 hours: the whole tile, in the loudest red, flashing. */
-  .fx-batches .fx-tile[data-compliance] {
+  /* A meal about to be out of compliance: a red edge on the tile, still, with the red pill inside.
+     Nothing fills or flashes. */
+  .fx-tile[data-compliance] {
+    outline: var(--stroke) solid var(--tile-over);
+    outline-offset: calc(var(--stroke) * -1);
+  }
+  /* A time that went by without the break marked is only struck through, never worded. */
+  .fx-tile__slot[data-state="lapsed"] .fx-tile__when {
+    color: var(--on-tile-dim);
+    text-decoration: line-through;
+  }
+  /* The slim line for meals that are about to be out of compliance: still, and only on the Floor. */
+  .fx-compliance-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
     background: var(--tile-over);
     color: var(--on-tile-over);
-    outline: 0.25rem solid var(--on-tile-over);
-    outline-offset: -0.25rem;
-  }
-  .fx-tile[data-compliance] .fx-tile__shift {
-    color: inherit;
-  }
-  .fx-tile__alert {
-    display: flex;
-    flex-direction: column;
-  }
-  .fx-tile__what {
     font-size: var(--text-label);
     font-weight: var(--weight-title);
-    line-height: var(--leading-title);
   }
-  .fx-tile[data-compliance] .fx-tile__when {
-    font-size: var(--text-lead);
+  .fx-compliance-line__who {
+    font-family: var(--font-data);
+    font-weight: var(--weight-data);
+  }
+  /* Who is where right now: on the floor, out on a break, out on a meal. */
+  .fx-stats {
+    display: flex;
+    gap: var(--space-6);
+    margin: 0;
+  }
+  .fx-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .fx-stat__n {
+    font-family: var(--font-data);
+    font-size: var(--text-title-2);
+    font-weight: var(--weight-data);
+    line-height: var(--leading-numeral);
+    font-variant-numeric: tabular-nums;
+  }
+  .fx-stat__l {
+    color: var(--graphite);
+    font-size: var(--text-caption);
   }
   /* Nothing flashes or pulses on the Floor. The only colors that change a whole tile are the timer's. */
   /* Solid blocks: green while timing, amber from 25 minutes or when a break is due, red past 30. */
@@ -320,7 +355,10 @@
     min-width: 0;
     font-size: var(--text-body);
   }
-  /* One row: the count, then Log and the options menu at the right edge. */
+  .fx-batches__top-spacer {
+    flex: 1 1 auto;
+  }
+  /* One row: the stats, then Log and the options menu at the right edge. */
   .fx-batches__top {
     display: flex;
     flex-wrap: nowrap;

@@ -15,12 +15,14 @@
     line-height: 1.125rem;
     white-space: nowrap;
   }
-  .fx-pill[data-state="soon"][data-kind="break"] {
-    border-color: var(--break);
-    background: var(--break);
-    color: var(--on-tile-watch);
+  /* Close: dark, with no hue, so it stands out of a grid of grey without adding a color. */
+  .fx-pill[data-state="soon"] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
   }
-  .fx-pill[data-state="soon"][data-kind="meal"] {
+  /* A meal about to be out of compliance: the one red thing on a tile. */
+  .fx-pill[data-state="risk"] {
     border-color: var(--tile-over);
     background: var(--tile-over);
     color: var(--on-tile-over);
@@ -34,12 +36,13 @@
     color: var(--on-tile-dim);
   }
   /* Not needed: the pill is there, quiet, so every tile reads the same. */
-  .fx-pill[data-state="none"] {
+  /* A break whose time went by: just quieter. */
+  .fx-pill[data-state="lapsed"] {
     border-color: var(--rule);
     color: var(--on-tile-dim);
   }
-  .fx-pill[data-state="missed"] {
-    border-color: var(--over);
-    color: var(--over);
+  .fx-pill[data-state="none"] {
+    border-color: var(--rule);
+    color: var(--on-tile-dim);
   }
 }

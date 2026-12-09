@@ -56,14 +56,27 @@ describe('tileView', () => {
       { kind: 'meal', state: 'coming', time: '11:00a' },
     ])
   })
-  it('marks a break within half an hour or due as soon, and a long past one as missed', () => {
+  it('marks a break within half an hour or due as soon, and a long past one as lapsed', () => {
     expect(view(member(), both, h(8)).slots[0]?.state).toBe('soon')
     expect(view(member(), both, h(8, 45)).slots[0]?.state).toBe('soon')
-    expect(view(member(), both, h(9, 31)).slots[0]?.state).toBe('missed')
+    // Not worded and not alarming: a break is theirs to take, and it is paid.
+    expect(view(member(), both, h(9, 31)).slots[0]?.state).toBe('lapsed')
   })
   it('marks a meal close, including the latest it may start, as soon', () => {
     expect(view(member(), both, h(10, 30)).slots[1]?.state).toBe('soon')
     expect(view(member(), [entry('m', 'meal', h(13))], h(11, 40)).slots[1]?.state).toBe('soon')
+  })
+  it('marks a meal at 5.75 hours as at risk, naming the 6 hour mark, whether or not one is planned', () => {
+    const v = view(member(), both, h(11, 50))
+    expect(v.slots[1]).toEqual({ kind: 'meal', state: 'risk', time: 'by 12:00p' })
+    expect(view(member(), [both[0] as EntryRow], h(11, 50)).slots[1]).toEqual({
+      kind: 'meal',
+      state: 'risk',
+      time: 'by 12:00p',
+    })
+    // A meal that was taken is just done.
+    const ate = entry('m', 'meal', h(11), { takenAt: new Date(2031, 0, 1, 11, 5).getTime() })
+    expect(view(member(), [both[0] as EntryRow, ate], h(11, 50)).slots[1]?.state).toBe('taken')
   })
   it('shows what has happened: taken at the real time, and a skipped break as the same thing', () => {
     const taken = entry('b', 'break', h(8, 30), { takenAt: new Date(2031, 0, 1, 8, 40).getTime() })
@@ -120,5 +133,7 @@ describe('tileView', () => {
     const v = view(member(), both, h(8, 20))
     expect(closeSlots(v.slots).map((s) => s.kind)).toEqual(['break'])
     expect(closeSlots(view(member(), both, h(7)).slots)).toEqual([])
+    // A meal at risk is always close.
+    expect(closeSlots(view(member(), both, h(11, 50)).slots).map((x) => x.state)).toContain('risk')
   })
 })

@@ -73,7 +73,6 @@ test('times a batch up from zero, tints at 25 minutes, goes red after 30, and ke
   const ren = tileOf(page, 'Ren')
   const clock = ren.locator('.fx-tile__clock')
   await expect(clock).toHaveText('0:00')
-  await expect(page.getByText('1 timing')).toBeVisible()
   await page.clock.runFor('24:00')
   await expect(clock).toHaveText('24:00')
   await expect(ren).toHaveAttribute('data-status', 'ok')
@@ -92,7 +91,7 @@ test('times a batch up from zero, tints at 25 minutes, goes red after 30, and ke
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await ren.click()
   await expect(page.getByText('Stopped Ren at 30:02')).toBeVisible()
-  await expect(page.getByText(/^0 timing, 1 done/)).toBeVisible()
+  await expect(clock).toHaveCount(0)
   // Undo puts it back, still counting from the original start.
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(ren.locator('.fx-tile__clock')).toBeVisible()
@@ -146,7 +145,7 @@ test('today, shows who is on shift now, keeps the rest one tap away, and adds a 
   await expect(tileOf(page, 'Lee')).toBeVisible()
   // Someone who comes in early can still be timed.
   await choose(page, 'Lee', 'Start timer')
-  await expect(page.getByText('2 timing').or(page.getByText('1 timing'))).toBeVisible()
+  await expect(tileOf(page, 'Lee').locator('.fx-tile__clock')).toBeVisible()
 
   // Support from another work center, or a pickup shift, is added on the spot, starting now.
   await page.getByRole('button', { name: 'Floor options' }).click()

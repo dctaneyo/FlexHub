@@ -39,7 +39,9 @@ import {
   stopBatches,
 } from './actions'
 import { BatchLog } from './BatchLog'
+import { ComplianceLine } from './ComplianceLine'
 import { BatchSummary, NeedsList, type SelectedActions, SelectedPanel } from './FloorInspector'
+import { FloorStats } from './FloorStats'
 import { bandOf, type FloorInfo, floorInfo } from './floor'
 import { GridView, type RunningInfo } from './GridView'
 import { useFadingHint } from './hint'
@@ -245,8 +247,23 @@ export function FloorScreen() {
       },
     })
   }
-  // Everyone on a break or meal right now, so "2 away" is a number you do not have to count.
-  const awayCount = crew.filter((m) => infoById.get(m.id)?.line?.kind === 'away').length
+  // Where everyone is right now: out on a break, out on a meal, and the rest of those on shift.
+  const outOf = (kind: 'break' | 'meal') =>
+    crew.filter((m) => infoById.get(m.id)?.away?.kind === kind).length
+  const onBreakNow = outOf('break')
+  const onMealNow = outOf('meal')
+  const onFloorNow = crew.filter(
+    (m) =>
+      (runningById.has(m.id) || (minutesNow !== null && onDuty(working(m), minutesNow))) &&
+      !infoById.get(m.id)?.away,
+  ).length
+  // Who is about to be out of meal compliance, earliest 6 hour mark first.
+  const atRisk = crew
+    .flatMap((m) => {
+      const c = infoById.get(m.id)?.compliance
+      return c ? [{ name: m.name, markMin: c.markMin }] : []
+    })
+    .sort((a, b) => a.markMin - b.markMin || a.name.localeCompare(b.name))
   const kindWord = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
   // A paid break taken and one skipped come to the same thing, so there is one way to say it.
   const doneLabel = (e: { kind: 'break' | 'meal' }, when: string) =>
@@ -527,11 +544,13 @@ export function FloorScreen() {
                   <span className="fx-needsbar__go">Show</span>
                 </button>
               ) : null}
+              {isToday ? <ComplianceLine items={atRisk} /> : null}
               <div className="fx-batches__top">
-                <Text as="h2" variant="lead" data>
-                  {running.length} timing, {awayCount > 0 ? `${awayCount} away, ` : ''}
-                  {log.finished} done
-                </Text>
+                {isToday ? (
+                  <FloorStats onFloor={onFloorNow} onBreak={onBreakNow} onMeal={onMealNow} />
+                ) : (
+                  <span className="fx-batches__top-spacer" />
+                )}
                 <Button variant="quiet" onClick={() => setLogOpen(true)}>
                   Log
                 </Button>

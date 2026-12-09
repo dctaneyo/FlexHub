@@ -46,16 +46,23 @@ async function today(page: Page, day: string, ids: [string, string, string]) {
 test('the Floor opens with the day’s count up top and a quiet start', async ({ page }) => {
   await today(page, '2031-11-11', ['9921', '9922', '9923'])
   await page.getByRole('link', { name: /^Floor/ }).click()
-  const heading = page.getByRole('heading', { level: 2 }).first()
-  await expect(heading).toHaveText('0 timing, 0 done')
+  // Up top, where everyone is right now: on the floor, out on a break, out on a meal.
+  const stats = page.getByRole('group', { name: 'Right now' })
+  await expect(stats).toContainText('On the floor')
+  await expect(stats).toContainText('Break')
+  await expect(stats).toContainText('Meal')
+  const floorCount = async () =>
+    Number(await stats.locator('.fx-stat').first().locator('.fx-stat__n').textContent())
+  const before = await floorCount()
 
   const sam = page.locator('.fx-tile').filter({ hasText: /^Sam/ })
   await sam.click()
   await page.getByRole('menuitem', { name: 'Start timer' }).click()
-  await expect(heading).toHaveText('1 timing, 0 done')
+  // Being timed is still being on the floor.
+  expect(await floorCount()).toBe(before)
   await expect(page.getByText('Started Sam')).toBeVisible()
   // The tile already shows it started, so the note does not hang around.
   await expect(page.getByText('Started Sam')).toBeHidden({ timeout: 6000 })
   await sam.click()
-  await expect(heading).toHaveText('0 timing, 1 done')
+  await expect(page.getByText('Stopped Sam')).toBeVisible()
 })
