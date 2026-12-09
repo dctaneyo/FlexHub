@@ -166,8 +166,7 @@ test('the night crew is on the next day’s floor until they leave', async ({ pa
     .filter({ has: page.locator('.fx-tile__name', { hasText: /^Ren$/ }) })
   await expect(ren).toBeVisible()
   // One hour left: the tile says when they finish.
-  await expect(ren).toContainText('Ends')
-  await expect(ren).toContainText('2:00a')
+  await expect(ren).toContainText('–2a')
   // Two hours later they have gone, and so have their tiles.
   await page.clock.runFor('01:30:00')
   await expect(ren).toHaveCount(0)

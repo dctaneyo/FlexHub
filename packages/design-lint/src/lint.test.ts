@@ -92,6 +92,7 @@ describe('CSS rules', () => {
     )
     expect(ids('switch.css', '.x { border-radius: var(--radius-round); }')).toEqual([])
     expect(ids('radio.css', '.x { border-radius: var(--radius-round); }')).toEqual([])
+    expect(ids('pill.css', '.x { border-radius: var(--radius-round); }')).toEqual([])
   })
 })
 

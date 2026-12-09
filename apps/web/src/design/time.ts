@@ -22,6 +22,14 @@ export function formatTime(minutes: number): string {
   return `${hours12}:${String(mins).padStart(2, '0')}${pm ? 'p' : 'a'}`
 }
 
+/** The shortest clock time: 6a, 2:30p. For where space is tight and the minutes are usually zero. */
+export function formatShort(minutes: number): string {
+  const { hours12, mins, pm } = parts(minutes)
+  return `${hours12}${mins === 0 ? '' : `:${String(mins).padStart(2, '0')}`}${pm ? 'p' : 'a'}`
+}
+/** A shift as a short range: 6a–2:30p. */
+export const formatRange = (from: number, to: number): string =>
+  `${formatShort(from)}–${formatShort(to)}`
 /** An hour tick label: 11a, 12p, 1p. */
 export function formatHourShort(minutes: number): string {
   const { hours12, pm } = parts(minutes)

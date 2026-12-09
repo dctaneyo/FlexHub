@@ -87,7 +87,7 @@ test('times a batch up from zero, tints at 25 minutes, goes red after 30, and ke
   await expect(clock).toHaveText('30:02')
   await expect(ren).toHaveAttribute('data-status', 'over')
   // Color does the warning: no words are added to the tile.
-  await expect(ren).toHaveText('Ren 30:02')
+  await expect(ren.locator('.fx-tile__clock')).toHaveText('30:02')
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await ren.click()
@@ -208,22 +208,22 @@ test('the floor: names only until timed, three across, stable places, colors at 
   await expect(page.getByRole('button').filter({ hasText: 'Uma' })).toBeVisible()
   await page.getByRole('link', { name: 'Floor' }).click()
   const tile = (name: string) => tileOf(page, name)
-  await expect(tile('Ren')).toHaveText('Ren')
+  await expect(tile('Ren').locator('.fx-tile__clock')).toHaveCount(0)
   await expect(tile('Lee')).toHaveCount(0)
   await expect(tile('Boss')).toHaveCount(0)
   await page.getByRole('button', { name: 'Show 1 not on shift now' }).click()
-  await expect(tile('Lee')).toHaveText('Lee')
+  await expect(tile('Lee')).toBeVisible()
   await page.getByRole('button', { name: 'Hide the others' }).click()
 
-  // Three across: the first three share a row, the fourth starts the next.
+  // Two across: the first two share a row, the third starts the next, under the first.
   const boxes = await Promise.all(['Ren', 'Sam', 'Tia', 'Uma'].map((n) => tile(n).boundingBox()))
   const [ren, sam, tia, uma] = boxes as NonNullable<(typeof boxes)[number]>[]
   expect(Math.round(ren.y)).toBe(Math.round(sam.y))
-  expect(Math.round(sam.y)).toBe(Math.round(tia.y))
   expect(ren.x).toBeLessThan(sam.x)
-  expect(sam.x).toBeLessThan(tia.x)
-  expect(uma.y).toBeGreaterThan(ren.y)
-  expect(Math.round(uma.x)).toBe(Math.round(ren.x))
+  expect(tia.y).toBeGreaterThan(ren.y)
+  expect(Math.round(tia.x)).toBe(Math.round(ren.x))
+  expect(Math.round(uma.y)).toBe(Math.round(tia.y))
+  expect(Math.round(uma.x)).toBe(Math.round(sam.x))
 
   // Tap to start. Nobody moves.
   await tile('Ren').click()
@@ -234,13 +234,13 @@ test('the floor: names only until timed, three across, stable places, colors at 
   expect(after.map((b) => [Math.round(b?.x ?? 0), Math.round(b?.y ?? 0)])).toEqual(
     [sam, tia, uma].map((b) => [Math.round(b.x), Math.round(b.y)]),
   )
-  await expect(tile('Sam')).toHaveText('Sam')
+  await expect(tile('Sam').locator('.fx-tile__clock')).toHaveCount(0)
 
   // Colors and words at 25 and past 30, with the clock counting up.
   await page.clock.runFor('25:00')
   await expect(tile('Ren')).toContainText('25:00')
   await expect(tile('Ren')).toHaveAttribute('data-status', 'watch')
-  await expect(tile('Ren')).toHaveText('Ren 25:00')
+  await expect(tile('Ren').locator('.fx-tile__clock')).toHaveText('25:00')
   await page.clock.runFor('05:02')
   await expect(tile('Ren')).toHaveAttribute('data-status', 'over')
   await page.waitForFunction(() => document.getAnimations().length === 0)
@@ -254,14 +254,14 @@ test('the floor: names only until timed, three across, stable places, colors at 
   // Thirty minutes and a few seconds became thirty-one: the start moved a minute earlier.
   await expect(page.getByRole('dialog', { name: 'Ren' })).toContainText(/31:\d\d/)
   await page.getByRole('button', { name: 'Discard this timer' }).click()
-  await expect(tile('Ren')).toHaveText('Ren')
+  await expect(tile('Ren').locator('.fx-tile__clock')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(tile('Ren')).toContainText('31:')
 
   // Tap again to stop, with Undo.
   await tile('Ren').click()
   await expect(page.getByText(/Stopped Ren at 31:/)).toBeVisible()
-  await expect(tile('Ren')).toHaveText('Ren')
+  await expect(tile('Ren').locator('.fx-tile__clock')).toHaveCount(0)
 })
 
 test('adding by name offers people you have added before, and keeps their record', async ({

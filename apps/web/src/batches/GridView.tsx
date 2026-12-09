@@ -1,12 +1,14 @@
-import { type PointerEvent, useRef, useState } from 'react'
+import { Fragment, type PointerEvent, useRef, useState } from 'react'
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
+import { Pill } from '../design/Pill'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
 import type { Member } from '../team/roster'
 import type { FloorInfo } from './floor'
 import { useLimits } from './limits'
+import { closeSlots, type Slot, type TileView } from './tileView'
 import { formatElapsed, statusOf, statusWord } from './timer'
 
 export interface RunningInfo {
@@ -27,6 +29,7 @@ function Tile({
   member,
   running,
   info,
+  view,
   onOpen,
   onStop,
   onHold,
@@ -36,6 +39,8 @@ function Tile({
   member: Member
   running: RunningInfo | undefined
   info: FloorInfo | undefined
+  /** The shift, the break and meal pills, and whether they are out. */
+  view: TileView | undefined
   /** Someone with no timer running: open what can be done for them. */
   onOpen: (anchor: HTMLButtonElement) => void
   /** On a bigger screen a tap picks the person, and the panel beside the grid does the rest. */
@@ -62,32 +67,59 @@ function Tile({
   const limits = useLimits()
   const status = running ? statusOf(running.ms, limits) : null
   const line = info?.line ?? null
-  // Only a timer tints a tile. A break or meal that is due gets a bar down the side instead, so the
-  // two never look alike.
+  // Only a timer tints a tile. A break or meal that is close shows on its own pill, so the two never
+  // look alike.
   const tint = status
   const sayStatus = status ? statusWord(status, limits) : ''
+  // While a timer runs only what is close is shown; otherwise the whole day.
+  const slots: readonly Slot[] = view ? (running ? closeSlots(view.slots) : view.slots) : []
+  const out = !running && view?.out ? view.out : null
+  const compliance = info?.compliance ? line : null
+  // The name says exactly what is on the tile, in the same order, then adds what the colors mean.
+  const word = (x: Slot) =>
+    `${x.state === 'add' ? '+ ' : ''}${x.kind === 'break' ? 'Break' : 'Meal'}`
+  const shown = [
+    member.name,
+    view ? `(${view.range})` : '',
+    running ? formatElapsed(running.ms) : '',
+    compliance
+      ? `${compliance.label} ${compliance.time}`
+      : view?.note
+        ? view.note
+        : slots
+            .map(
+              (x) =>
+                `${word(x)}${x.time ? ` ${x.time}` : ''}${x.state === 'missed' ? ' missed' : ''}`,
+            )
+            .join(' '),
+    !compliance && !running ? (view?.ghost ?? '') : '',
+    out ? `${out.kind === 'break' ? 'Break' : 'Meal'} Due back ${out.time}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const also = [
+    ...slots
+      .filter((x) => SAID[x.state])
+      .map((x) => `${x.kind === 'break' ? 'Break' : 'Meal'}${SAID[x.state]}`),
+    sayStatus,
+  ].filter(Boolean)
+  const said = [shown, ...also].join('. ')
   return (
     <button
       type="button"
       className="fx-tile"
       data-running={running ? 'true' : undefined}
-      data-away={!running && line?.kind === 'away' ? 'true' : undefined}
+      data-away={out ? 'true' : undefined}
       data-arriving={line?.kind === 'starts' ? 'true' : undefined}
       data-status={tint ?? undefined}
-      // A meal that is close or past is red, and from 15 minutes out the tile pulses: meals must not
-      // be missed. A break that is due is amber. Both ride on the side of the tile, so they show
-      // whether or not a timer is running.
-      data-flag={info?.mealAlert ? 'meal' : line?.kind === 'due' ? 'due' : undefined}
+      // A meal that is close or past pulses, from 15 minutes out: meals must not be missed. It rides
+      // on the tile whether or not a timer is running.
       data-pulse={info?.mealAlert === 'urgent' ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
       data-compliance={info?.compliance ? 'true' : undefined}
       aria-pressed={onSelect ? Boolean(selected) : undefined}
       // The name starts with what is shown, so saying what you see (for voice control) works.
-      aria-label={
-        running
-          ? `${member.name} ${formatElapsed(running.ms)}${line ? ` ${line.text}` : ''}${sayStatus ? `. ${sayStatus}` : ''}. ${onSelect ? 'Show details' : 'Stop timer'}`
-          : `${member.name}${line ? ` ${line.text}` : ''}. ${onSelect ? 'Show details' : 'Choose an action'}`
-      }
+      aria-label={`${said}. ${running ? (onSelect ? 'Show details' : 'Stop timer') : onSelect ? 'Show details' : 'Choose an action'}`}
       onPointerDown={down}
       onPointerUp={clear}
       onPointerCancel={clear}
@@ -103,26 +135,71 @@ function Tile({
         else onOpen(event.currentTarget)
       }}
     >
-      <span className="fx-tile__name">{member.name}</span>
+      <span className="fx-tile__head" aria-hidden="true">
+        <span className="fx-tile__name">{member.name}</span>{' '}
+        {view ? <span className="fx-tile__shift">({view.range})</span> : null}
+      </span>{' '}
       {running ? (
-        <>
-          {' '}
-          <span className="fx-tile__clock" aria-hidden="true">
-            {formatElapsed(running.ms)}
-          </span>
-        </>
+        <span className="fx-tile__clock" aria-hidden="true">
+          {formatElapsed(running.ms)}
+        </span>
       ) : null}
-      {line ? (
+      {compliance ? (
+        <span className="fx-tile__alert" aria-hidden="true">
+          <span className="fx-tile__what">{compliance.label}</span>{' '}
+          <span className="fx-tile__when">{compliance.time}</span>
+        </span>
+      ) : (
         <>
-          {' '}
-          <span className="fx-tile__word" aria-hidden="true">
-            <span className="fx-tile__what">{line.label}</span>{' '}
-            <span className="fx-tile__when">{line.time}</span>
-          </span>
+          {view?.note ? (
+            <span className="fx-tile__ghost" aria-hidden="true">
+              {view.note}
+            </span>
+          ) : (
+            slots.map((x) => (
+              <Fragment key={x.kind}>
+                <span className="fx-tile__slot" aria-hidden="true">
+                  <Pill kind={x.kind} state={x.state}>
+                    {x.state === 'add' ? '+ ' : ''}
+                    {x.kind === 'break' ? 'Break' : 'Meal'}
+                  </Pill>{' '}
+                  {x.time ? <span className="fx-tile__when">{x.time}</span> : null}{' '}
+                  {x.state === 'taken' ? <Icon name="check" size="sm" /> : null}
+                  {x.state === 'skipped' ? <Icon name="close" size="sm" /> : null}
+                  {x.state === 'missed' ? <span className="fx-tile__ghost">missed</span> : null}
+                </span>{' '}
+              </Fragment>
+            ))
+          )}
+          {!running && view?.ghost ? (
+            <>
+              {' '}
+              <span className="fx-tile__ghost" aria-hidden="true">
+                {view.ghost}
+              </span>
+            </>
+          ) : null}
         </>
+      )}
+      {out ? ' ' : null}
+      {out ? (
+        <span className="fx-tile__sash" data-kind={out.kind} aria-hidden="true">
+          <Pill kind={out.kind} state="coming">
+            {out.kind === 'break' ? 'Break' : 'Meal'}
+          </Pill>{' '}
+          Due back {out.time}
+        </span>
       ) : null}
     </button>
   )
+}
+const SAID: Record<Slot['state'], string> = {
+  coming: '',
+  soon: ', close',
+  taken: ', taken',
+  skipped: ', skipped',
+  missed: ', missed',
+  add: '',
 }
 export interface GridViewProps {
   /** Going home within the hour, or past it and still timing. Shown first. */
@@ -136,6 +213,8 @@ export interface GridViewProps {
   running: ReadonlyMap<string, RunningInfo>
   /** What each tile says besides the name, by shift. */
   info: ReadonlyMap<string, FloorInfo>
+  /** The shift and the break and meal pills each tile shows, by shift. */
+  views: ReadonlyMap<string, TileView>
   showOthers: boolean
   onToggleOthers: () => void
   /** Whether to show the line that explains the taps. It goes away once they are known. */
@@ -162,6 +241,7 @@ export function GridView(props: GridViewProps) {
           member={m}
           running={props.running.get(m.id)}
           info={props.info.get(m.id)}
+          view={props.views.get(m.id)}
           onOpen={(anchor) => props.onOpen(m, anchor)}
           onSelect={props.select ? () => props.select?.onSelect(m) : undefined}
           selected={props.select?.selectedId === m.id}

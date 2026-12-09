@@ -106,7 +106,7 @@
     /* Shape: soft corners, nothing is pill-shaped except the switch and radio, and nothing has a shadow */
     --radius-control: 12px;
     --radius-sheet: 20px;
-    --radius-round: 9999px; /* Switch and Radio only */
+    --radius-round: 9999px; /* Switch, Radio and Pill only */
     --hairline: 1px;
     --stroke: 2px; /* outlines of checkbox, radio and switch */
 

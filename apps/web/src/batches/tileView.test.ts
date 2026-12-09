@@ -1,0 +1,116 @@
+import { DEFAULT_RULES } from '@flexhub/shared'
+import { describe, expect, it } from 'vitest'
+import type { EntryRow } from '../schedule/model'
+import type { Member } from '../team/roster'
+import { floorInfo } from './floor'
+import { closeSlots, tileView } from './tileView'
+
+const h = (hours: number, minutes = 0) => hours * 60 + minutes
+const member = (extra: Partial<Member> = {}): Member => ({
+  id: 'a',
+  personId: 'p',
+  gridName: 'Ren',
+  preferredName: '',
+  employeeId: '',
+  name: 'Ren',
+  startMin: h(6),
+  endMin: h(14, 30),
+  badges: [],
+  isTl: false,
+  callOut: false,
+  sfs: false,
+  training: false,
+  partnerId: null,
+  arrivedMin: null,
+  leftMin: null,
+  ...extra,
+})
+const entry = (
+  id: string,
+  kind: 'break' | 'meal',
+  startMin: number,
+  extra: Partial<EntryRow> = {},
+): EntryRow => ({
+  id,
+  shiftId: 'a',
+  kind,
+  startMin,
+  lengthMin: kind === 'break' ? 15 : 30,
+  locked: false,
+  reason: null,
+  takenAt: null,
+  ...extra,
+})
+const view = (m: Member, e: EntryRow[], now: number | null, built = true) => {
+  const ms = now === null ? 0 : new Date(2031, 0, 1, 0, 0).getTime() + now * 60_000
+  const info = floorInfo(m, e, now, ms, DEFAULT_RULES)
+  return tileView(m, info, now, DEFAULT_RULES, built)
+}
+const both = [entry('b', 'break', h(8, 30)), entry('m', 'meal', h(11))]
+describe('tileView', () => {
+  it('shows the shift short, and a pill each for break and meal', () => {
+    const v = view(member(), both, h(7))
+    expect(v.range).toBe('6a–2:30p')
+    expect(v.slots).toEqual([
+      { kind: 'break', state: 'coming', time: '8:30a' },
+      { kind: 'meal', state: 'coming', time: '11:00a' },
+    ])
+    expect(v.ghost).toBeNull()
+  })
+  it('marks a break within half an hour or due as soon, and a long past one as missed', () => {
+    expect(view(member(), both, h(8)).slots[0]?.state).toBe('soon')
+    expect(view(member(), both, h(8, 45)).slots[0]?.state).toBe('soon')
+    expect(view(member(), both, h(9, 31)).slots[0]?.state).toBe('missed')
+  })
+  it('marks a meal close, including the latest it may start, as soon', () => {
+    expect(view(member(), both, h(10, 30)).slots[1]?.state).toBe('soon')
+    expect(view(member(), [entry('m', 'meal', h(13))], h(11, 40)).slots[1]?.state).toBe('soon')
+  })
+  it('shows what has happened: taken at the real time, and a skipped break', () => {
+    const taken = entry('b', 'break', h(8, 30), { takenAt: new Date(2031, 0, 1, 8, 40).getTime() })
+    const skipped = entry('b', 'break', h(8, 30), { skippedAt: 1 })
+    expect(view(member(), [taken, both[1] as EntryRow], h(9)).slots[0]?.state).toBe('taken')
+    expect(view(member(), [skipped, both[1] as EntryRow], h(9)).slots[0]?.state).toBe('skipped')
+  })
+  it('offers to add one that is needed and not planned, once there is a schedule', () => {
+    const v = view(member(), [entry('b', 'break', h(8, 30))], h(7))
+    expect(v.slots[1]).toEqual({ kind: 'meal', state: 'add', time: '' })
+    expect(view(member(), [], h(7), false)).toMatchObject({ slots: [], ghost: 'No schedule yet' })
+  })
+  it('says there is no meal on a short shift, and keeps its break', () => {
+    const short = member({ startMin: h(9), endMin: h(13) })
+    const v = view(short, [{ ...entry('b', 'break', h(10, 45)) }], h(9, 30))
+    expect(v.slots).toHaveLength(1)
+    expect(v.ghost).toBe('No meal needed')
+  })
+  it('says why someone has no pills', () => {
+    expect(view(member({ startMin: h(11), endMin: h(14) }), [], h(11, 30)).ghost).toBe(
+      'No break or meal needed',
+    )
+  })
+  it('replaces the lines with a note once the shift is over or cut short', () => {
+    expect(view(member({ leftMin: h(13, 15) }), both, h(13, 30)).note).toBe('Early Out 1:15p')
+    expect(view(member(), both, h(14, 45)).note).toBe('Ended 2:30p')
+  })
+  it('says when they are due back from a break or meal', () => {
+    const out = entry('b', 'break', h(8, 30), { takenAt: new Date(2031, 0, 1, 8, 30).getTime() })
+    const m = member()
+    const now = h(8, 40)
+    const info = floorInfo(
+      m,
+      [out, both[1] as EntryRow],
+      now,
+      new Date(2031, 0, 1, 8, 40).getTime(),
+      DEFAULT_RULES,
+    )
+    expect(tileView(m, info, now, DEFAULT_RULES, true).out).toEqual({
+      kind: 'break',
+      time: '8:45a',
+    })
+  })
+  it('keeps only what is close while a timer runs', () => {
+    const v = view(member(), both, h(8, 20))
+    expect(closeSlots(v.slots).map((s) => s.kind)).toEqual(['break'])
+    expect(closeSlots(view(member(), both, h(7)).slots)).toEqual([])
+  })
+})

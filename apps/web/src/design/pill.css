@@ -1,0 +1,41 @@
+@layer components {
+  /* Break and meal as pills. The state is the color: outline is coming, amber a break that is close,
+     red a meal that is close, quiet when done or skipped, dashed when there is nothing planned. */
+  .fx-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 3.25rem;
+    padding: 0 var(--space-2);
+    border: var(--stroke) solid var(--edge);
+    border-radius: var(--radius-round);
+    color: inherit;
+    font-size: var(--text-caption);
+    font-weight: var(--weight-title);
+    line-height: 1.125rem;
+    white-space: nowrap;
+  }
+  .fx-pill[data-state="soon"][data-kind="break"] {
+    border-color: var(--break);
+    background: var(--break);
+    color: var(--on-tile-watch);
+  }
+  .fx-pill[data-state="soon"][data-kind="meal"] {
+    border-color: var(--tile-over);
+    background: var(--tile-over);
+    color: var(--on-tile-over);
+  }
+  .fx-pill[data-state="taken"] {
+    border-color: var(--rule);
+    color: var(--on-tile-dim);
+  }
+  .fx-pill[data-state="skipped"],
+  .fx-pill[data-state="add"] {
+    border-style: dashed;
+    color: var(--on-tile-dim);
+  }
+  .fx-pill[data-state="missed"] {
+    border-color: var(--over);
+    color: var(--over);
+  }
+}

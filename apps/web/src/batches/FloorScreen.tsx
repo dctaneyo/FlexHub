@@ -48,6 +48,7 @@ import { buildLog } from './log'
 import { type NeedItem, needsYou } from './needs'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
+import { tileView } from './tileView'
 import {
   type Batch,
   batchesFor,
@@ -173,6 +174,15 @@ export function FloorScreen() {
   )
   const infoById = new Map<string, FloorInfo>(
     crew.map((m) => [m.id, floorInfo(m, entries, minutesNow, now, settings.rules)]),
+  )
+  // Whether anyone has a break or meal yet, so a day with no schedule says so once instead of
+  // offering to add one to everybody.
+  const built = entries.some((e) => crew.some((m) => m.id === e.shiftId))
+  const views = new Map(
+    crew.map((m) => {
+      const info = infoById.get(m.id) as FloorInfo
+      return [m.id, tileView(m, info, minutesNow, settings.rules, built)] as const
+    }),
   )
   const onDayIds = useMemo(() => new Set(members.map((m) => m.personId)), [members])
 
@@ -529,6 +539,7 @@ export function FloorScreen() {
                 others={others}
                 running={runningById}
                 info={infoById}
+                views={views}
                 showOthers={showOthers}
                 onToggleOthers={() => setShowOthers((open) => !open)}
                 showHint={showHint}

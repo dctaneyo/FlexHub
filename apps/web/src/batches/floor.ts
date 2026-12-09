@@ -38,6 +38,8 @@ export interface FloorInfo {
   missed: EntryRow[]
   /** The break or meal they are out on now, if any. */
   away: EntryRow | null
+  /** When they are due back from it, in minutes into the day. */
+  backMin: number | null
   /** All their breaks and meals, in time order, for the menu to list. */
   entries: EntryRow[]
   /** When their shift ends, in minutes. */
@@ -95,6 +97,7 @@ export function floorInfo(
     next,
     missed,
     away: out?.entry ?? null,
+    backMin: out ? minuteOfDay(out.backBy) : null,
     entries: mine,
     endMin,
     mealAlert: mealAlert(open, hours, nowMin, rules),
