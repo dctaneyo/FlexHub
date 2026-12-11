@@ -4,6 +4,7 @@ import { Checkbox } from '../design/Checkbox'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
+import { isOwned } from './centers'
 import type { Member } from './roster'
 
 /**
@@ -15,8 +16,9 @@ export function SfsSheet(props: {
   onSave: (shiftId: string, sfs: boolean) => void
   onClose: () => void
 }) {
-  // Team leads have no schedule to plan, so they are not offered.
-  const people = props.members.filter((m) => !m.isTl)
+  // Team leads have no schedule to plan, and the SFS team is Fulfillment's: only those working in
+  // Fulfillment today are offered, not the rest of the store.
+  const people = props.members.filter((m) => !m.isTl && isOwned(m.workCenter))
   const [picked, setPicked] = useState(() => new Set(people.filter((m) => m.sfs).map((m) => m.id)))
   const toggle = (id: string, on: boolean) =>
     setPicked((current) => {

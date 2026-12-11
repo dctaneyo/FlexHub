@@ -175,14 +175,16 @@ export function TeamPanel(props: TeamPanelProps) {
         <Text as="h3" variant="caption" className="fx-panel__title">
           Today
         </Text>
-        {TODAY_FLAGS.map(({ flag, label }) => (
-          <Switch
-            key={flag}
-            label={label}
-            checked={member[flag]}
-            onChange={(on) => props.onToggle(member, flag, on)}
-          />
-        ))}
+        {TODAY_FLAGS.filter(({ flag }) => flag !== 'sfs' || isOwned(member.workCenter)).map(
+          ({ flag, label }) => (
+            <Switch
+              key={flag}
+              label={label}
+              checked={member[flag]}
+              onChange={(on) => props.onToggle(member, flag, on)}
+            />
+          ),
+        )}
         <div className="fx-row fx-row--two">
           <span>Partner and badges</span>
           <Button

@@ -220,7 +220,13 @@ export function TeamScreen() {
         void runQuick(x, fresh)
       }}
       onRemove={(x) => void remove(x)}
-      onSfs={(list, on) => {
+      onSfs={(everyone, on) => {
+        // The SFS team is Fulfillment's: ticked people from other work centers are left as they are.
+        const list = everyone.filter((x) => isOwned(x.workCenter))
+        if (list.length === 0) {
+          toast({ message: 'The SFS team is for people working in Fulfillment.' })
+          return
+        }
         void setSfs(
           list.map((x) => x.id),
           on,
@@ -539,7 +545,8 @@ export function TeamScreen() {
           badges={todayFor.badges.join(', ')}
           partnerId={todayFor.partnerId}
           partnerOptions={members
-            .filter((o) => o.id !== todayFor.id && !o.isTl && !o.callOut)
+            // Breaks and meals are taken together only inside Fulfillment.
+            .filter((o) => o.id !== todayFor.id && !o.isTl && !o.callOut && isOwned(o.workCenter))
             .map((o) => ({ id: o.id, label: o.name }))}
           onClose={() => setTodayFor(null)}
           onSave={(badges, partnerId) => {

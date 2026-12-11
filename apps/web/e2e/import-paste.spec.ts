@@ -146,3 +146,19 @@ test('a work center that is not on the list is added to it', async ({ page }) =>
   await expect(list).toContainText('Pharmacy')
   await expect(list).toContainText('Techs')
 })
+
+test('the SFS team is picked from Fulfillment only', async ({ page }) => {
+  await page.clock.install({ time: new Date(2031, 8, 30, 9, 0) })
+  await page.goto('/team?day=2031-09-30')
+  const review = await open(page)
+  await review.getByRole('button', { name: /^Add 11 to/ }).click()
+  await expect(page.getByText(/^Added 11 to/)).toBeVisible()
+  await page.getByRole('button', { name: 'SFS team' }).click()
+  const sheet = page.getByRole('dialog', { name: 'SFS team today' })
+  // Fulfillment's own, not the team lead; nobody from the other work centers.
+  for (const name of ['Kim', 'Jo', 'Wesley'])
+    await expect(sheet.getByRole('checkbox', { name })).toBeVisible()
+  for (const name of ['Lee', 'Sonia', 'Dee', 'Pat', 'Sam', 'James'])
+    await expect(sheet.getByRole('checkbox', { name })).toHaveCount(0)
+  await expect(sheet.getByRole('checkbox')).toHaveCount(3)
+})
