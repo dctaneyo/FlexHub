@@ -29,6 +29,8 @@ export function PasteImport(props: {
   onDateChange: (date: string) => void
   people: readonly KnownPerson[]
   members: readonly Member[]
+  /** Whether the day's team has been read from the device, so what is new and what is there is right. */
+  ready: boolean
   /** Offered when photos can be read too. */
   onUsePhotos: (() => void) | null
   onApply: (items: PastePlanItem[]) => void
@@ -213,7 +215,7 @@ export function PasteImport(props: {
       title="Import the daily grid"
       onClose={props.onClose}
       footer={
-        <Button variant="primary" disabled={text.trim() === ''} onClick={doRead}>
+        <Button variant="primary" disabled={!props.ready || text.trim() === ''} onClick={doRead}>
           Read the grid
         </Button>
       }

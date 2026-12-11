@@ -39,6 +39,8 @@ export interface AppSettings {
   keepAwake: boolean
   /** The work centers to choose from. Fulfillment is first and always there. */
   centers: string[]
+  /** Work centers left off the printed grid. New ones are on until they are turned off. */
+  printHidden: string[]
 }
 
 const R = DEFAULT_RULES
@@ -183,6 +185,7 @@ export const fieldOf = (id: FieldId): Field => byId.get(id) as Field
 export const KEEP_AWAKE = 'keepAwake'
 /** Saved on its own and kept when every setting is put back, since it is a list, not a rule. */
 export const WORK_CENTERS = 'workCenters'
+export const PRINT_HIDDEN = 'printHidden'
 /** Every name a setting can be saved under. */
 export const SETTING_KEYS: readonly string[] = [...FIELDS.map((f) => f.id), KEEP_AWAKE]
 
@@ -243,6 +246,11 @@ export function resolveSettings(saved: Readonly<Record<string, unknown>>): AppSe
     timer: { watchMin: values['timer.watch'], overMin: values['timer.over'] },
     keepAwake: saved[KEEP_AWAKE] !== false,
     centers: resolveCenters(saved[WORK_CENTERS]),
+    printHidden: Array.isArray(saved[PRINT_HIDDEN])
+      ? (saved[PRINT_HIDDEN] as unknown[])
+          .filter((v): v is string => typeof v === 'string' && v.length <= 100)
+          .slice(0, 100)
+      : [],
   }
 }
 

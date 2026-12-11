@@ -40,6 +40,8 @@ export interface ImportSheetProps {
   onApplyPaste: (items: PastePlanItem[]) => void
   /** Whether photos can be read here too. Pasting always can. */
   photosAvailable: boolean
+  /** Whether the day's team has been read from the device. */
+  ready: boolean
   onClose: () => void
 }
 
@@ -67,6 +69,7 @@ export function ImportSheet({
   onApply,
   onApplyPaste,
   photosAvailable,
+  ready,
   onClose,
 }: ImportSheetProps) {
   const [mode, setMode] = useState<'paste' | 'photos'>('paste')
@@ -143,6 +146,7 @@ export function ImportSheet({
         onDateChange={onDateChange}
         people={people}
         members={members}
+        ready={ready}
         onUsePhotos={photosAvailable ? () => setMode('photos') : null}
         onApply={onApplyPaste}
         onClose={onClose}

@@ -1,6 +1,6 @@
 import { stableUuid } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
-import { SETTING_KEYS, WORK_CENTERS } from './model'
+import { PRINT_HIDDEN, SETTING_KEYS, WORK_CENTERS } from './model'
 
 const idFor = (key: string) => stableUuid(`setting:${key}`)
 
@@ -20,6 +20,14 @@ export async function saveSetting(key: string, value: number | boolean): Promise
 export async function saveCenters(list: readonly string[]): Promise<void> {
   await (await engine()).update('settings', await idFor(WORK_CENTERS), {
     key: WORK_CENTERS,
+    value: [...list],
+    deletedAt: null,
+  })
+}
+/** Saves which work centers are left off the printed grid. */
+export async function savePrintHidden(list: readonly string[]): Promise<void> {
+  await (await engine()).update('settings', await idFor(PRINT_HIDDEN), {
+    key: PRINT_HIDDEN,
     value: [...list],
     deletedAt: null,
   })

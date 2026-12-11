@@ -13,10 +13,11 @@ import { Text } from '../design/Text'
 import { TextField } from '../design/TextField'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
+import { PrintSheet } from '../grid/PrintSheet'
 import { PersonProfile } from '../person/PersonScreen'
 import { awayNow } from '../schedule/due'
 import { entriesFor, spikesFor } from '../schedule/model'
-import { saveCenters } from '../settings/actions'
+import { saveCenters, savePrintHidden } from '../settings/actions'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
@@ -70,6 +71,7 @@ export function TeamScreen() {
   const [todayFor, setTodayFor] = useState<Member | null>(null)
   const [importing, setImporting] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [printing, setPrinting] = useState(false)
   const [clearing, setClearing] = useState<DayClear | null>(null)
   const [alsoPeople, setAlsoPeople] = useState(true)
   const [canImport, setCanImport] = useState<boolean | null>(null)
@@ -273,6 +275,10 @@ export function TeamScreen() {
                   Add TM
                 </Button>
                 <Button onClick={() => setPicking(true)}>SFS team</Button>
+                <Menu
+                  label="More for the team"
+                  items={[{ label: 'Print the grid', onSelect: () => setPrinting(true) }]}
+                />
               </div>
               <Text as="h2" variant="title3" className="fx-team__count">
                 {summary(members)}
@@ -423,6 +429,7 @@ export function TeamScreen() {
           members={members}
           onClose={() => setImporting(false)}
           photosAvailable={canImport === true}
+          ready={ready}
           onApply={(items) => {
             setImporting(false)
             void applyImport(date, items).then(() =>
@@ -448,6 +455,16 @@ export function TeamScreen() {
         />
       ) : null}
 
+      {printing ? (
+        <PrintSheet
+          date={date}
+          members={members}
+          centers={settings.centers}
+          hidden={settings.printHidden}
+          onHiddenChange={(list) => void savePrintHidden(list)}
+          onClose={() => setPrinting(false)}
+        />
+      ) : null}
       {picking ? (
         <SfsSheet
           members={members}

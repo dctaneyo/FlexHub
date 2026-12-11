@@ -233,6 +233,28 @@
     font-size: var(--text-caption);
     font-weight: var(--weight-regular);
   }
+  /* What to print: each work center with its sub-centers set in underneath. */
+  .fx-print__list,
+  .fx-print__subs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fx-print__center {
+    border-bottom: var(--hairline) solid var(--rule);
+  }
+  .fx-print__subs {
+    padding-inline-start: var(--space-8);
+  }
+  .fx-print__label {
+    display: flex;
+    gap: var(--space-3);
+    align-items: baseline;
+  }
+  .fx-print__quick {
+    display: flex;
+    gap: var(--space-2);
+  }
   /* One tap to see a single work center. Only there when the day has more than one. */
   .fx-chips {
     display: flex;
