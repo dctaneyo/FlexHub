@@ -265,6 +265,17 @@ describe('parseGridPaste', () => {
       endMin: h(15),
     })
   })
+  it('reads a person whose name and shift came on separate lines, or in separate boxes', () => {
+    const r = parseGridPaste(
+      'Fulfillment2\nFulfillment\nFulfillment\nAaa, Pat (1001)\nTL 6a-230p (8.00)\nBbb, Al (1002) *\n\n7a-330p\n',
+    )
+    expect(r.rows.map((x) => [x.gridName, x.badges, x.startMin, x.endMin])).toEqual([
+      ['Aaa, Pat', ['TL'], h(6), h(14, 30)],
+      ['Bbb, Al', [], h(7), h(15, 30)],
+    ])
+    expect(r.rows[1]?.split).toBe(true)
+    expect(r.notes).toEqual([])
+  })
   it('reads nothing from text that is not a grid', () => {
     expect(parseGridPaste('hello there').rows).toEqual([])
     expect(parseGridPaste('').rows).toEqual([])

@@ -141,3 +141,33 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   expect(Math.abs(today.y - open.y)).toBeLessThan(5)
   await noSidewaysScroll(page)
 })
+test('on a computer the grid can be pasted the moment the import opens', async ({ page }) => {
+  await page.goto('/team?day=2032-02-20')
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  const box = page.getByRole('dialog', { name: 'Import the daily grid' }).getByLabel('Daily grid')
+  // The box has the cursor already, so Ctrl+V or Cmd+V goes straight in.
+  await expect(box).toBeFocused()
+  await page.keyboard.insertText(
+    'Fulfillment1\nFulfillment\nFulfillment\nAaa, Pat (7301)6a-230p (8.00)',
+  )
+  await expect(box).toHaveValue(/Aaa, Pat/)
+  // And a paste that lands anywhere else in the sheet still reaches the box.
+  await box.fill('')
+  await page
+    .getByRole('heading', { name: 'Import the daily grid' })
+    .focus()
+    .catch(() => {})
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData(
+      'text/plain',
+      'Fulfillment1\nFulfillment\nFulfillment\nBbb, Sam (7302)7a-330p (8.00)',
+    )
+    ;(document.querySelector('[role="dialog"]') as HTMLElement).dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    )
+  })
+  await expect(box).toHaveValue(/Bbb, Sam/)
+  await page.getByRole('button', { name: 'Read the grid' }).click()
+  await expect(page.getByRole('dialog', { name: 'Check the team' })).toContainText('1 team members')
+})

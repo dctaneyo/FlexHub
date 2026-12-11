@@ -1,5 +1,5 @@
 import { mergeSplits, type PasteRow, parseGridPaste } from '@flexhub/shared'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../../design/Button'
 import { Checkbox } from '../../design/Checkbox'
 import { DateField } from '../../design/DateField'
@@ -41,6 +41,21 @@ export function PasteImport(props: {
   const [error, setError] = useState('')
   const [overrides, setOverrides] = useState<Record<string, boolean>>({})
   const [open, setOpen] = useState<Record<string, boolean>>({})
+  // Pasting works wherever focus is in the sheet, not only inside the box: on a computer the first
+  // thing done is Ctrl+V or Cmd+V.
+  useEffect(() => {
+    if (read) return
+    const onPaste = (event: ClipboardEvent) => {
+      if (event.target instanceof HTMLTextAreaElement) return
+      const pasted = event.clipboardData?.getData('text/plain')
+      if (!pasted) return
+      event.preventDefault()
+      setText(pasted)
+      setError('')
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [read])
   const plan = useMemo(
     () =>
       read
@@ -230,6 +245,7 @@ export function PasteImport(props: {
           value={text}
           onChange={setText}
           rows={8}
+          data-autofocus
           autoComplete="off"
           spellCheck={false}
           error={error || undefined}

@@ -180,6 +180,23 @@ const PERSON =
   /^(.+?)\s*\((\d{4})\)\s*(\*)?\s*([A-Za-z]*)\s*(\d{1,4})\s*([ap])\s*-\s*(\d{1,4})\s*([ap])\b/i
 /** A department header is a name with its count glued on: "Fulfillment56". */
 const DEPARTMENT = /^(.*[^\d\s])\s*(\d+)$/
+const NAME_AND_ID = /\(\d{4}\)\s*\*?\s*$/
+const SHIFT_START = /^[A-Za-z]*\s*\d{1,4}\s*[ap]\s*-/i
+/**
+ * Copying from a page can put a person's name and their shift on separate lines, when the page has
+ * them in separate boxes. A line that ends at the ID, followed by one that starts like a shift, is
+ * one person.
+ */
+function joinCells(lines: readonly string[]): string[] {
+  const out: string[] = []
+  for (const line of lines) {
+    const last = out[out.length - 1]
+    if (last !== undefined && NAME_AND_ID.test(last) && SHIFT_START.test(line))
+      out[out.length - 1] = `${last} ${line}`
+    else out.push(line)
+  }
+  return out
+}
 export function parseGridPaste(text: string): PasteResult {
   const rows: PasteRow[] = []
   const notes: string[] = []
@@ -192,7 +209,7 @@ export function parseGridPaste(text: string): PasteResult {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l !== '')
-  for (const line of lines) {
+  for (const line of joinCells(lines)) {
     const match = PERSON.exec(line)
     if (match) {
       if (skipping) continue
