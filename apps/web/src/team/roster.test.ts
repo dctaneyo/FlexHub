@@ -140,3 +140,26 @@ describe('someone with two shifts on one day', () => {
     expect(roster.map((m) => m.name)).toEqual(['Jay', 'Jay'])
   })
 })
+
+describe('helping and trained', () => {
+  const people = [
+    row('people', 'p1', { gridName: 'Doe, Jay', fulfillmentTrained: true }),
+    person('p2', 'Lee, Kim'),
+  ]
+  it('reads trained from the person', () => {
+    const roster = rosterFor(DAY, people, [shift('t1', 'p1', 360), shift('t2', 'p2', 420)])
+    expect(roster.map((m) => [m.name, m.trained])).toEqual([
+      ['Jay', true],
+      ['Kim', false],
+    ])
+  })
+  it('counts someone added by hand as helping, unless that was undone, and someone read from the grid as not', () => {
+    const roster = rosterFor(DAY, people, [
+      shift('t1', 'p1', 360, { source: 'manual' }),
+      shift('t2', 'p2', 420, { source: 'manual', helping: false }),
+      shift('t3', 'p2', 480, { source: 'import' }),
+      shift('t4', 'p1', 540, { source: 'import', helping: true }),
+    ])
+    expect(roster.map((m) => m.helping)).toEqual([true, false, false, true])
+  })
+})

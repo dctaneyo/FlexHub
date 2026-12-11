@@ -4,10 +4,11 @@ import { Button } from '../design/Button'
 import { Picker } from '../design/Picker'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
+import { Switch } from '../design/Switch'
 import { Text } from '../design/Text'
 import { TextField } from '../design/TextField'
 import { useSettings } from '../settings/useSettings'
-import { type Center, centerName, centerOptions, toStored } from './centers'
+import { type Center, centerName, centerOptions, isOwned, toStored } from './centers'
 import { type MemberErrors, validatePerson } from './roster'
 
 export interface PersonForm {
@@ -15,6 +16,8 @@ export interface PersonForm {
   preferredName: string
   employeeId: string
   homeCenter: Center
+  /** Trained to work in Fulfillment, so they can be asked to help from where they are. */
+  fulfillmentTrained: boolean
 }
 /**
  * Who someone is. These are the same on every day, so they are kept apart from today's shift:
@@ -84,6 +87,13 @@ export function PersonSheet(props: {
           onChange={(v) => set('homeCenter', toStored(v))}
           hint="Fills in Works in today the next time they are added."
         />
+        {isOwned(form.homeCenter) ? null : (
+          <Switch
+            label="Fulfillment trained"
+            checked={form.fulfillmentTrained}
+            onChange={(on) => set('fulfillmentTrained', on)}
+          />
+        )}
         <Text tone="graphite" variant="label">
           These apply on every day, not just today.
         </Text>

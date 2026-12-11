@@ -1,5 +1,6 @@
 import { Tag } from '../design/Tag'
 import { formatTime } from '../design/time'
+import { isOwned } from './centers'
 import type { Member } from './roster'
 /** What is true of this person today, as short labels: called out, on a break, late, leaving. */
 export function MemberTags({
@@ -19,6 +20,8 @@ export function MemberTags({
       {away ? <Tag>On {away}</Tag> : null}
       {m.isTl ? <Tag tone="accent">TL</Tag> : null}
       {m.sfs ? <Tag tone="accent">SFS</Tag> : null}
+      {m.helping && !isOwned(m.workCenter) ? <Tag tone="accent">Helping</Tag> : null}
+      {m.trained && !isOwned(m.workCenter) ? <Tag>Fulfillment trained</Tag> : null}
       {m.training ? <Tag tone="watch">Training</Tag> : null}
       {m.arrivedMin !== null ? (
         <Tag tone="watch">

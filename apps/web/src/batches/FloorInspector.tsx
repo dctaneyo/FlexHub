@@ -73,6 +73,8 @@ export interface SelectedActions {
   earlier: () => void
   later: () => void
   discard: () => void
+  /** For someone brought in from another work center: send them back. */
+  stopHelping: (() => void) | null
 }
 /** The person picked on the grid: their day at a glance, and everything that can be done for them. */
 export function SelectedPanel(props: {
@@ -187,6 +189,11 @@ export function SelectedPanel(props: {
         ) : sendTarget ? (
           <Button variant={due ? 'primary' : 'secondary'} onClick={() => actions.send(sendTarget)}>
             Send {kindWord(sendTarget.kind)}
+          </Button>
+        ) : null}
+        {actions.stopHelping ? (
+          <Button variant="quiet" onClick={actions.stopHelping}>
+            Stop helping
           </Button>
         ) : null}
         {actions.earlyOut ? (

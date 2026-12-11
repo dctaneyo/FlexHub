@@ -525,6 +525,29 @@
     font-size: var(--text-label);
     font-weight: var(--weight-regular);
   }
+  /* The list of people to bring to the Floor: one button each, name and where they are from. */
+  .fx-helpers {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fx-helpers__pick {
+    width: 100%;
+    justify-content: space-between;
+    text-align: start;
+  }
+  .fx-helpers__who {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .fx-helpers__line {
+    color: var(--graphite);
+    font-size: var(--text-label);
+  }
   .fx-row--two {
     grid-template-columns: 1fr auto;
     border-top: var(--hairline) solid var(--rule);

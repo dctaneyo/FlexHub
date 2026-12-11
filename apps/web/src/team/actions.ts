@@ -103,6 +103,7 @@ export async function savePerson(args: {
   preferredName: string
   employeeId: string
   homeCenter: string | null
+  fulfillmentTrained: boolean
 }): Promise<void> {
   const engine = await openEngine()
   if (!engine) throw new Error('This browser cannot store data on the device.')
@@ -111,8 +112,15 @@ export async function savePerson(args: {
     preferredName: args.preferredName.trim() || null,
     employeeId: args.employeeId.trim() || null,
     homeCenter: toStored(args.homeCenter),
+    fulfillmentTrained: args.fulfillmentTrained,
     deletedAt: null,
   })
+}
+/** Brings someone from another work center onto the Floor for the day, or sends them back. */
+export async function setHelping(shiftId: string, helping: boolean): Promise<void> {
+  const engine = await openEngine()
+  if (!engine) throw new Error('This browser cannot store data on the device.')
+  await engine.update('dayTms', shiftId, { helping })
 }
 /** Badges and who to take breaks and meals with, for one person on one day. */
 export async function saveToday(args: {

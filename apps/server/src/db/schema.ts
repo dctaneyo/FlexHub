@@ -87,6 +87,8 @@ export const people = pgTable(
     sfs: boolean('sfs').notNull().default(false),
     /** Where they usually work. Empty means Fulfillment. Fills in the work center when they are added to a day. */
     homeCenter: text('home_center'),
+    /** Trained to work in Fulfillment, though they work somewhere else, so they can be asked to help. */
+    fulfillmentTrained: boolean('fulfillment_trained').notNull().default(false),
   },
   (t) => [
     index('people_seq_idx').on(t.userId, t.seq),
@@ -139,6 +141,8 @@ export const dayTms = pgTable(
     partnerId: uuid('partner_id'),
     /** The work center they work in on this day. Empty means Fulfillment. */
     workCenter: text('work_center'),
+    /** Brought in to help Fulfillment today, from another work center. Empty means the usual rule: hand-added people are helping, people read from the grid are not. */
+    helping: boolean('helping'),
     source: text('source', { enum: ['import', 'manual'] }).notNull(),
   },
   (t) => [

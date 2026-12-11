@@ -30,8 +30,13 @@ export interface Member {
   workCenter?: string | null
   /** Where they usually work, from their profile. Empty or missing means Fulfillment. */
   homeCenter?: string | null
-  /** Added by hand rather than read from the grid: someone brought in to help, not just on the day. */
-  addedByHand?: boolean
+  /**
+   * Brought in to help Fulfillment today, from another work center. People added by hand are
+   * helping unless that was undone; people read from the grid are not until they are brought in.
+   */
+  helping?: boolean
+  /** Trained to work in Fulfillment, from their profile. */
+  trained?: boolean
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -55,13 +60,18 @@ export function rosterFor(
         employeeId: text(person?.fields.employeeId),
       }
       const home = person?.fields.homeCenter
-      return { row, named, home: typeof home === 'string' ? home : null }
+      return {
+        row,
+        named,
+        home: typeof home === 'string' ? home : null,
+        trained: person?.fields.fulfillmentTrained === true,
+      }
     })
   // Someone with two shifts on the day is one person, so they are not told apart from themselves.
   const roster = [...new Map(entries.map((e) => [e.named.id, e.named])).values()]
   const shiftIds = new Set(entries.map((e) => e.row.id))
   return entries
-    .map(({ row, named, home }) => ({
+    .map(({ row, named, home, trained }) => ({
       id: row.id,
       personId: named.id,
       gridName: named.gridName,
@@ -79,7 +89,11 @@ export function rosterFor(
         typeof row.fields.workCenter === 'string' ? row.fields.workCenter : null,
       ),
       homeCenter: toStored(home),
-      addedByHand: row.fields.source === 'manual',
+      helping:
+        typeof row.fields.helping === 'boolean'
+          ? row.fields.helping
+          : row.fields.source === 'manual',
+      trained: trained,
       arrivedMin: typeof row.fields.arrivedMin === 'number' ? row.fields.arrivedMin : null,
       leftMin: typeof row.fields.leftMin === 'number' ? row.fields.leftMin : null,
       // A link to someone who is no longer on the day is no link.

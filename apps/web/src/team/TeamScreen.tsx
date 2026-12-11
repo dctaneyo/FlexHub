@@ -491,6 +491,7 @@ export function TeamScreen() {
             preferredName: personEdit.preferredName,
             employeeId: personEdit.employeeId,
             homeCenter: personEdit.homeCenter ?? null,
+            fulfillmentTrained: personEdit.trained === true,
           }}
           others={known.filter((p) => p.id !== personEdit.personId)}
           onClose={() => setPersonEdit(null)}
@@ -508,6 +509,7 @@ export function TeamScreen() {
                   preferredName: was.preferredName,
                   employeeId: was.employeeId,
                   homeCenter: was.homeCenter ?? null,
+                  fulfillmentTrained: was.trained === true,
                 }),
             })
           }}

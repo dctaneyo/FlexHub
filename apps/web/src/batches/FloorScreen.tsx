@@ -21,7 +21,7 @@ import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
-import { quickUpdate, saveMember } from '../team/actions'
+import { quickUpdate, saveMember, setHelping } from '../team/actions'
 import { type Center, isOwned, toStored } from '../team/centers'
 import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
 import { type Member, working } from '../team/roster'
@@ -44,6 +44,7 @@ import { NeedsList, type SelectedActions, SelectedPanel } from './FloorInspector
 import { FloorStats } from './FloorStats'
 import { bandOf, type FloorInfo, floorInfo } from './floor'
 import { GridView, type RunningInfo } from './GridView'
+import { HelperSheet } from './HelperSheet'
 import { useFadingHint } from './hint'
 import { LimitsProvider } from './limits'
 import { buildLog } from './log'
@@ -98,6 +99,7 @@ export function FloorScreen() {
   const members = useMemo(() => [...carried.members, ...dayMembers], [carried.members, dayMembers])
   const carriedIds = useMemo(() => new Set(carried.members.map((m) => m.id)), [carried.members])
   const [adding, setAdding] = useState(false)
+  const [bringing, setBringing] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const [showHint, hintUsed] = useFadingHint('flexhub.floorHint', 6)
@@ -163,10 +165,9 @@ export function FloorScreen() {
     ...crew.filter(
       (m) =>
         !isOwned(m.workCenter) &&
-        m.addedByHand &&
+        m.helping &&
         !runningById.has(m.id) &&
-        minutesNow !== null &&
-        onDuty(working(m), minutesNow),
+        (minutesNow === null || onDuty(working(m), minutesNow)),
     ),
   ]
   // People from other work centers who are here now are a group of their own under the tiles.
@@ -418,6 +419,17 @@ export function FloorScreen() {
       discard: () => {
         if (r) discard(r)
       },
+      stopHelping:
+        !isOwned(m.workCenter) && m.helping && !r
+          ? () => {
+              void setHelping(m.id, false)
+              toast({
+                message: `${m.name} is back to their work center`,
+                actionLabel: 'Undo',
+                onAction: () => void setHelping(m.id, true),
+              })
+            }
+          : null,
     }
     if (!after) return base
     // In a sheet, doing something is the end of it.
@@ -439,6 +451,7 @@ export function FloorScreen() {
       earlier: base.earlier,
       later: base.later,
       discard: wrap(base.discard),
+      stopHelping: base.stopHelping ? wrap(base.stopHelping) : null,
     }
   }
   const edits = useShiftEdits({
@@ -516,7 +529,10 @@ export function FloorScreen() {
                 </Button>
                 <Menu
                   label="Floor options"
-                  items={[{ label: 'Add TM', icon: 'plus', onSelect: () => setAdding(true) }]}
+                  items={[
+                    { label: 'Add TM', icon: 'plus', onSelect: () => setAdding(true) },
+                    { label: 'Bring someone to the Floor', onSelect: () => setBringing(true) },
+                  ]}
                 />
               </div>
               <GridView
@@ -629,6 +645,24 @@ export function FloorScreen() {
           {sheetMember ? panelFor(sheetMember, { sheet: true }) : null}
         </Sheet>
         {edits.sheets}
+        {bringing ? (
+          <HelperSheet
+            people={dayMembers.filter(
+              (m) => !isOwned(m.workCenter) && !m.helping && !m.isTl && !m.callOut,
+            )}
+            nowMin={isToday ? minutesNow : null}
+            onClose={() => setBringing(false)}
+            onPick={(m) => {
+              setBringing(false)
+              void setHelping(m.id, true)
+              toast({
+                message: `${m.name} is on the Floor`,
+                actionLabel: 'Undo',
+                onAction: () => void setHelping(m.id, false),
+              })
+            }}
+          />
+        ) : null}
         <Sheet open={logOpen} title="Log" onClose={() => setLogOpen(false)}>
           <BatchLog
             log={log}
