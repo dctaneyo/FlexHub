@@ -5,6 +5,18 @@
     padding: 0;
     list-style: none;
   }
+  .fx-import__center {
+    border-bottom: var(--hairline) solid var(--rule);
+  }
+  .fx-import__centerhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .fx-import__centerhead .fx-checkbox {
+    flex: 1;
+  }
   .fx-import__item {
     display: flex;
     flex-direction: column;

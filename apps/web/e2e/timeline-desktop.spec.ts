@@ -44,7 +44,8 @@ async function setup(
     route.fulfill({ json: { gridDate: day, notes: [], rows, model: 'test' } }),
   )
   await page.goto('/team')
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20
@@ -207,7 +208,7 @@ test('the team is a table you can search, and on a wide screen tick, pick and ch
   await expect(page.getByText('No one matches')).toBeVisible()
   await page.getByRole('searchbox', { name: 'Search team' }).fill('')
   // The buttons are on the left like every other screen, with the count after them.
-  const buttons = await page.getByRole('button', { name: 'Import from photos' }).boundingBox()
+  const buttons = await page.getByRole('button', { name: 'Import the grid' }).boundingBox()
   const count = await page.getByRole('heading', { name: /working/ }).boundingBox()
   expect(buttons?.x).toBeLessThan(200)
   expect((count?.x ?? 0) + (count?.width ?? 0) / 2).toBeGreaterThan(buttons?.x ?? 0)
@@ -533,7 +534,8 @@ test('two days with the same people stay apart: nothing from one day shows up on
     route.fulfill({ json: { gridDate: '2032-05-11', notes: [], rows, model: 'test' } }),
   )
   await page.getByRole('link', { name: /^Team/ }).click()
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20

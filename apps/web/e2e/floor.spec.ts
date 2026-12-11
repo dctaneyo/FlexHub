@@ -41,7 +41,8 @@ async function setup(page: Page, which: 0 | 1 | 2 | 3 | 4 | 5 | 6) {
     route.fulfill({ json: { gridDate: day, notes: [], rows, model: 'test' } }),
   )
   await page.goto('/team')
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20
@@ -91,7 +92,7 @@ test('the floor says what is coming, sends people out and brings them back', asy
     'On break',
   )
   // Import is the main button there; adding by hand sits beside it.
-  await expect(page.getByRole('button', { name: 'Import from photos' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Import the grid' })).toHaveAttribute(
     'data-variant',
     'primary',
   )
@@ -264,7 +265,8 @@ test('those going home within the hour sit above a line, those coming in below i
     route.fulfill({ json: { gridDate: day, notes: [], rows, model: 'test' } }),
   )
   await page.goto('/team')
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20

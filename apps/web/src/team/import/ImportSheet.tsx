@@ -11,8 +11,10 @@ import { Text } from '../../design/Text'
 import { formatTime } from '../../design/time'
 import type { Member } from '../roster'
 import { type ReadResult, readGrid } from './api'
+import { PasteImport } from './PasteImport'
 import { shrinkPhoto } from './photos'
 import { type KnownPerson, otherGroups, type PlanItem, planImport } from './plan'
+import type { PastePlanItem } from './planPaste'
 import './import.css'
 
 const MAX_PHOTOS = 6
@@ -35,6 +37,9 @@ export interface ImportSheetProps {
   /** Who is on `date` now, to tell new from changed. */
   members: readonly Member[]
   onApply: (items: PlanItem[]) => void
+  onApplyPaste: (items: PastePlanItem[]) => void
+  /** Whether photos can be read here too. Pasting always can. */
+  photosAvailable: boolean
   onClose: () => void
 }
 
@@ -60,8 +65,11 @@ export function ImportSheet({
   people,
   members,
   onApply,
+  onApplyPaste,
+  photosAvailable,
   onClose,
 }: ImportSheetProps) {
+  const [mode, setMode] = useState<'paste' | 'photos'>('paste')
   const [step, setStep] = useState<Step>({ name: 'choose' })
   const [photos, setPhotos] = useState<Photo[]>([])
   const [preparing, setPreparing] = useState(false)
@@ -128,6 +136,18 @@ export function ImportSheet({
     [plan],
   )
 
+  if (mode === 'paste')
+    return (
+      <PasteImport
+        date={date}
+        onDateChange={onDateChange}
+        people={people}
+        members={members}
+        onUsePhotos={photosAvailable ? () => setMode('photos') : null}
+        onApply={onApplyPaste}
+        onClose={onClose}
+      />
+    )
   if (step.name === 'review') {
     const counts = {
       added: plan.filter((p) => p.status === 'new').length,
@@ -222,6 +242,9 @@ export function ImportSheet({
       }
     >
       <Stack gap="4">
+        <Button variant="quiet" onClick={() => setMode('paste')}>
+          Paste the grid instead
+        </Button>
         <Text as="p">
           Photograph the Fulfillment list from top to bottom. Let each photo overlap the last by a
           few rows so none are missed. Photos are read and then discarded; they are not saved.

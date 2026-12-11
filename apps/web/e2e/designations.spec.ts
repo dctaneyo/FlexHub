@@ -38,7 +38,8 @@ async function addTheTeam(page: Page) {
     route.fulfill({ json: { ...grid, model: 'test' } }),
   )
   await page.goto(`/team?day=${DAY}`)
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20
@@ -140,7 +141,8 @@ test('unlinking from one side frees both, and SFS is chosen day by day', async (
   const importDay = async (date: string) => {
     day = date
     await page.goto(`/team?day=${date}`)
-    await page.getByRole('button', { name: 'Import from photos' }).click()
+    await page.getByRole('button', { name: 'Import the grid' }).click()
+    await page.getByRole('button', { name: 'Use photos instead' }).click()
     await page
       .getByLabel('Photos of the daily grid')
       .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })

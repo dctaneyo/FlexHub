@@ -129,3 +129,14 @@ describe('validateMember', () => {
     expect(validateMember({ ...form, employeeId: '1234' }, others).employeeId).toMatch(/already/)
   })
 })
+
+describe('someone with two shifts on one day', () => {
+  it('is one person, so their name gets no mark to tell them from themselves', () => {
+    const roster = rosterFor(
+      DAY,
+      [person('p1', 'Doe, Jay')],
+      [shift('t1', 'p1', 360), shift('t2', 'p1', 840)],
+    )
+    expect(roster.map((m) => m.name)).toEqual(['Jay', 'Jay'])
+  })
+})

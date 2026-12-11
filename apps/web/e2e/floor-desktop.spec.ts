@@ -28,7 +28,8 @@ async function setup(page: Page, day: string, ids: [string, string, string]) {
     route.fulfill({ json: { gridDate: day, notes: [], rows, model: 'test' } }),
   )
   await page.goto('/team')
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20
@@ -192,10 +193,17 @@ test('on a wide screen, people from another work center have a column on Team an
   await page.getByRole('button', { name: 'Set time' }).click()
   await page.getByRole('button', { name: 'Add to day' }).click()
   await expect(page.getByRole('columnheader', { name: 'Work center' })).toBeVisible()
+  // With two centers on the day Team opens on Fulfillment, and All is one tap away.
+  const chips = page.getByRole('group', { name: 'Work center' })
+  await expect(chips.getByRole('button', { name: /^Fulfillment/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByRole('row').filter({ hasText: 'Mel' })).toHaveCount(0)
+  await chips.getByRole('button', { name: /^All/ }).click()
   const mel = page.getByRole('row').filter({ hasText: 'Mel' })
   await expect(mel).toContainText('Tech')
   // A chip for Specialty covers what is inside it.
-  const chips = page.getByRole('group', { name: 'Work center' })
   await chips.getByRole('button', { name: /^Specialty/ }).click()
   await expect(page.getByRole('row')).toHaveCount(2)
   await chips.getByRole('button', { name: /^All/ }).click()

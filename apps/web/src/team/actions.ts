@@ -1,4 +1,4 @@
-import { type ImportRow, stableUuid, uuidv7 } from '@flexhub/shared'
+import { type ImportRow, type PasteRow, stableUuid, uuidv7 } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
 import { toStored } from './centers'
 import { relink } from './links'
@@ -187,4 +187,69 @@ export async function applyImport(
         deletedAt: null,
       })
   }
+}
+/**
+ * Adds or updates the ticked rows of a pasted grid. A person seen before keeps their nickname and
+ * where they usually work; someone new is from the work center they are first found in. A shift
+ * that is already there is changed only in what the grid owns (hours, badges, team lead and work
+ * center), so a call-out or an SFS mark made today stays.
+ */
+export async function applyPaste(
+  date: string,
+  items: ReadonlyArray<{
+    row: PasteRow
+    personId: string | null
+    memberId: string | null
+    status: 'new' | 'update' | 'same'
+  }>,
+): Promise<void> {
+  const engine = await openEngine()
+  if (!engine) throw new Error('This browser cannot store data on the device.')
+  const dayId = await dayIdFor(date)
+  if (!(await engine.row('days', dayId))) {
+    await engine.update('days', dayId, { date, deletedAt: null })
+  }
+  const seen = new Set<string>()
+  const write = async (
+    { row, personId: known, memberId }: (typeof items)[number],
+    first: boolean,
+  ) => {
+    const personId = known ?? (await stableUuid(`person:${row.employeeId}`))
+    // A person with two shifts is written once.
+    if (first)
+      await engine.update('people', personId, {
+        gridName: row.gridName,
+        employeeId: row.employeeId,
+        ...(known ? {} : { homeCenter: toStored(row.center) }),
+        deletedAt: null,
+      })
+    const shift = {
+      personId,
+      startMin: row.startMin,
+      endMin: row.endMin,
+      badges: row.badges,
+      isTl: row.isTl,
+      workCenter: toStored(row.center),
+    }
+    if (memberId) await engine.update('dayTms', memberId, shift)
+    else
+      await engine.update('dayTms', uuidv7(), {
+        ...shift,
+        dayId,
+        callOut: false,
+        source: 'import',
+        deletedAt: null,
+      })
+  }
+  const todo = items
+    .filter((i) => i.status !== 'same')
+    .map((item) => {
+      const key = item.personId ?? item.row.employeeId
+      const first = !seen.has(key)
+      seen.add(key)
+      return { item, first }
+    })
+  // A day is a few hundred people, so they are written in groups rather than one at a time.
+  for (let i = 0; i < todo.length; i += 20)
+    await Promise.all(todo.slice(i, i + 20).map(({ item, first }) => write(item, first)))
 }

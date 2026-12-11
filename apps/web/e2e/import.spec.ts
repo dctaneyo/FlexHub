@@ -71,7 +71,8 @@ async function photoFile(page: Page) {
   return { name: 'grid.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(base64, 'base64') }
 }
 async function readPhotos(page: Page) {
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   await page.getByLabel('Photos of the daily grid').setInputFiles(await photoFile(page))
   await expect(page.getByText('Photo 1')).toBeVisible()
   await page.getByRole('button', { name: 'Read the grid' }).click()
@@ -122,7 +123,8 @@ test('says plainly when the photos cannot be read', async ({ page }) => {
     route.fulfill({ status: 502, json: { error: 'reader-failed' } }),
   )
   await page.goto('/team')
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   await page.getByLabel('Photos of the daily grid').setInputFiles(await photoFile(page))
   await page.getByRole('button', { name: 'Read the grid' }).click()
   await expect(page.getByRole('alert')).toContainText('could not be read')
@@ -130,14 +132,13 @@ test('says plainly when the photos cannot be read', async ({ page }) => {
   await expect(page.getByText('Photo 1')).toBeVisible()
 })
 
-test('hides the import button when this server cannot read photos', async ({ page }) => {
+test('pasting is always offered, and photos only when this server can read them', async ({
+  page,
+}) => {
   await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: false } }))
   await page.goto('/team')
-  await expect(page.getByRole('button', { name: 'Add TM' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Import from photos' })).toHaveCount(0)
-  // With nothing to import from, adding by hand is the main button.
-  await expect(page.getByRole('button', { name: 'Add TM' })).toHaveAttribute(
-    'data-variant',
-    'primary',
-  )
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Import the daily grid' })
+  await expect(sheet.getByLabel('Daily grid')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Use photos instead' })).toHaveCount(0)
 })

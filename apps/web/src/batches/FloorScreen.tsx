@@ -141,7 +141,9 @@ export function FloorScreen() {
       }
     })
     .sort((a, b) => b.ms - a.ms)
-  const idle = crew.filter((m) => runningOf(m).length === 0)
+  // The rest of the store, imported with the grid, is not on this screen unless a timer runs for
+  // them or they were brought in by hand: the Floor is Fulfillment's.
+  const idle = ours.filter((m) => runningOf(m).length === 0)
 
   // Today, the people on shift now come first and the rest are one tap away. On any other day
   // "on shift now" means nothing, so everyone is listed together.
@@ -156,7 +158,17 @@ export function FloorScreen() {
       { member: r.member, ids: r.ids, startedAt: r.batch.startedAt, ms: r.ms, batchId: r.batch.id },
     ]),
   )
-  const placedAll = crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m))
+  const placedAll = [
+    ...crew.filter((m) => runningById.has(m.id) || nowOnShift.includes(m)),
+    ...crew.filter(
+      (m) =>
+        !isOwned(m.workCenter) &&
+        m.addedByHand &&
+        !runningById.has(m.id) &&
+        minutesNow !== null &&
+        onDuty(working(m), minutesNow),
+    ),
+  ]
   // People from other work centers who are here now are a group of their own under the tiles.
   const placed = placedAll.filter((m) => isOwned(m.workCenter))
   const helping = placedAll.filter((m) => !isOwned(m.workCenter))

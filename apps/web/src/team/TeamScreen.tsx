@@ -16,6 +16,7 @@ import { formatTime } from '../design/time'
 import { PersonProfile } from '../person/PersonScreen'
 import { awayNow } from '../schedule/due'
 import { entriesFor, spikesFor } from '../schedule/model'
+import { saveCenters } from '../settings/actions'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
@@ -24,6 +25,7 @@ import { useRows } from '../sync/useRows'
 import { useClock } from '../useClock'
 import {
   applyImport,
+  applyPaste,
   removeMember,
   restoreMember,
   saveMember,
@@ -32,10 +34,11 @@ import {
   setSfs,
 } from './actions'
 import { CenterChips } from './CenterChips'
-import { centerName, centersOnDay, inCenter, isOwned, toStored } from './centers'
+import { centerName, centersOnDay, inCenter, isOwned, OWNED_CENTER, toStored } from './centers'
 import { clearDay, type DayClear, describeClear, inspectDay, restoreDay } from './clearDay'
 import { importAvailable } from './import/api'
 import { ImportSheet } from './import/ImportSheet'
+import { missingCenters } from './import/planPaste'
 import { MemberSheet } from './MemberSheet'
 import { MemberTags } from './MemberTags'
 import { PersonSheet } from './PersonSheet'
@@ -78,7 +81,7 @@ export function TeamScreen() {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [query, setQuery] = useState('')
   // Only one work center, or everyone. Cleared when the center is no longer on the day.
-  const [centerFilter, setCenterFilter] = useState<string | null>(null)
+  const [centerFilter, setCenterFilter] = useState<string | null | undefined>(undefined)
   // A tablet or desktop shows a profile in a sheet over the team; a phone goes to its own page.
   const [profileId, setProfileId] = useState<string | null>(null)
   const [sort, setSort] = useState<TableSort>({ key: 'shift', dir: 1 })
@@ -154,7 +157,15 @@ export function TeamScreen() {
     })
   }
   const centers = useMemo(() => centersOnDay(members), [members])
-  const activeCenter = centers.some((c) => c.name === centerFilter) ? centerFilter : null
+  // With more than one work center on the day, Team opens on Fulfillment; All is one tap away.
+  const activeCenter =
+    centerFilter === undefined
+      ? centers.length > 1 && centers.some((c) => c.name === OWNED_CENTER)
+        ? OWNED_CENTER
+        : null
+      : centers.some((c) => c.name === centerFilter)
+        ? centerFilter
+        : null
   const shown = useMemo(
     () => arrange(members, query, sort, activeCenter),
     [members, query, sort, activeCenter],
@@ -226,21 +237,15 @@ export function TeamScreen() {
             {/* The same buttons in the same place as when there is a team: nothing above them. */}
             <div className="fx-team__head">
               <div className="fx-team__actions">
-                {canImport === false ? null : (
-                  <Button
-                    variant="primary"
-                    icon="import"
-                    aria-label="Import from photos"
-                    onClick={() => setImporting(true)}
-                  >
-                    Import
-                  </Button>
-                )}
                 <Button
-                  variant={canImport === false ? 'primary' : 'secondary'}
-                  icon="plus"
-                  onClick={() => setAdding(true)}
+                  variant="primary"
+                  icon="import"
+                  aria-label="Import the grid"
+                  onClick={() => setImporting(true)}
                 >
+                  Import
+                </Button>
+                <Button variant="secondary" icon="plus" onClick={() => setAdding(true)}>
                   Add TM
                 </Button>
               </div>
@@ -248,33 +253,23 @@ export function TeamScreen() {
             <EmptyState
               icon="team"
               title="No team added yet"
-              message={
-                canImport === false
-                  ? `Add the people working ${isToday ? 'today' : formatLong(date)}, one at a time.`
-                  : `Read the grid from photos, or add the people working ${isToday ? 'today' : formatLong(date)} one at a time.`
-              }
+              message={`Paste the daily grid, or add the people working ${isToday ? 'today' : formatLong(date)} one at a time.`}
             />
           </>
         ) : (
           <>
             <div className="fx-team__head">
               <div className="fx-team__actions">
-                {/* The daily start is reading the grid, so that is the main button when it is there. */}
-                {canImport === false ? null : (
-                  <Button
-                    variant="primary"
-                    icon="import"
-                    aria-label="Import from photos"
-                    onClick={() => setImporting(true)}
-                  >
-                    Import
-                  </Button>
-                )}
+                {/* The daily start is reading the grid, so that is the main button. */}
                 <Button
-                  variant={canImport === false ? 'primary' : 'secondary'}
-                  icon="plus"
-                  onClick={() => setAdding(true)}
+                  variant="primary"
+                  icon="import"
+                  aria-label="Import the grid"
+                  onClick={() => setImporting(true)}
                 >
+                  Import
+                </Button>
+                <Button variant="secondary" icon="plus" onClick={() => setAdding(true)}>
                   Add TM
                 </Button>
                 <Button onClick={() => setPicking(true)}>SFS team</Button>
@@ -427,11 +422,28 @@ export function TeamScreen() {
           people={known}
           members={members}
           onClose={() => setImporting(false)}
+          photosAvailable={canImport === true}
           onApply={(items) => {
             setImporting(false)
             void applyImport(date, items).then(() =>
               toast({ message: `Added ${items.length} to ${formatLong(date)}` }),
             )
+          }}
+          onApplyPaste={(items) => {
+            setImporting(false)
+            void (async () => {
+              // A center the list has not met yet is added to it, so it can be picked by hand too.
+              const fresh = missingCenters(
+                items.map((i) => i.row),
+                settings.centers,
+              )
+              toast({ message: `Adding ${items.length} to ${formatLong(date)}`, duration: 2500 })
+              if (fresh.length > 0) await saveCenters([...settings.centers, ...fresh])
+              await applyPaste(date, items)
+              toast({
+                message: `Added ${items.length} to ${formatLong(date)}`,
+              })
+            })()
           }}
         />
       ) : null}

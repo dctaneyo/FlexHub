@@ -44,7 +44,8 @@ async function addTheTeam(page: Page, day = DAY) {
     route.fulfill({ json: { ...grid(day), model: 'test' } }),
   )
   await page.goto(`/team?day=${day}`)
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20
@@ -123,7 +124,8 @@ test('today, shows who is on shift now, keeps the rest one tap away, and adds a 
     route.fulfill({ json: { gridDate: today, notes: [], rows, model: 'test' } }),
   )
   await page.goto('/team')
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20
@@ -191,7 +193,8 @@ test('the floor: names only until timed, three across, stable places, colors at 
     route.fulfill({ json: { gridDate: today, notes: [], rows, model: 'test' } }),
   )
   await page.goto('/team')
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20
@@ -298,7 +301,8 @@ test('adding by name offers people you have added before, and keeps their record
   for (const day of [dayA, dayB]) {
     current = day
     await page.goto(`/team?day=${day}`)
-    await page.getByRole('button', { name: 'Import from photos' }).click()
+    await page.getByRole('button', { name: 'Import the grid' }).click()
+    await page.getByRole('button', { name: 'Use photos instead' }).click()
     await page
       .getByLabel('Photos of the daily grid')
       .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })
@@ -347,7 +351,8 @@ test('typing the name of someone known adds them, not a second copy', async ({ p
   for (const day of Object.keys(days)) {
     current = day
     await page.goto(`/team?day=${day}`)
-    await page.getByRole('button', { name: 'Import from photos' }).click()
+    await page.getByRole('button', { name: 'Import the grid' }).click()
+    await page.getByRole('button', { name: 'Use photos instead' }).click()
     await page
       .getByLabel('Photos of the daily grid')
       .setInputFiles({ name: 'g.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') })

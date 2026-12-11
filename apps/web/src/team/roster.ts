@@ -30,6 +30,8 @@ export interface Member {
   workCenter?: string | null
   /** Where they usually work, from their profile. Empty or missing means Fulfillment. */
   homeCenter?: string | null
+  /** Added by hand rather than read from the grid: someone brought in to help, not just on the day. */
+  addedByHand?: boolean
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -55,7 +57,8 @@ export function rosterFor(
       const home = person?.fields.homeCenter
       return { row, named, home: typeof home === 'string' ? home : null }
     })
-  const roster = entries.map((e) => e.named)
+  // Someone with two shifts on the day is one person, so they are not told apart from themselves.
+  const roster = [...new Map(entries.map((e) => [e.named.id, e.named])).values()]
   const shiftIds = new Set(entries.map((e) => e.row.id))
   return entries
     .map(({ row, named, home }) => ({
@@ -76,6 +79,7 @@ export function rosterFor(
         typeof row.fields.workCenter === 'string' ? row.fields.workCenter : null,
       ),
       homeCenter: toStored(home),
+      addedByHand: row.fields.source === 'manual',
       arrivedMin: typeof row.fields.arrivedMin === 'number' ? row.fields.arrivedMin : null,
       leftMin: typeof row.fields.leftMin === 'number' ? row.fields.leftMin : null,
       // A link to someone who is no longer on the day is no link.

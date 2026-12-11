@@ -25,7 +25,8 @@ test('on a phone the floor tiles run the full width, even when every name is sho
     route.fulfill({ json: { gridDate: day, notes: [], rows, model: 'test' } }),
   )
   await page.goto('/team')
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20

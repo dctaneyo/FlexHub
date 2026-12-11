@@ -32,13 +32,19 @@ test('someone from another work center is not scheduled, and is remembered for t
   await page.goto('/team?day=2031-09-15')
   await addMember(page, 'Alva, Ren')
   await addMember(page, 'Kimura, Pua', 'Market')
+  // Team opens on Fulfillment once there is more than one center on the day.
+  await page
+    .getByRole('group', { name: 'Work center' })
+    .getByRole('button', { name: /^All/ })
+    .click()
   await expect(person(page, /^Pua/)).toBeVisible()
   // Fulfillment gets a schedule; Market is named and left out.
   await page.getByRole('link', { name: /^Schedule/ }).click()
   await page.getByRole('button', { name: 'Build schedule' }).click()
   await expect(page.getByText('Schedule built.')).toBeVisible()
   await page.getByRole('radio', { name: 'By person' }).click()
-  await expect(page.getByText('Works in Market')).toBeVisible()
+  // Someone from another center is not on the schedule at all.
+  await expect(page.getByText('Pua')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Break \d+:\d\d[ap]/ })).toHaveCount(1)
   // Next day: Pua is picked from the people seen before, and comes back as Market.
   await page.goto('/team?day=2031-09-16')
@@ -126,7 +132,7 @@ test('the list of work centers can be added to and taken from, and Fulfillment s
   await list.getByRole('button', { name: 'Add work center' }).click()
   await expect(list).toContainText('That one is already on the list.')
   await list.getByLabel('New work center').fill('')
-  await list.getByRole('button', { name: 'Remove Pharmacy' }).click()
+  await list.getByRole('button', { name: 'Remove Pharmacy', exact: true }).click()
   await expect(list).not.toContainText('Pharmacy')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(list).toContainText('Pharmacy')

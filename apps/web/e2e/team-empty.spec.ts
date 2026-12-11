@@ -5,7 +5,7 @@ test('with no team yet, Import and Add TM are at the top, above the notice', asy
   await page.goto('/team?day=2032-09-01')
   const notice = page.getByRole('heading', { name: 'No team added yet' })
   await expect(notice).toBeVisible()
-  const importButton = await page.getByRole('button', { name: 'Import from photos' }).boundingBox()
+  const importButton = await page.getByRole('button', { name: 'Import the grid' }).boundingBox()
   const add = await page.getByRole('button', { name: 'Add TM' }).boundingBox()
   const text = await notice.boundingBox()
   expect(importButton?.y).toBeLessThan(text?.y ?? 0)

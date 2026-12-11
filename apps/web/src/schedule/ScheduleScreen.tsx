@@ -18,7 +18,7 @@ import { EmptyState } from '../shell/EmptyState'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
-import { centerName } from '../team/centers'
+import { centerName, isOwned } from '../team/centers'
 import type { Member } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
 import { useClock } from '../useClock'
@@ -64,7 +64,9 @@ const SKIPPED = {
 export function ScheduleScreen() {
   const { navigate } = useRouter()
   const { toast } = useToast()
-  const { date, dayId, members, ready } = useDayRoster()
+  const { date, dayId, members: everyone, ready } = useDayRoster()
+  // The schedule is Fulfillment's: people from other work centers have no break or meal here.
+  const members = useMemo(() => everyone.filter((m) => isOwned(m.workCenter)), [everyone])
   const entryRows = useRows('scheduleEntries')
   const spikeRows = useRows('spikes')
   const dayRows = useRows('days')

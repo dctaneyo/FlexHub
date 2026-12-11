@@ -38,7 +38,8 @@ async function addTheTeam(page: Page) {
     route.fulfill({ json: { ...grid, model: 'test' } }),
   )
   await page.goto(`/team?day=${DAY}`)
-  await page.getByRole('button', { name: 'Import from photos' }).click()
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  await page.getByRole('button', { name: 'Use photos instead' }).click()
   const canvas = await page.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 20
