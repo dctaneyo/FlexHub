@@ -9,6 +9,7 @@ export interface HealthResponse {
 }
 
 export * from './gridImport'
+export * from './gridPaste'
 export * from './names'
 export * from './schedule'
 export * from './sync/connection'

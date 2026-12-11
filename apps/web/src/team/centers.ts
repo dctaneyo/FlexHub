@@ -1,3 +1,5 @@
+import { PASTE_CENTERS } from '@flexhub/shared'
+
 /**
  * Work centers. Only Fulfillment's breaks and meals are ours to schedule; people from any other
  * center can still be timed for batches and are shown on the Floor.
@@ -9,19 +11,11 @@ export const OWNED_CENTER = 'Fulfillment'
 export const SEPARATOR = ' › '
 export const MAX_CENTER_LENGTH = 40
 export const MAX_CENTERS = 60
-export const DEFAULT_CENTERS: readonly string[] = [
-  OWNED_CENTER,
-  'Market',
-  'Inbound',
-  'General Merchandising',
-  `General Merchandising${SEPARATOR}Presentation`,
-  'Specialty',
-  `Specialty${SEPARATOR}Beauty`,
-  `Specialty${SEPARATOR}Beauty Studio`,
-  `Specialty${SEPARATOR}Tech`,
-  `Specialty${SEPARATOR}Style`,
-  `Specialty${SEPARATOR}VM`,
-]
+/**
+ * The store's work centers, as the grid import names them: one list, so a center the import places
+ * someone in can always be chosen by hand too.
+ */
+export const DEFAULT_CENTERS: readonly string[] = PASTE_CENTERS
 /** A stored center, where empty means Fulfillment. */
 export type Center = string | null
 /** Whether their breaks and meals are ours to schedule. */
