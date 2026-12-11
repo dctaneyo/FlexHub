@@ -42,6 +42,10 @@ export function PrintSheet(props: {
     [props.members, props.centers, hidden],
   )
   const people = sections.reduce((n, s) => n + s.count, 0)
+  const calledOut = sections.reduce(
+    (n, s) => n + s.groups.reduce((m, g) => m + g.entries.filter((e) => e.callOut).length, 0),
+    0,
+  )
   const [font, setFont] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -84,7 +88,11 @@ export function PrintSheet(props: {
       title="Print the grid"
       onClose={props.onClose}
       footer={
-        <Button variant="primary" disabled={busy || people === 0} onClick={() => void download()}>
+        <Button
+          variant="primary"
+          disabled={busy || people + calledOut === 0}
+          onClick={() => void download()}
+        >
           {busy ? 'Making the PDF' : 'Download PDF'}
         </Button>
       }
@@ -92,7 +100,7 @@ export function PrintSheet(props: {
       <Stack gap="4">
         <Text tone="graphite">
           One letter page, portrait. Turn off the work centers you do not need and the rest get more
-          room and larger type. People who called out are left off.
+          room and larger type. People who called out are struck through, with C/O.
         </Text>
         <div className="fx-print__quick">
           <Button onClick={() => set(allKeys, true)}>All</Button>
@@ -163,9 +171,9 @@ export function PrintSheet(props: {
           })}
         </ul>
         <Text role="status" variant="label" tone="graphite">
-          {people === 0
+          {people + calledOut === 0
             ? 'Nothing is selected.'
-            : `${people} ${people === 1 ? 'person' : 'people'} on the page${font === null ? '' : `, type about ${font.toFixed(1)} pt`}.`}
+            : `${people} ${people === 1 ? 'person' : 'people'} on the page${calledOut > 0 ? `, ${calledOut} called out` : ''}${font === null ? '' : `, type about ${font.toFixed(1)} pt`}.`}
         </Text>
         {error ? (
           <Text role="alert" className="fx-schedule__warning">

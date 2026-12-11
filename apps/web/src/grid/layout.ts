@@ -72,7 +72,14 @@ function flow(sections: readonly GridSection[], row: number, height: number) {
     for (const group of section.groups) {
       const sub = (cont: boolean) => {
         if (!group.sub) return
-        ops.push({ kind: 'sub', col, y, name: group.sub, count: group.entries.length, cont })
+        ops.push({
+          kind: 'sub',
+          col,
+          y,
+          name: group.sub,
+          count: group.entries.filter((e) => !e.callOut).length,
+          cont,
+        })
         y += SUB_H + AFTER_SUB
       }
       if (group.sub && !room(SUB_H + AFTER_SUB + row * Math.min(3, group.entries.length))) {

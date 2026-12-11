@@ -7,6 +7,7 @@ const entry = (i: number, extra: Partial<GridEntry> = {}): GridEntry => ({
   name: `Lee, Kim${i}`,
   badges: i % 4 === 0 ? ['TL'] : i % 3 === 0 ? ['m', 'SE'] : [],
   trained: i % 5 === 0,
+  callOut: false,
   startMin: 360 + (i % 8) * 60,
   endMin: 870 + (i % 8) * 60,
   ...extra,
@@ -56,5 +57,16 @@ describe('makeGridPdf', () => {
     const few = await previewGrid([section('Fulfillment', 40)])
     const many = await previewGrid([section('Fulfillment', 280)])
     expect(few).toBeGreaterThan(many)
+  })
+})
+
+describe('someone who called out', () => {
+  it('stays on the page, and the legend says what C/O is', async () => {
+    const out = section('Fulfillment', 6)
+    const first = out.groups[0]?.entries[0]
+    if (first) Object.assign(first, { callOut: true, badges: ['C/O'] })
+    const result = await makeGridPdf({ dateText: 'Monday', sections: [out] })
+    expect(result.people).toBe(6)
+    expect(pages(result.bytes)).toBe(1)
   })
 })

@@ -48,9 +48,21 @@ describe('buildSections', () => {
     const [fulfillment] = buildSections(day, DEFAULT_CENTERS, none)
     expect(fulfillment?.groups[0]?.entries.map((e) => e.id)).toEqual(['b', 'f', 'a'])
   })
-  it('leaves out someone who called out', () => {
+  it('keeps someone who called out, struck through and marked, and counts only who is working', () => {
     const market = buildSections(day, DEFAULT_CENTERS, none).find((s) => s.center === 'Market')
+    expect(market?.groups[0]?.entries.map((e) => [e.id, e.callOut, e.badges])).toEqual([
+      ['e', false, []],
+      ['h', true, ['C/O']],
+    ])
     expect(market?.count).toBe(1)
+  })
+  it('puts C/O before the other badges', () => {
+    const lead = buildSections(
+      [m('x', { callOut: true, isTl: true, badges: ['SE'] })],
+      DEFAULT_CENTERS,
+      none,
+    )
+    expect(lead[0]?.groups[0]?.entries[0]?.badges).toEqual(['C/O', 'TL', 'SE'])
   })
   it('puts a center’s own people before its sub-centers', () => {
     const specialty = buildSections(day, DEFAULT_CENTERS, none).find(

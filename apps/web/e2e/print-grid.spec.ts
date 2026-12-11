@@ -120,3 +120,23 @@ test('with nothing selected there is nothing to download', async ({ page }) => {
   await expect(sheet).toContainText('Nothing is selected')
   await expect(sheet.getByRole('button', { name: 'Download PDF' })).toBeDisabled()
 })
+
+test('someone who called out stays on the page, struck through, and is not counted', async ({
+  page,
+}) => {
+  await importIt(page, '2032-02-13')
+  await page.getByRole('button').filter({ hasText: /^Ren/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Ren' })
+    .getByRole('switch', { name: 'Called out' })
+    .click()
+  await page.getByRole('dialog', { name: 'Ren' }).getByRole('button', { name: 'Close' }).click()
+  const sheet = await openPrint(page)
+  // Nine on the grid and one is out: eight working, and Ren is still on the page.
+  await expect(sheet).toContainText('8 people on the page, 1 called out')
+  await expect(sheet.getByRole('listitem', { name: 'Fulfillment', exact: true })).toContainText('2')
+  const download = page.waitForEvent('download')
+  await sheet.getByRole('button', { name: 'Download PDF' }).click()
+  const text = readFileSync(await (await download).path()).toString('latin1')
+  expect((text.match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1)
+})

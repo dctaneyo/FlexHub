@@ -18,6 +18,8 @@ const WHITE = rgb(1, 1, 1)
 const STRIPE = rgb(0.925, 0.925, 0.925)
 const SUB_FILL = rgb(0.83, 0.83, 0.83)
 const GRAY = rgb(0.55, 0.55, 0.55)
+/** Text for someone called out: lighter, with a line through it. */
+const OUT = rgb(0.38, 0.38, 0.38)
 
 /** A rounded box, since the PDF library draws only square ones. */
 function rounded(
@@ -97,13 +99,21 @@ function drawEntry(
   const hoursW = fonts.bold.widthOfTextAtSize('10.75', fs)
   const timeW = fonts.regular.widthOfTextAtSize('12:30p–10:30p', fs)
   const hours = shiftHours(entry.startMin, entry.endMin)
-  page.drawText(hours, {
-    x: x1 - 2 - fonts.bold.widthOfTextAtSize(hours, fs),
-    y: midBase(fs),
-    size: fs,
-    font: fonts.bold,
-    color: BLACK,
-  })
+  const ink = entry.callOut ? OUT : BLACK
+  /** A line through what was just drawn, for someone who called out. */
+  const strike = (from: number, width: number) => {
+    if (!entry.callOut) return
+    const y = midBase(fs) + fs * 0.33
+    page.drawLine({
+      start: { x: from, y },
+      end: { x: from + width, y },
+      thickness: Math.max(0.5, fs * 0.09),
+      color: BLACK,
+    })
+  }
+  const hoursX = x1 - 2 - fonts.bold.widthOfTextAtSize(hours, fs)
+  page.drawText(hours, { x: hoursX, y: midBase(fs), size: fs, font: fonts.bold, color: ink })
+  strike(hoursX, fonts.bold.widthOfTextAtSize(hours, fs))
   const rule = x1 - 2 - hoursW - 2.2
   page.drawLine({
     start: { x: rule, y: page.getHeight() - top - 0.6 },
@@ -112,13 +122,9 @@ function drawEntry(
     color: GRAY,
   })
   const time = timeText(entry)
-  page.drawText(time, {
-    x: rule - 2.2 - fonts.regular.widthOfTextAtSize(time, fs),
-    y: midBase(fs),
-    size: fs,
-    font: fonts.regular,
-    color: BLACK,
-  })
+  const timeX = rule - 2.2 - fonts.regular.widthOfTextAtSize(time, fs)
+  page.drawText(time, { x: timeX, y: midBase(fs), size: fs, font: fonts.regular, color: ink })
+  strike(timeX, fonts.regular.widthOfTextAtSize(time, fs))
   let right = rule - 2.2 - timeW - 3
   const chipH = Math.min(row * 0.68, fs)
   const chipSize = fs * 0.6
@@ -141,13 +147,9 @@ function drawEntry(
     right -= 1
   }
   const nameX = x0 + 2
-  page.drawText(fitText(fonts.bold, entry.name, fs, right - 2 - nameX), {
-    x: nameX,
-    y: midBase(fs),
-    size: fs,
-    font: fonts.bold,
-    color: BLACK,
-  })
+  const name = fitText(fonts.bold, entry.name, fs, right - 2 - nameX)
+  page.drawText(name, { x: nameX, y: midBase(fs), size: fs, font: fonts.bold, color: ink })
+  strike(nameX, fonts.bold.widthOfTextAtSize(name, fs))
 }
 function drawBand(
   page: PDFPage,
@@ -237,6 +239,7 @@ function drawHeader(
     ...(entries.some((e) => e.trained)
       ? [{ chips: [], text: 'Fulfillment trained', mark: true }]
       : []),
+    ...(has('C/O') ? [{ chips: ['C/O'], text: 'Called out' }] : []),
     ...(has('TL') ? [{ chips: ['TL'], text: 'Team Leader' }] : []),
     ...(has('SE') ? [{ chips: ['SE'], text: 'Seasonal' }] : []),
     ...(has('ODTM') ? [{ chips: ['ODTM'], text: 'On Demand' }] : []),

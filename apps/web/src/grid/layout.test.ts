@@ -9,6 +9,7 @@ const entry = (i: number, extra: Partial<GridEntry> = {}): GridEntry => ({
   name: `Lastna, Firstnam${i % 10}`.slice(0, 13),
   badges: i % 7 === 0 ? ['m', 'SE'] : i % 5 === 0 ? ['TL'] : [],
   trained: i % 9 === 0,
+  callOut: false,
   startMin: 360 + (i % 12) * 60,
   endMin: 870 + (i % 12) * 60,
   ...extra,
@@ -126,5 +127,17 @@ describe('as the day changes', () => {
     if (first) first.name = 'Averyveryverylongname, Evenlongerfirstname'
     const normal = layoutGrid(sections({ Fulfillment: 100 }), measure).font
     expect(layoutGrid(wide, measure).font).toBeLessThan(normal)
+  })
+})
+
+describe('someone who called out', () => {
+  it('keeps their row, but is not in the count on the heading', () => {
+    const list = sections({ Fulfillment: { '': 3, Tech: 3 } })
+    const first = list[0]?.groups[1]?.entries[0]
+    if (first) first.callOut = true
+    const layout = layoutGrid(list, measure)
+    expect(layout.ops.filter((o) => o.kind === 'entry')).toHaveLength(6)
+    const sub = layout.ops.find((o) => o.kind === 'sub')
+    expect(sub?.count).toBe(2)
   })
 })

@@ -11,6 +11,8 @@ export interface GridEntry {
   trained: boolean
   startMin: number
   endMin: number
+  /** Called out: still on the page, struck through, with a C/O badge. */
+  callOut: boolean
 }
 /** The people in one work center, or in one sub-center of it (`sub` null is the center itself). */
 export interface GridGroup {
@@ -44,19 +46,17 @@ function orderOf(list: readonly string[]) {
 const entryOf = (m: Member): GridEntry => ({
   id: m.id,
   name: m.gridName,
-  // The team lead badge first, once.
-  badges: [...new Set([...(m.isTl ? ['TL'] : []), ...m.badges])],
+  // C/O first, then the team lead badge, once.
+  badges: [...new Set([...(m.callOut ? ['C/O'] : []), ...(m.isTl ? ['TL'] : []), ...m.badges])],
+  callOut: m.callOut,
   trained: m.trained === true && !isOwned(m.workCenter),
   startMin: m.startMin,
   endMin: m.endMin,
 })
-/** Everyone working, by work center. People who called out are not working, so they are left off. */
-function working(members: readonly Member[]) {
-  return members.filter((m) => !m.callOut)
-}
+/** Everyone on the day by work center, those who called out included: they are shown struck through. */
 const byKey = (members: readonly Member[]) => {
   const groups = new Map<string, Member[]>()
-  for (const m of working(members)) {
+  for (const m of members) {
     const key = centerName(m.workCenter)
     groups.set(key, [...(groups.get(key) ?? []), m])
   }
@@ -71,8 +71,9 @@ export function printChoices(members: readonly Member[], list: readonly string[]
   )) {
     const top = topCenter(key)
     const choice = tops.get(top) ?? { center: top, count: 0, leaves: [] }
-    choice.count += people.length
-    choice.leaves.push({ key, label: leafOf(key) ?? top, count: people.length })
+    const here = people.filter((m) => !m.callOut).length
+    choice.count += here
+    choice.leaves.push({ key, label: leafOf(key) ?? top, count: here })
     tops.set(top, choice)
   }
   return [...tops.values()]
@@ -94,7 +95,8 @@ export function buildSections(
       .sort((a, b) => a.startMin - b.startMin || a.name.localeCompare(b.name))
     const top = topCenter(key)
     const section = sections.get(top) ?? { center: top, count: 0, groups: [] }
-    section.count += entries.length
+    // The count is of who is working: someone struck through as called out is not.
+    section.count += entries.filter((e) => !e.callOut).length
     section.groups.push({ key, sub: leafOf(key), entries })
     sections.set(top, section)
   }
