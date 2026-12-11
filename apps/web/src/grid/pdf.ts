@@ -51,6 +51,24 @@ function fitText(font: PDFFont, text: string, size: number, width: number): stri
   while (cut.length > 1 && font.widthOfTextAtSize(`${cut}..`, size) > width) cut = cut.slice(0, -1)
   return `${cut.trimEnd()}..`
 }
+/** Two arrowheads pointing right, ">>", centered on `cy` and starting at `x`. 6.6 points wide. */
+function chevrons(page: PDFPage, x: number, cy: number, height: number) {
+  const w = 2.4
+  for (const dx of [0, 3.4]) {
+    const left = x + dx
+    for (const [from, to] of [
+      [
+        { x: left, y: cy + height / 2 },
+        { x: left + w, y: cy },
+      ],
+      [
+        { x: left + w, y: cy },
+        { x: left, y: cy - height / 2 },
+      ],
+    ] as const)
+      page.drawLine({ start: from, end: to, thickness: 0.95, color: BLACK })
+  }
+}
 function drawEntry(
   page: PDFPage,
   op: Extract<Op, { kind: 'entry' }>,
@@ -72,8 +90,9 @@ function drawEntry(
       height: row,
       color: STRIPE,
     })
-  if (op.dot)
-    page.drawCircle({ x: x0 - 4.6, y: page.getHeight() - top - row / 2, size: 2.3, color: BLACK })
+  // The mark for someone trained in Fulfillment sits in the gutter, so names stay in line.
+  if (op.trained)
+    chevrons(page, x0 - 8, page.getHeight() - top - row / 2, Math.min(row * 0.55, 4.6))
   // From the right: hours, a rule, the time, then the badges.
   const hoursW = fonts.bold.widthOfTextAtSize('10.75', fs)
   const timeW = fonts.regular.widthOfTextAtSize('12:30p–10:30p', fs)
@@ -213,10 +232,10 @@ function drawHeader(
   })
   const entries = sections.flatMap((s) => s.groups.flatMap((g) => g.entries))
   const has = (b: string) => entries.some((e) => e.badges.includes(b))
-  type Item = { chips: string[]; text: string; dot?: boolean; bold?: boolean }
+  type Item = { chips: string[]; text: string; mark?: boolean; bold?: boolean }
   const items: Item[] = [
     ...(entries.some((e) => e.trained)
-      ? [{ chips: [], text: 'Fulfillment trained', dot: true }]
+      ? [{ chips: [], text: 'Fulfillment trained', mark: true }]
       : []),
     ...(has('TL') ? [{ chips: ['TL'], text: 'Team Leader' }] : []),
     ...(has('SE') ? [{ chips: ['SE'], text: 'Seasonal' }] : []),
@@ -231,15 +250,15 @@ function drawHeader(
   const chipSize = 5
   const chipW = (c: string) => fonts.bold.widthOfTextAtSize(c, chipSize) + 3.6
   const widthOf = (it: Item) =>
-    (it.dot ? 7.6 : 0) +
+    (it.mark ? 9.6 : 0) +
     it.chips.reduce((s, c) => s + chipW(c) + 2, 0) +
     (it.bold ? fonts.bold : fonts.regular).widthOfTextAtSize(it.text, size)
   const gap = 9
   let x = p.width - p.margin - items.reduce((s, it) => s + widthOf(it) + gap, -gap)
   for (const it of items) {
-    if (it.dot) {
-      page.drawCircle({ x: x + 2.3, y: baseline + 2.6, size: 2.3, color: BLACK })
-      x += 7.6
+    if (it.mark) {
+      chevrons(page, x, baseline + 2.2, 4.6)
+      x += 9.6
     }
     for (const c of it.chips) {
       const w = chipW(c)

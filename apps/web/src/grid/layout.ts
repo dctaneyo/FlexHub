@@ -18,7 +18,7 @@ export const LETTER_PORTRAIT: Page = { width: 612, height: 792, margin: 20, gap:
 export type Op =
   | { kind: 'center'; col: number; y: number; name: string; count: number; cont: boolean }
   | { kind: 'sub'; col: number; y: number; name: string; count: number; cont: boolean }
-  | { kind: 'entry'; col: number; y: number; entry: GridEntry; stripe: boolean; dot: boolean }
+  | { kind: 'entry'; col: number; y: number; entry: GridEntry; stripe: boolean; trained: boolean }
 export interface GridLayout {
   columns: number
   colWidth: number
@@ -86,7 +86,7 @@ function flow(sections: readonly GridSection[], row: number, height: number) {
           center(true)
           sub(true)
         }
-        ops.push({ kind: 'entry', col, y, entry, stripe: i % 2 === 1, dot: entry.trained })
+        ops.push({ kind: 'entry', col, y, entry, stripe: i % 2 === 1, trained: entry.trained })
         y += row
       }
     }
