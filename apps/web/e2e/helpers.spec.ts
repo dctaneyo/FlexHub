@@ -75,6 +75,7 @@ test('someone from another work center is marked trained on their profile, and b
   await expect(helping).toContainText('Dee')
   // Send them back.
   await helping.locator('.fx-tile').first().click()
+  await page.getByRole('dialog', { name: 'Dee' }).getByRole('button', { name: /^More/ }).click()
   await page
     .getByRole('dialog', { name: 'Dee' })
     .getByRole('button', { name: 'Stop helping' })

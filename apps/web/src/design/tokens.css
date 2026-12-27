@@ -54,6 +54,17 @@
     --on-tile-over: #ffffff;
     --tile-away-a: #ffffff99;
     --tile-away-b: #ffffff40;
+    /* The shift strip on a tile and in a person's panel. */
+    --strip-track: rgb(20 16 22 / 0.12);
+    --strip-break: #141016;
+    --strip-meal: #cc0000;
+    --strip-done: rgb(20 16 22 / 0.3);
+    --strip-out: #e3a73b;
+    --strip-now: #cc0000;
+    --strip-track-on-dark: rgb(255 255 255 / 0.28);
+    --strip-done-on-dark: rgb(255 255 255 / 0.45);
+    --strip-track-on-watch: rgb(42 28 0 / 0.18);
+    --strip-done-on-watch: rgb(42 28 0 / 0.4);
     /* Layer behind sheets and dialogs */
     --scrim: rgb(40 20 30 / 0.18);
     /* The color field behind everything: soft light, red at the top, blue and peach below. */

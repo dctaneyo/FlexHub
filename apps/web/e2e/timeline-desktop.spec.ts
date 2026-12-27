@@ -126,7 +126,7 @@ test('with no schedule built nothing is added on its own, and a meal is still ow
   const panel = page.getByRole('complementary', { name: 'Floor details' })
   await panel.getByRole('button', { name: 'Send Meal' }).first().click()
   await expect(page.getByText('Ren meal taken')).toBeVisible()
-  await expect(ren.locator('.fx-tile__slot .fx-pill[data-kind="meal"]')).toBeVisible()
+  await expect(ren.locator('.fx-strip__mark[data-kind="meal"]')).toBeVisible()
   // One meal now exists for them, made by sending it, and no one else got one.
   await page.getByRole('link', { name: /^Schedule/ }).click()
   await page.getByRole('radio', { name: 'By person' }).click()

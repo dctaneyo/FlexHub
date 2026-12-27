@@ -19,7 +19,7 @@
   /* Cells in a grid, two across on a phone and as many as fit on anything wider. Every tile is the
      same height whatever it says, so a row never comes out ragged. */
   .fx-tiles {
-    --tile-h: 7.75rem;
+    --tile-h: 7rem;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
@@ -35,19 +35,24 @@
       max-width: none;
     }
   }
+  /* A pane of frosted white: the name wide and heavy with the shift beside it narrow and light,
+     the next thing under it, and the shift strip along the bottom edge. */
   .fx-tile {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
-    gap: var(--space-2);
+    gap: var(--space-1);
     height: var(--tile-h);
     min-width: 0;
     margin: 0;
-    padding: var(--space-3);
-    border: 0;
-    border-radius: var(--radius-control);
+    padding: var(--space-3) var(--space-3) var(--space-6);
+    overflow: hidden;
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
     background: var(--tile);
+    box-shadow: var(--glass-lift);
     color: var(--ink);
     font: inherit;
     text-align: left;
@@ -60,11 +65,6 @@
   .fx-tile:active {
     filter: brightness(0.93);
   }
-  .fx-tile {
-    position: relative;
-    overflow: hidden;
-  }
-  /* The name, bold, with the shift beside it small and light. */
   .fx-tile__head {
     display: flex;
     flex-wrap: wrap;
@@ -77,82 +77,130 @@
     overflow-wrap: anywhere;
     font-size: var(--text-lead);
     font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
   }
   .fx-tile__shift {
     color: var(--on-tile-dim);
     font-size: var(--text-caption);
-    font-weight: var(--weight-regular);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
     white-space: nowrap;
   }
-  .fx-tile[data-running] .fx-tile__shift {
+  .fx-tile[data-running] .fx-tile__shift,
+  .fx-tile[data-running] .fx-tile__sub {
     color: inherit;
   }
-  .fx-tile__clock {
-    font-family: var(--font-data);
-    font-size: var(--text-title-2);
-    letter-spacing: var(--tracking-numeral);
-    font-weight: var(--weight-data);
-    font-variant-numeric: tabular-nums;
-    line-height: var(--leading-numeral);
+  .fx-tile__next {
+    margin-top: var(--space-1);
+    font-size: var(--text-body);
+    font-weight: var(--weight-label);
+    line-height: var(--leading-title);
   }
-  /* One line for break or meal: the pill, then its time. */
-  .fx-tile__slot {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: 1.5rem;
-  }
-  .fx-tile__when {
-    font-family: var(--font-data);
-    font-size: var(--text-label);
-    font-weight: var(--weight-data);
-  }
-  .fx-tile__ghost {
-    display: flex;
-    align-items: center;
-    min-height: 1.5rem;
+  .fx-tile__sub {
     color: var(--on-tile-dim);
     font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+    line-height: var(--leading-title);
   }
-  .fx-tile[data-running] .fx-tile__ghost {
-    color: inherit;
-  }
-  /* On a running timer's color, an outline is the tile's own text color, and a pill that is close,
-     or a meal at risk, is that color turned around, so it still shows. */
-  .fx-tile[data-running] .fx-pill,
-  .fx-tile[data-status] .fx-pill {
-    border-color: currentColor;
-  }
-  .fx-tile[data-running] .fx-pill[data-state="soon"],
-  .fx-tile[data-running] .fx-pill[data-state="risk"],
-  .fx-tile[data-status] .fx-pill[data-state="soon"],
-  .fx-tile[data-status] .fx-pill[data-state="risk"] {
-    border-color: var(--on-tile-run);
-    background: var(--on-tile-run);
-    color: var(--tile-run);
-  }
-  .fx-tile[data-status="watch"] .fx-pill[data-state="soon"],
-  .fx-tile[data-status="watch"] .fx-pill[data-state="risk"] {
-    border-color: var(--on-tile-watch);
-    background: var(--on-tile-watch);
-    color: var(--tile-watch);
-  }
-  .fx-tile[data-status="over"] .fx-pill[data-state="soon"],
-  .fx-tile[data-status="over"] .fx-pill[data-state="risk"] {
-    border-color: var(--on-tile-over);
-    background: var(--on-tile-over);
-    color: var(--tile-over);
-  }
-  /* A meal about to be out of compliance: a red edge on the tile, still, with the red pill inside.
-     Nothing fills or flashes. */
-  .fx-tile[data-compliance] {
-    outline: var(--stroke) solid var(--tile-over);
-    outline-offset: calc(var(--stroke) * -1);
-  }
-  /* A time that went by without the break marked is only struck through, never worded. */
-  .fx-tile__slot[data-state="lapsed"] .fx-tile__when {
+  /* A break whose time went by unmarked is only struck through, never worded. */
+  .fx-tile__sub[data-struck],
+  .fx-tile[data-next="lapsed"] .fx-tile__next {
     color: var(--on-tile-dim);
     text-decoration: line-through;
+  }
+  .fx-tile__clock {
+    font-size: var(--text-title-2);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--tracking-numeral);
+    line-height: var(--leading-numeral);
+  }
+  /* Close: outlined in ink. A meal about to be out of compliance: outlined in red, with the line in
+     red. Nothing fills or flashes; only a timer fills a tile. */
+  .fx-tile[data-next="soon"] {
+    border-color: var(--ink);
+  }
+  .fx-tile[data-compliance],
+  .fx-tile[data-next="risk"] {
+    border-color: var(--over);
+    outline: var(--hairline) solid var(--over);
+  }
+  .fx-tile[data-next="risk"] .fx-tile__next {
+    color: var(--over);
+  }
+  .fx-tile[data-running][data-compliance] {
+    outline: var(--stroke) solid var(--over);
+    outline-offset: var(--hairline);
+  }
+  /* The shift strip: a thin track for the shift, a mark each for break and meal, a tick for now. */
+  .fx-strip {
+    position: absolute;
+    right: var(--space-3);
+    bottom: var(--space-3);
+    left: var(--space-3);
+    display: block;
+    height: 0.3125rem;
+    pointer-events: none;
+  }
+  .fx-strip[data-size="day"] {
+    position: relative;
+    inset: auto;
+    height: 0.625rem;
+  }
+  .fx-strip__shift,
+  .fx-strip__mark,
+  .fx-strip__now {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--at);
+    display: block;
+  }
+  .fx-strip__shift {
+    width: var(--len);
+    border-radius: var(--radius-control);
+    background: var(--strip-track);
+  }
+  .fx-strip__mark {
+    width: max(var(--len), 0.25rem);
+    border-radius: 0;
+    background: var(--strip-break);
+  }
+  .fx-strip__mark[data-kind="meal"] {
+    background: var(--strip-meal);
+  }
+  .fx-strip__mark[data-state="taken"] {
+    background: var(--strip-done);
+  }
+  .fx-strip__mark[data-state="lapsed"] {
+    background: transparent;
+    outline: var(--hairline) solid var(--strip-done);
+  }
+  .fx-strip__mark[data-state="out"] {
+    background: var(--strip-out);
+  }
+  .fx-strip__now {
+    top: calc(var(--space-1) * -0.75);
+    bottom: calc(var(--space-1) * -0.75);
+    width: var(--stroke);
+    margin-left: calc(var(--hairline) * -1);
+    background: var(--strip-now);
+  }
+  .fx-tile[data-running] .fx-strip {
+    --strip-track: var(--strip-track-on-dark);
+    --strip-break: var(--on-tile-run);
+    --strip-meal: var(--on-tile-run);
+    --strip-done: var(--strip-done-on-dark);
+    --strip-now: var(--on-tile-run);
+  }
+  .fx-tile[data-status="watch"] .fx-strip {
+    --strip-track: var(--strip-track-on-watch);
+    --strip-break: var(--on-tile-watch);
+    --strip-meal: var(--on-tile-watch);
+    --strip-done: var(--strip-done-on-watch);
+    --strip-now: var(--on-tile-watch);
   }
   /* The slim line for meals that are about to be out of compliance: still, and only on the Floor. */
   .fx-compliance-line {
@@ -196,15 +244,16 @@
   /* Nothing flashes or pulses on the Floor. The only colors that change a whole tile are the timer's. */
   /* Solid blocks: green while timing, amber from 25 minutes or when a break is due, red past 30. */
   .fx-tile[data-running] {
-    background: var(--tile-run);
+    border-color: transparent;
+    background: var(--fill-run);
     color: var(--on-tile-run);
   }
   .fx-tile[data-status="watch"] {
-    background: var(--tile-watch);
+    background: var(--fill-watch);
     color: var(--on-tile-watch);
   }
   .fx-tile[data-status="over"] {
-    background: var(--tile-over);
+    background: var(--fill-over);
     color: var(--on-tile-over);
   }
   /* The log: a row per person, a small block per batch. */
@@ -324,44 +373,18 @@
   }
   /* Coming in within the hour: outlined and quiet, still there to tap if they arrive early. */
   .fx-tile[data-arriving] {
-    border: var(--hairline) solid var(--rule);
+    border-color: var(--rule);
     background: transparent;
+    box-shadow: none;
     color: var(--graphite);
   }
-  /* Out on a break or meal: greyed, with a sash across it that says when they are due back. Break
-     is charcoal and meal is red, as everywhere else. */
+  /* Out on a break or meal: striped glass, with when they are due back. */
   .fx-tile[data-away] {
-    background: var(--tile-away-b);
-    color: var(--on-tile-dim);
-  }
-  .fx-tile[data-away] .fx-pill {
-    border-color: var(--rule);
-  }
-  .fx-tile__sash {
-    position: absolute;
-    top: 50%;
-    inset-inline: -2rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    height: 1.75rem;
-    margin-top: -0.875rem;
-    background: var(--tile-run);
-    color: var(--on-tile-run);
-    font-size: var(--text-caption);
-    font-weight: var(--weight-title);
-    white-space: nowrap;
-    pointer-events: none;
-    transform: rotate(-17deg);
-  }
-  .fx-tile__sash[data-kind="meal"] {
-    background: var(--tile-over);
-    color: var(--on-tile-over);
-  }
-  .fx-tile__sash .fx-pill {
-    min-width: 0;
-    border-color: currentColor;
+    background: repeating-linear-gradient(
+      135deg,
+      var(--tile-away-a) 0 0.625rem,
+      var(--tile-away-b) 0.625rem 1.25rem
+    );
   }
   .fx-batches__top .fx-text {
     flex: 1 1 auto;
@@ -477,6 +500,140 @@
   }
   .fx-selected__name {
     margin: 0;
+  }
+  .fx-selected__meta {
+    color: var(--graphite);
+    font-size: var(--text-label);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+  }
+  /* A small word over a part of the panel: narrow, light and spaced. */
+  .fx-eyebrow {
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-regular);
+    font-stretch: var(--stretch-label);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  /* What comes next, on a brighter pane, with the button that does it. */
+  .fx-next {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--glass-fill-strong);
+    box-shadow: var(--glass-lift);
+  }
+  .fx-next[data-tone="risk"] {
+    border-color: var(--over);
+  }
+  .fx-next__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-3);
+    margin: 0;
+  }
+  .fx-next__text {
+    font-size: var(--text-title-3);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+    line-height: var(--leading-title);
+  }
+  .fx-next[data-tone="risk"] .fx-next__text {
+    color: var(--over);
+  }
+  .fx-next__sub {
+    color: var(--graphite);
+    font-size: var(--text-label);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+  }
+  .fx-next__acts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: var(--space-2);
+  }
+  .fx-next__acts .fx-button {
+    min-height: var(--panel-target, var(--target-min));
+  }
+  .fx-next__also {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+  }
+  /* Their day as a strip, with the times under it. */
+  .fx-day {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .fx-day__ticks {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+    list-style: none;
+  }
+  .fx-day__ticks li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .fx-day__ticks li[data-state="lapsed"] {
+    text-decoration: line-through;
+  }
+  /* Everything else, one tap away. */
+  .fx-more {
+    border-top: var(--hairline) solid var(--rule);
+  }
+  .fx-more__toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: start;
+  }
+  .fx-more__title {
+    font-weight: var(--weight-label);
+  }
+  .fx-more__hint {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fx-more__toggle .fx-icon {
+    margin-inline-start: auto;
+  }
+  .fx-more__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+  .fx-more__list .fx-button {
+    min-height: var(--panel-target, var(--target-min));
   }
   /* Shift, break and meal, one to a line, each with the button that changes it. */
   .fx-rows {
@@ -651,15 +808,16 @@
     }
     .fx-selected[data-compact="true"] {
       display: grid;
-      grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr);
+      grid-template-columns: minmax(11rem, 1fr) minmax(0, 1.4fr);
       align-items: start;
       gap: var(--space-4) var(--space-6);
     }
-    .fx-selected[data-compact="true"] .fx-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+    .fx-selected[data-compact="true"] .fx-next {
       grid-column: 2;
-      grid-row: 1 / span 3;
+      grid-row: 1 / span 2;
+    }
+    .fx-selected[data-compact="true"] .fx-more {
+      grid-column: 1 / -1;
     }
   }
   /* A wide screen: the grid and one panel, each scrolling on its own, the panel flush to the edge. */

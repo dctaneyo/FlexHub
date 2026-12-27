@@ -1,14 +1,17 @@
+import { useState } from 'react'
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
-import { Pill } from '../design/Pill'
 import { Text } from '../design/Text'
 import { formatTime } from '../design/time'
 import type { EntryRow } from '../schedule/model'
 import { centerName } from '../team/centers'
 import type { Member } from '../team/roster'
 import type { FloorInfo } from './floor'
+import { useLimits } from './limits'
 import type { NeedItem } from './needs'
+import { ShiftStrip } from './ShiftStrip'
 import type { TileView } from './tileView'
+import { statusOf, statusWord } from './timer'
 
 const kindWord = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
 const ACTION_LABEL: Record<NeedItem['action'], string> = {
@@ -76,7 +79,10 @@ export interface SelectedActions {
   /** For someone brought in from another work center: send them back. */
   stopHelping: (() => void) | null
 }
-/** The person picked on the grid: their day at a glance, and everything that can be done for them. */
+/**
+ * The person picked on the grid, most important first: what comes next with the button that does
+ * it, then their day as a strip, then everything else behind More.
+ */
 export function SelectedPanel(props: {
   member: Member
   info: FloorInfo
@@ -84,8 +90,10 @@ export function SelectedPanel(props: {
   timerMs: number | null
   today: boolean
   actions: SelectedActions
-  /** What the tile shows: the shift, and a pill for the break and the meal. */
+  /** What the tile shows: the shift, what comes next, and the marks for the strip. */
   view: TileView
+  /** Minutes into the day for the tick on the strip, or null on another day. */
+  nowMin: number | null
   /** Whether their shift, break and meal can be changed here. Not for the night before's crew. */
   editable: boolean
   onChangeShift: () => void
@@ -94,7 +102,9 @@ export function SelectedPanel(props: {
   /** Without the name on top, for a sheet that already has it as its title. */
   bare?: boolean
 }) {
-  const { member, info, actions } = props
+  const { member, info, actions, view } = props
+  const limits = useLimits()
+  const [more, setMore] = useState(false)
   const next = props.today ? info.next : null
   const out = props.today ? info.away : null
   // A meal planned long ago and never taken still gets its Send button, and counts as due.
@@ -105,6 +115,25 @@ export function SelectedPanel(props: {
   const open = props.today ? [...info.missed, ...(next ? [next] : [])] : []
   const clash = (kind: 'break' | 'meal') => open.filter((e) => e.kind === kind).length > 1
   const when = (e: EntryRow) => (clash(e.kind) ? ` ${formatTime(e.startMin)}` : '')
+  const running = props.timerMs !== null
+  const status = running ? statusOf(props.timerMs ?? 0, limits) : null
+  // The headline: the one thing that comes next. While timing the clock stays on the tile only.
+  const head = running
+    ? { text: 'Timing', sub: statusWord(status ?? 'ok', limits) }
+    : props.today
+      ? view.next
+      : { text: view.range, sub: '' }
+  const primary = !running && !(due || out) && !(sendTarget && due)
+  const entryFor = (kind: 'break' | 'meal') => info.entries.find((e) => e.kind === kind) ?? null
+  const changeable = props.editable
+    ? view.slots.filter((slot) => slot.state !== 'none').map((slot) => slot.kind)
+    : []
+  const moreWords = [
+    props.editable ? 'Change shift' : '',
+    actions.earlyOut ? 'Early Out' : '',
+    actions.calledOut ? 'Called out' : '',
+    running ? 'Adjust the timer' : '',
+  ].filter(Boolean)
   return (
     <section
       aria-label={`${member.name}`}
@@ -117,131 +146,176 @@ export function SelectedPanel(props: {
             {member.name}
           </Text>
         )}
-        {info.line ? (
-          <Text tone="graphite" className="fx-selected__line">
-            {info.line.text}
-          </Text>
-        ) : null}
+        <span className="fx-selected__meta">
+          {centerName(member.workCenter)} · {view.range}
+        </span>
       </div>
-      <div role="group" aria-label={`${member.name}'s day`} className="fx-rows">
-        <div className="fx-row">
-          <span className="fx-row__label">Shift</span>
-          <span className="fx-row__value">{props.view.range}</span>
-          {props.editable ? (
-            <Button variant="quiet" aria-label="Change shift" onClick={props.onChangeShift}>
-              Change
-            </Button>
-          ) : null}
-        </div>
-        <div className="fx-row">
-          <span className="fx-row__label">Works in</span>
-          <span className="fx-row__value fx-row__value--text">{centerName(member.workCenter)}</span>
-          {props.editable ? (
-            <Button variant="quiet" aria-label="Change work center" onClick={props.onChangeShift}>
-              Change
-            </Button>
-          ) : null}
-        </div>
-        {props.view.slots.length > 0
-          ? props.view.slots.map((slot) => {
-              const entry = info.entries.find((e) => e.kind === slot.kind)
-              const word = kindWord(slot.kind)
-              return (
-                <div key={slot.kind} className="fx-row" data-state={slot.state}>
-                  <span className="fx-row__label">
-                    <Pill kind={slot.kind} state={slot.state}>
-                      {word}
-                    </Pill>
-                  </span>
-                  <span className="fx-row__value">
-                    {slot.state === 'add' ? 'Not planned' : slot.time}
-                    {slot.state === 'taken' ? (
-                      <>
-                        <Icon name="check" size="sm" />
-                        <span className="fx-visually-hidden">done</span>
-                      </>
-                    ) : null}
-                  </span>
-                  {props.editable && slot.state !== 'none' ? (
-                    <Button
-                      variant="quiet"
-                      aria-label={`${entry ? 'Change' : 'Add'} ${slot.kind}`}
-                      onClick={() => props.onChangeEntry(slot.kind, entry ?? null)}
-                    >
-                      {entry ? 'Change' : 'Add'}
-                    </Button>
-                  ) : null}
-                </div>
-              )
-            })
-          : null}
-      </div>
-      <div className="fx-actions">
-        {props.timerMs !== null ? (
-          <Button variant="primary" onClick={actions.stop}>
-            Stop timer
-          </Button>
-        ) : (
-          <Button variant={due || out ? 'secondary' : 'primary'} onClick={actions.start}>
-            Start timer
-          </Button>
-        )}
-        {out ? (
-          <Button variant="primary" onClick={() => actions.back(out)}>
-            Back from {out.kind}
-          </Button>
-        ) : sendTarget ? (
-          <Button variant={due ? 'primary' : 'secondary'} onClick={() => actions.send(sendTarget)}>
-            Send {kindWord(sendTarget.kind)}
-          </Button>
-        ) : null}
-        {actions.stopHelping ? (
-          <Button variant="quiet" onClick={actions.stopHelping}>
-            Stop helping
-          </Button>
-        ) : null}
-        {actions.earlyOut ? (
-          <Button variant="secondary" onClick={actions.earlyOut}>
-            Early Out
-          </Button>
-        ) : null}
-        {actions.calledOut ? (
-          <Button variant="secondary" onClick={actions.calledOut}>
-            Called out
-          </Button>
-        ) : null}
-        {open.map((e) => (
-          <Button key={`${e.id}-a`} variant="quiet" onClick={() => actions.already(e)}>
-            {e.kind === 'break' ? `Break${when(e)} done` : `Meal${when(e)} already taken`}
-          </Button>
-        ))}
-        {actions.addMeal ? (
+      <div
+        className="fx-next"
+        role="group"
+        aria-label={running || out ? 'Now' : 'Next'}
+        data-status={status ?? undefined}
+        data-tone={!running ? (view.next.tone ?? undefined) : undefined}
+      >
+        {head.text ? (
           <>
+            <span className="fx-eyebrow" aria-hidden="true">
+              {running || out ? 'Now' : props.today ? 'Next' : 'Shift'}
+            </span>
+            <p className="fx-next__line">
+              <span className="fx-next__text">{head.text}</span>{' '}
+              {head.sub ? <span className="fx-next__sub">{head.sub}</span> : null}
+            </p>
+          </>
+        ) : null}
+        <div className="fx-next__acts">
+          {running ? (
+            <Button variant="primary" onClick={actions.stop}>
+              Stop timer
+            </Button>
+          ) : null}
+          {!running && out ? (
+            <Button variant="primary" onClick={() => actions.back(out)}>
+              Back from {out.kind}
+            </Button>
+          ) : null}
+          {!running && !out && sendTarget ? (
+            <Button
+              variant={due ? 'primary' : 'secondary'}
+              onClick={() => actions.send(sendTarget)}
+            >
+              Send {kindWord(sendTarget.kind)}
+            </Button>
+          ) : null}
+          {!running && !out && actions.addMeal ? (
             <Button
               variant={info.compliance ? 'primary' : 'secondary'}
               onClick={() => actions.addMeal?.(false)}
             >
               Send Meal
             </Button>
-            <Button variant="quiet" onClick={() => actions.addMeal?.(true)}>
-              Meal already taken
+          ) : null}
+          {!running ? (
+            <Button variant={primary ? 'primary' : 'secondary'} onClick={actions.start}>
+              Start timer
             </Button>
-          </>
-        ) : null}
-        {props.timerMs !== null ? (
-          <>
-            <Button variant="quiet" onClick={actions.earlier}>
-              Started a minute earlier
-            </Button>
-            <Button variant="quiet" onClick={actions.later}>
-              Started a minute later
-            </Button>
-            <Button variant="quiet" onClick={actions.discard}>
-              Discard this timer
-            </Button>
-          </>
+          ) : null}
+        </div>
+        {open.length > 0 || actions.addMeal ? (
+          <div className="fx-next__also">
+            {open.map((e) => (
+              <Button key={`${e.id}-a`} variant="quiet" onClick={() => actions.already(e)}>
+                {e.kind === 'break' ? `Break${when(e)} done` : `Meal${when(e)} already taken`}
+              </Button>
+            ))}
+            {actions.addMeal ? (
+              <Button variant="quiet" onClick={() => actions.addMeal?.(true)}>
+                Meal already taken
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
+      <div className="fx-day" role="group" aria-label={`${member.name}'s day`}>
+        <span className="fx-eyebrow">Today</span>
+        <ShiftStrip
+          startMin={view.startMin}
+          endMin={view.endMin}
+          marks={view.marks}
+          nowMin={props.nowMin}
+          big
+        />
+        <ul className="fx-day__ticks">
+          <li>{formatTime(view.startMin)}</li>
+          {view.marks.map((m) => (
+            <li key={`${m.kind}-${m.startMin}`} data-state={m.state}>
+              {kindWord(m.kind)} {formatTime(m.startMin)}
+              {m.state === 'taken' ? (
+                <>
+                  <Icon name="check" size="sm" />
+                  <span className="fx-visually-hidden">done</span>
+                </>
+              ) : null}
+            </li>
+          ))}
+          {view.marks.length === 0 && view.slots.some((x) => x.state === 'add') ? (
+            <li>Not planned</li>
+          ) : null}
+          <li>{formatTime(view.endMin)}</li>
+        </ul>
+      </div>
+      {moreWords.length > 0 || changeable.length > 0 || actions.stopHelping ? (
+        <div className="fx-more">
+          <button
+            type="button"
+            className="fx-more__toggle"
+            aria-expanded={more}
+            onClick={() => setMore((open) => !open)}
+          >
+            <span className="fx-more__title">More</span>
+            {more ? null : (
+              <span className="fx-more__hint" aria-hidden="true">
+                {moreWords.join(' · ')}
+              </span>
+            )}
+            <Icon name={more ? 'chevron-up' : 'chevron-down'} size="sm" />
+          </button>
+          {more ? (
+            <div className="fx-more__list">
+              {props.editable ? (
+                <>
+                  <Button variant="secondary" onClick={props.onChangeShift}>
+                    Change shift
+                  </Button>
+                  <Button variant="secondary" onClick={props.onChangeShift}>
+                    Change work center
+                  </Button>
+                </>
+              ) : null}
+              {changeable.map((kind) => {
+                const entry = entryFor(kind)
+                return (
+                  <Button
+                    key={kind}
+                    variant="secondary"
+                    onClick={() => props.onChangeEntry(kind, entry)}
+                  >
+                    {entry ? 'Change' : 'Add'} {kind}
+                  </Button>
+                )
+              })}
+              {actions.stopHelping ? (
+                <Button variant="secondary" onClick={actions.stopHelping}>
+                  Stop helping
+                </Button>
+              ) : null}
+              {actions.earlyOut ? (
+                <Button variant="secondary" onClick={actions.earlyOut}>
+                  Early Out
+                </Button>
+              ) : null}
+              {actions.calledOut ? (
+                <Button variant="secondary" onClick={actions.calledOut}>
+                  Called out
+                </Button>
+              ) : null}
+              {running ? (
+                <>
+                  <Button variant="quiet" onClick={actions.earlier}>
+                    Started a minute earlier
+                  </Button>
+                  <Button variant="quiet" onClick={actions.later}>
+                    Started a minute later
+                  </Button>
+                  <Button variant="quiet" onClick={actions.discard}>
+                    Discard this timer
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   )
 }

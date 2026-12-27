@@ -76,10 +76,14 @@ test('on a wide screen a click picks a person, and the panel beside the grid doe
   // Picking someone switches to their tab, named for them.
   await expect(panel.getByRole('tab', { name: 'Ren' })).toHaveAttribute('aria-selected', 'true')
   const day = panel.getByRole('group', { name: "Ren's day" })
-  await expect(day).toContainText('Shift')
-  await expect(day).toContainText('6a–2:30p')
-  await expect(day.getByRole('button', { name: 'Change break' })).toBeVisible()
-  await expect(day.getByRole('button', { name: 'Change meal' })).toBeVisible()
+  await expect(panel).toContainText('6a–2:30p')
+  await expect(day).toContainText('2:30p')
+  await expect(day.locator('.fx-strip__mark')).toHaveCount(2)
+  // Changing the shift, break or meal sits under More.
+  await expect(panel.getByRole('button', { name: 'Change break' })).toHaveCount(0)
+  await panel.getByRole('button', { name: /^More/ }).click()
+  await expect(panel.getByRole('button', { name: 'Change break' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Change meal' })).toBeVisible()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // Start timer is always the first action.
   await expect(panel.getByRole('button', { name: 'Start timer' })).toBeVisible()
@@ -99,7 +103,7 @@ test('on a wide screen a click picks a person, and the panel beside the grid doe
   await needsTab.click()
   const who = (await sendBreak.getAttribute('aria-label'))?.replace('Send Break for ', '') ?? ''
   await sendBreak.click()
-  await expect(tile(page, who)).toContainText('Due back')
+  await expect(tile(page, who)).toContainText('On break')
 })
 test('on a tablet held upright, a bar says what needs you and a sheet holds the picked person', async ({
   page,
@@ -130,9 +134,11 @@ test('on a wide screen a shift is changed from the panel, moves only that person
   test.skip(testInfo.project.name !== 'desktop-light', 'wide screens only')
   await setup(page, '2031-12-15', ['9921', '9922', '9923'])
   const panel = page.getByRole('complementary', { name: 'Floor details' })
-  const breakOf = (name: string) => tile(page, name).locator('.fx-tile__slot').first()
+  const breakOf = (name: string) =>
+    tile(page, name).locator('.fx-strip__mark[data-kind="break"]').first()
   const samBefore = await tile(page, 'Sam').textContent()
   await tile(page, 'Ren').click()
+  await panel.getByRole('button', { name: /^More/ }).click()
   await panel.getByRole('button', { name: 'Change shift' }).click()
   const sheet = page.getByRole('dialog', { name: 'Shift for Ren' })
   // Save waits until something is different.
@@ -147,12 +153,12 @@ test('on a wide screen a shift is changed from the panel, moves only that person
   await page.getByRole('button', { name: 'Set time' }).click()
   await sheet.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText(/^Ren now 7a–3:30p/)).toBeVisible()
-  await expect(tile(page, 'Ren')).toContainText('(7a–3:30p)')
+  await expect(tile(page, 'Ren')).toContainText('7a–3:30p')
   await expect(breakOf('Ren')).toBeVisible()
   // Nobody else was touched.
   expect(await tile(page, 'Sam').textContent()).toBe(samBefore)
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(tile(page, 'Ren')).toContainText('(6a–2:30p)')
+  await expect(tile(page, 'Ren')).toContainText('6a–2:30p')
 })
 test('on a wide screen a break is moved from the panel', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-light', 'wide screens only')
@@ -161,17 +167,18 @@ test('on a wide screen a break is moved from the panel', async ({ page }, testIn
   await tile(page, 'Tia').click()
   const row = panel
     .getByRole('group', { name: "Tia's day" })
-    .locator('.fx-row')
+    .locator('li')
     .filter({ hasText: 'Break' })
-  const before = await row.locator('.fx-row__value').textContent()
-  await row.getByRole('button', { name: 'Change break' }).click()
+  const before = await row.textContent()
+  await panel.getByRole('button', { name: /^More/ }).click()
+  await panel.getByRole('button', { name: 'Change break' }).click()
   const sheet = page.getByRole('dialog', { name: 'Break for Tia' })
   await sheet.getByRole('button', { name: /^Starts/ }).click()
   await page.getByRole('slider', { name: 'Starts' }).focus()
   await page.keyboard.press('PageUp')
   await page.getByRole('button', { name: 'Set time' }).click()
   await sheet.getByRole('button', { name: 'Save' }).click()
-  await expect(row.locator('.fx-row__value')).not.toHaveText(before ?? '')
+  await expect(row).not.toHaveText(before ?? '')
 })
 test('on a wide screen, people from another work center have a column on Team and a group on the Floor', async ({
   page,

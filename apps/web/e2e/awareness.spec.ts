@@ -60,16 +60,18 @@ test('Floor says what needs you, and who is away is visible on the tiles', async
   await expect(floor).toContainText('need you')
   await expect(schedule).not.toContainText('need you')
   await floor.click()
-  const due = page.locator('.fx-tile:has(.fx-pill[data-kind="break"][data-state="soon"])').first()
+  const due = page
+    .locator('.fx-tile:has(.fx-strip__mark[data-kind="break"][data-state="soon"])')
+    .first()
   await expect(due).toBeVisible()
   const who = (await due.locator('.fx-tile__name').textContent()) ?? ''
   // A due break is a bar down the side, never the amber of a timer.
-  await expect(due.locator('.fx-pill[data-kind="break"][data-state="soon"]')).toBeVisible()
+  await expect(due.locator('.fx-strip__mark[data-kind="break"][data-state="soon"]')).toBeVisible()
   await expect(due).not.toHaveAttribute('data-status', /watch|over/)
   // One tap sends them on break; their tile says until when, so nobody times a batch for them.
   await due.click()
   await page.getByRole('dialog').getByRole('button', { name: 'Send Break' }).click()
-  await expect(tile(who)).toContainText('Due back')
+  await expect(tile(who)).toContainText('On break')
   await expect(tile(who)).toHaveAttribute('data-away', 'true')
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])

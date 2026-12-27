@@ -99,7 +99,7 @@ test('the Floor add sheet has a work center that starts on the last one used', a
   await expect(tile).toBeVisible()
   await expect(tile).toContainText('Market')
   await expect(helping.locator('.fx-tile')).toHaveCount(1)
-  await expect(tile.locator('.fx-pill')).toHaveCount(0)
+  await expect(tile.locator('.fx-strip__mark')).toHaveCount(0)
   // The counts are of Fulfillment's own team.
   await expect(page.locator('.fx-stat').filter({ hasText: 'On the floor' })).toContainText('1')
   // Team can show one center at a time, and says which each is in.

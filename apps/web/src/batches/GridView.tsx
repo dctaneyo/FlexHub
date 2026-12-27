@@ -1,14 +1,14 @@
-import { Fragment, type PointerEvent, useRef, useState } from 'react'
+import { type PointerEvent, useRef, useState } from 'react'
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
-import { Pill } from '../design/Pill'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
 import type { Member } from '../team/roster'
 import type { FloorInfo } from './floor'
 import { useLimits } from './limits'
-import { closeSlots, type Slot, type TileView } from './tileView'
+import { ShiftStrip, type StripSpan } from './ShiftStrip'
+import { closeSlots, type TileView } from './tileView'
 import { formatElapsed, statusOf, statusWord } from './timer'
 
 export interface RunningInfo {
@@ -22,14 +22,17 @@ export interface RunningInfo {
 const HOLD_MS = 500
 
 /**
- * One team member: the name, and what matters about them. A running timer shows its clock, tinted
- * amber and then red as it gets long. Otherwise a single line says what is coming, or nothing.
+ * One team member: the name, the one thing that comes next, and their shift as a strip with the
+ * break and meal on it. A running timer takes the tile: its clock, on dark glass that turns amber
+ * and then red as it gets long.
  */
 function Tile({
   member,
   running,
   info,
   view,
+  nowMin,
+  span,
   onOpen,
   onStop,
   onHold,
@@ -39,8 +42,10 @@ function Tile({
   member: Member
   running: RunningInfo | undefined
   info: FloorInfo | undefined
-  /** The shift, the break and meal pills, and whether they are out. */
+  /** The shift, what comes next, and the marks for the strip. */
   view: TileView | undefined
+  nowMin: number | null
+  span: StripSpan | null
   /** Someone with no timer running: open what can be done for them. */
   onOpen: (anchor: HTMLButtonElement) => void
   /** On a bigger screen a tap picks the person, and the panel beside the grid does the rest. */
@@ -67,32 +72,27 @@ function Tile({
   const limits = useLimits()
   const status = running ? statusOf(running.ms, limits) : null
   const line = info?.line ?? null
-  // Only a timer tints a tile. A break or meal that is close shows on its own pill, so the two never
-  // look alike.
-  const tint = status
-  const sayStatus = status ? statusWord(status, limits) : ''
-  // While a timer runs only what is close is shown; otherwise the whole day.
-  const slots: readonly Slot[] = view ? (running ? closeSlots(view.slots) : view.slots) : []
+  const next = view?.next ?? null
+  // While a timer runs the clock leads; a break or meal that is close still gets its word under it.
+  const close = running && view ? closeSlots(view.slots)[0] : undefined
+  const sub = running
+    ? [
+        statusWord(status ?? 'ok', limits) || 'Timing',
+        close ? `${close.kind === 'break' ? 'Break' : 'Meal'} ${close.time}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : (next?.sub ?? '')
   const out = !running && view?.out ? view.out : null
-  // The name says exactly what is on the tile, in the same order, then adds what the colors mean.
-  const word = (x: Slot) =>
-    `${x.state === 'add' ? '+ ' : ''}${x.kind === 'break' ? 'Break' : 'Meal'}`
-  const shown = [
+  // The name says exactly what is on the tile, in the same order.
+  const said = [
     member.name,
-    view ? `(${view.range})` : '',
-    running ? formatElapsed(running.ms) : '',
-    view?.note ? view.note : slots.map((x) => `${word(x)}${x.time ? ` ${x.time}` : ''}`).join(' '),
-    out ? `${out.kind === 'break' ? 'Break' : 'Meal'} Due back ${out.time}` : '',
+    view ? view.range : '',
+    running ? formatElapsed(running.ms) : (next?.text ?? ''),
+    sub,
   ]
     .filter(Boolean)
     .join(' ')
-  const also = [
-    ...slots
-      .filter((x) => SAID[x.state])
-      .map((x) => `${x.kind === 'break' ? 'Break' : 'Meal'}${SAID[x.state]}`),
-    sayStatus,
-  ].filter(Boolean)
-  const said = [shown, ...also].join('. ')
   return (
     <button
       type="button"
@@ -100,7 +100,8 @@ function Tile({
       data-running={running ? 'true' : undefined}
       data-away={out ? 'true' : undefined}
       data-arriving={line?.kind === 'starts' ? 'true' : undefined}
-      data-status={tint ?? undefined}
+      data-status={status ?? undefined}
+      data-next={!running && next?.tone ? next.tone : undefined}
       data-selected={selected ? 'true' : undefined}
       data-compliance={info?.compliance ? 'true' : undefined}
       aria-pressed={onSelect ? Boolean(selected) : undefined}
@@ -123,51 +124,37 @@ function Tile({
     >
       <span className="fx-tile__head" aria-hidden="true">
         <span className="fx-tile__name">{member.name}</span>{' '}
-        {view ? <span className="fx-tile__shift">({view.range})</span> : null}
+        {view ? <span className="fx-tile__shift">{view.range}</span> : null}
       </span>{' '}
       {running ? (
         <span className="fx-tile__clock" aria-hidden="true">
           {formatElapsed(running.ms)}
         </span>
+      ) : next?.text ? (
+        <span className="fx-tile__next" aria-hidden="true">
+          {next.text}
+        </span>
+      ) : null}{' '}
+      {sub ? (
+        <span
+          className="fx-tile__sub"
+          data-struck={!running && next?.struck ? 'true' : undefined}
+          aria-hidden="true"
+        >
+          {sub}
+        </span>
       ) : null}
-      {view?.note ? (
-        <span className="fx-tile__ghost" aria-hidden="true">
-          {view.note}
-        </span>
-      ) : (
-        slots.map((x) => (
-          <Fragment key={x.kind}>
-            <span className="fx-tile__slot" data-state={x.state} aria-hidden="true">
-              <Pill kind={x.kind} state={x.state}>
-                {x.state === 'add' ? '+ ' : ''}
-                {x.kind === 'break' ? 'Break' : 'Meal'}
-              </Pill>{' '}
-              {x.time ? <span className="fx-tile__when">{x.time}</span> : null}{' '}
-              {x.state === 'taken' ? <Icon name="check" size="sm" /> : null}
-            </span>{' '}
-          </Fragment>
-        ))
-      )}
-      {out ? ' ' : null}
-      {out ? (
-        <span className="fx-tile__sash" data-kind={out.kind} aria-hidden="true">
-          <Pill kind={out.kind} state="coming">
-            {out.kind === 'break' ? 'Break' : 'Meal'}
-          </Pill>{' '}
-          Due back {out.time}
-        </span>
+      {view ? (
+        <ShiftStrip
+          startMin={view.startMin}
+          endMin={view.endMin}
+          marks={view.marks}
+          nowMin={nowMin}
+          span={span}
+        />
       ) : null}
     </button>
   )
-}
-const SAID: Record<Slot['state'], string> = {
-  coming: '',
-  soon: ', close',
-  taken: ', done',
-  risk: ', meal compliance',
-  lapsed: '',
-  add: '',
-  none: ', not needed',
 }
 export interface GridViewProps {
   /** Going home within the hour, or past it and still timing. Shown first. */
@@ -185,6 +172,10 @@ export interface GridViewProps {
   info: ReadonlyMap<string, FloorInfo>
   /** The shift and the break and meal pills each tile shows, by shift. */
   views: ReadonlyMap<string, TileView>
+  /** Minutes into the day for the tick on each strip, or null on another day. */
+  nowMin: number | null
+  /** The stretch of the day every strip shares. */
+  span: StripSpan | null
   showOthers: boolean
   onToggleOthers: () => void
   /** Whether to show the line that explains the taps. It goes away once they are known. */
@@ -212,6 +203,8 @@ export function GridView(props: GridViewProps) {
           running={props.running.get(m.id)}
           info={props.info.get(m.id)}
           view={props.views.get(m.id)}
+          nowMin={props.nowMin}
+          span={props.span}
           onOpen={(anchor) => props.onOpen(m, anchor)}
           onSelect={props.select ? () => props.select?.onSelect(m) : undefined}
           selected={props.select?.selectedId === m.id}

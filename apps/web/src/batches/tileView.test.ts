@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { EntryRow } from '../schedule/model'
 import type { Member } from '../team/roster'
 import { floorInfo } from './floor'
+import { spanOf } from './ShiftStrip'
 import { closeSlots, tileView } from './tileView'
 
 const h = (hours: number, minutes = 0) => hours * 60 + minutes
@@ -141,5 +142,63 @@ describe('tileView', () => {
     expect(closeSlots(view(member(), both, h(7)).slots)).toEqual([])
     // A meal at risk is always close.
     expect(closeSlots(view(member(), both, h(11, 50)).slots).map((x) => x.state)).toContain('risk')
+  })
+})
+describe('what a tile says next', () => {
+  it('names only the next thing, with how long until it once it is within the hour', () => {
+    expect(view(member(), both, h(7)).next).toEqual({ text: 'Break 8:30a', sub: '', tone: null })
+    expect(view(member(), both, h(8, 25)).next).toEqual({
+      text: 'Break 8:30a',
+      sub: 'in 5 min',
+      tone: 'soon',
+    })
+    expect(view(member(), both, h(8, 40)).next.sub).toBe('10 min late')
+  })
+  it('moves on to the meal once the break is done, and says the break is done', () => {
+    const taken = new Date(2031, 0, 1, 8, 30).getTime()
+    const v = view(
+      member(),
+      [entry('b', 'break', h(8, 30), { takenAt: taken }), both[1] as EntryRow],
+      h(9),
+    )
+    expect(v.next).toEqual({ text: 'Meal 11:00a', sub: 'Break done', tone: null })
+  })
+  it('puts a meal at risk first, in its own words', () => {
+    const v = view(member(), both, h(11, 50))
+    expect(v.next).toEqual({ text: 'Meal by 12:00p', sub: 'Meal compliance', tone: 'risk' })
+  })
+  it('only strikes through a break that went by, never words it', () => {
+    const late = [entry('b', 'break', h(8, 30)), entry('m', 'meal', h(12))]
+    const v = view(member({ endMin: h(16) }), late, h(9, 45))
+    expect(v.next).toEqual({ text: 'Meal 12:00p', sub: 'Break 8:30a', struck: true, tone: null })
+  })
+  it('says when they are back while out', () => {
+    const out = new Date(2031, 0, 1, 8, 30).getTime()
+    const v = view(
+      member(),
+      [entry('b', 'break', h(8, 30), { takenAt: out }), both[1] as EntryRow],
+      h(8, 35),
+    )
+    expect(v.next).toEqual({ text: 'Back 8:45a', sub: 'On break', tone: 'out' })
+    expect(v.marks[0]).toEqual({ kind: 'break', state: 'out', startMin: h(8, 30), lengthMin: 15 })
+  })
+  it('puts the shift and every break and meal on the strip', () => {
+    const v = view(member(), both, h(7))
+    expect([v.startMin, v.endMin]).toEqual([h(6), h(14, 30)])
+    expect(v.marks.map((m) => [m.kind, m.state, m.startMin])).toEqual([
+      ['break', 'coming', h(8, 30)],
+      ['meal', 'coming', h(11)],
+    ])
+  })
+})
+describe('spanOf', () => {
+  it('covers the earliest start to the latest end, so strips line up', () => {
+    expect(
+      spanOf([
+        { startMin: h(6), endMin: h(14) },
+        { startMin: h(5), endMin: h(13) },
+      ]),
+    ).toEqual({ lo: h(5), hi: h(14) })
+    expect(spanOf([])).toBeNull()
   })
 })

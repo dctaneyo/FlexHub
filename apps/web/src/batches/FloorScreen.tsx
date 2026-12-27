@@ -52,6 +52,7 @@ import { buildLog } from './log'
 import { type NeedItem, needsYou } from './needs'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
+import { spanOf } from './ShiftStrip'
 import { tileView } from './tileView'
 import {
   type Batch,
@@ -187,6 +188,10 @@ export function FloorScreen() {
         .sort((a, b) => working(a).startMin - working(b).startMin)
     : []
   const others = dutyMode ? idle.filter((m) => !placedAll.includes(m) && !arriving.includes(m)) : []
+  // Every strip on the screen covers the same stretch of the day, so their marks line up. Only the
+  // people shown count, so a late shift nobody can see does not squeeze everyone's strip.
+  const shown = [...leaving, ...onFloor, ...arriving, ...helping, ...(showOthers ? others : [])]
+  const span = spanOf(shown.map((m) => working(m)))
   const startingMinute = Math.floor((minutesNow ?? 6 * 60) / 15) * 15
   const log = buildLog(crew, byMember, now, limits)
   const entries = useMemo(
@@ -470,7 +475,9 @@ export function FloorScreen() {
     const mine = !carriedIds.has(m.id)
     return (
       <SelectedPanel
+        key={m.id}
         member={m}
+        nowMin={isToday ? minutesNow : null}
         info={info}
         view={view}
         timerMs={runningById.get(m.id)?.ms ?? null}
@@ -549,6 +556,8 @@ export function FloorScreen() {
                 running={runningById}
                 info={infoById}
                 views={views}
+                nowMin={isToday ? minutesNow : null}
+                span={span}
                 showOthers={showOthers}
                 onToggleOthers={() => setShowOthers((open) => !open)}
                 showHint={showHint}
