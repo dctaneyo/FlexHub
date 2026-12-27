@@ -32,12 +32,13 @@ const grid = {
   ],
 }
 
-async function addTheTeam(page: Page) {
+async function addTheTeam(page: Page, day = DAY, ids = '80') {
+  const rows = grid.rows.map((r) => ({ ...r, employeeId: `${ids}${r.employeeId.slice(2)}` }))
   await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
   await page.route('**/api/import/grid', (route) =>
-    route.fulfill({ json: { ...grid, model: 'test' } }),
+    route.fulfill({ json: { ...grid, gridDate: day, rows, model: 'test' } }),
   )
-  await page.goto(`/team?day=${DAY}`)
+  await page.goto(`/team?day=${day}`)
   await page.getByRole('button', { name: 'Import the grid' }).click()
   await page.getByRole('button', { name: 'Use photos instead' }).click()
   const canvas = await page.evaluate(() => {
@@ -68,11 +69,19 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await expect(page.getByText('4 team members need a break or meal.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Build schedule' }).click()
-  await expect(page.getByText(/At most \d on break and \d on meal at once/)).toBeVisible()
-  // A phone opens by person: four breaks and three meals, and the team lead gets nothing.
+  // The busiest moment of the day sits at the top, in one line.
+  await expect(page.locator('.fx-schedule__most')).toHaveText(
+    /^\d on break at most \d on meal at most$/,
+  )
+  // Another day than today opens by person: "next 2 hours" is only for today.
+  await expect(page.getByRole('radio', { name: 'Next 2 hours' })).toHaveCount(0)
+  await expect(page.getByRole('radio', { name: 'By person' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  // Four breaks and three meals, and the team lead gets nothing.
   await expect(rowsOf(page, /^Break \d+:\d\d[ap]/)).toHaveCount(4)
   await expect(rowsOf(page, /^Meal \d+:\d\d[ap]/)).toHaveCount(3)
-  await page.getByRole('radio', { name: 'By person' }).click()
   await expect(page.getByText('Team lead, no schedule needed')).toBeVisible()
   // The length of each shift is shown with its times, meal included, and a short one just has no meal line.
   await expect(page.getByText('6:00a to 2:30p (8.5 hrs)').first()).toBeVisible()
@@ -153,4 +162,35 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await expect(rowsOf(page, /^Break \d+:\d\d[ap]/)).toHaveCount(4)
   await page.getByRole('radio', { name: 'Plan' }).click()
   await expect(page.getByLabel('Forecast OPU')).toHaveValue('1240')
+})
+test('today a phone opens on the next 2 hours, with the last half hour above a line for now', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2031, 3, 14, 7, 0) })
+  await addTheTeam(page, '2031-04-14', '83')
+  await page.getByRole('link', { name: 'Schedule' }).click()
+  await page.getByRole('button', { name: 'Build schedule' }).click()
+  await expect(page.getByRole('radio', { name: 'Next 2 hours' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  const next = page.getByRole('region', { name: 'Next 2 hours' })
+  await expect(next).toContainText('Now 7:00a')
+  // Nothing has gone by yet, so there is no half hour to look back on.
+  await expect(next).not.toContainText('Last 30 minutes')
+  // An hour and a half on, the first breaks went by unmarked: still in sight, struck through.
+  await page.clock.runFor('01:45:00')
+  await expect(next).toContainText('Now 8:45a')
+  // Each one opens to change it.
+  const first = next.locator('.fx-next2__item').first()
+  await expect(first).toBeVisible()
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  // The whole day is one tap away, and back.
+  await page.getByRole('button', { name: 'Show the whole day' }).click()
+  await expect(page.getByRole('region', { name: 'The whole day' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show the next 2 hours' }).click()
+  await expect(page.getByRole('region', { name: 'Next 2 hours' })).toBeVisible()
+  await first.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
 })

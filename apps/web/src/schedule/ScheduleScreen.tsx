@@ -46,13 +46,14 @@ import {
   type SpikeRow,
   spikesFor,
 } from './model'
+import { NextView } from './NextView'
 import { SpikeSheet } from './SpikeSheet'
 import { timelineRange } from './span'
 import { Timeline } from './Timeline'
 import { readIgnored, scheduleWarnings, writeIgnored } from './warnings'
 import './schedule.css'
 
-type View = 'time' | 'person' | 'plan'
+type View = 'next' | 'time' | 'person' | 'plan'
 const SKIPPED = {
   'other-center': 'Works in another work center',
   'team-lead': 'Team lead, no schedule needed',
@@ -79,10 +80,17 @@ export function ScheduleScreen() {
   const carried = useCarriedOver(date)
   const isToday = date === todayIso()
   const minutesNow = isToday ? minutesIntoDay(date, now) : null
-  // Floor is where breaks and meals get sent out, so this screen is for the plan. A tablet or
-  // desktop opens on the timeline; a phone has no room for one, so it opens by person.
-  const [view, setView] = useState<View>(roomy ? 'time' : 'person')
-  const shownView: View = view === 'time' && !roomy ? 'person' : view
+  // A tablet or desktop opens on the timeline. A phone has no room for one, so today it opens on
+  // what comes next, and any other day by person.
+  const [view, setView] = useState<View>(roomy ? 'time' : 'next')
+  const shownView: View =
+    view === 'time' && !roomy
+      ? 'person'
+      : view === 'next' && (roomy || !isToday)
+        ? roomy
+          ? 'time'
+          : 'person'
+        : view
   // The day before may have people still working into this one, even with no team of its own.
   const overnightOnly = ready && members.length === 0 && carried.length > 0 && roomy
   const [target, setTarget] = useState<EntryTarget | null>(null)
@@ -103,7 +111,8 @@ export function ScheduleScreen() {
   const ignored = useMemo(() => readIgnored(day?.fields.ignoredWarnings), [day])
   const visible = warnings.filter((w) => !ignored.has(w.id))
   const ignoredCount = warnings.length - visible.length
-  // A long list would push the schedule off the screen, so three show and the rest are a tap away.
+  // A long list would push the schedule off the screen: on a phone it is one line until tapped,
+  // and on a bigger screen three show and the rest are a tap away.
   const [allWarnings, setAllWarnings] = useState(false)
   const FEW = 3
   const ignoreAll = () => {
@@ -194,36 +203,55 @@ export function ScheduleScreen() {
         ) : (
           <>
             {shown.length > 0 ? (
-              <div className="fx-schedule__switch">
+              <>
                 <Segmented
                   label="Schedule view"
                   value={shownView}
                   onChange={setView}
-                  iconOnly
-                  options={[
-                    ...(roomy
-                      ? [{ value: 'time' as const, label: 'Timeline', icon: 'timeline' as const }]
-                      : []),
-                    { value: 'person' as const, label: 'By person', icon: 'person' as const },
-                    { value: 'plan' as const, label: 'Plan', icon: 'plan' as const },
-                  ]}
+                  iconOnly={roomy}
+                  fullWidth={!roomy}
+                  options={
+                    roomy
+                      ? [
+                          { value: 'time' as const, label: 'Timeline', icon: 'timeline' as const },
+                          { value: 'person' as const, label: 'By person', icon: 'person' as const },
+                          { value: 'plan' as const, label: 'Plan', icon: 'plan' as const },
+                        ]
+                      : [
+                          ...(isToday ? [{ value: 'next' as const, label: 'Next 2 hours' }] : []),
+                          { value: 'person' as const, label: 'By person' },
+                          { value: 'plan' as const, label: 'Plan' },
+                        ]
+                  }
                 />
-                {/* Spikes shape every rebuild, so they are always in reach. */}
-                <Button onClick={() => setSpikesOpen(true)}>
-                  {spikes.length === 0 ? 'Spikes' : `Spikes (${spikes.length})`}
-                </Button>
-                <Menu
-                  label="Schedule options"
-                  items={[
-                    {
-                      label: 'Rebuild',
-                      onSelect: () => {
-                        if (!busy && planned > 0) void build()
+                <div className="fx-schedule__switch">
+                  {roomy ? null : (
+                    <p className="fx-schedule__most">
+                      <span>
+                        <b>{most.breaks}</b> on break at most
+                      </span>{' '}
+                      <span>
+                        <b>{most.meals}</b> on meal at most
+                      </span>
+                    </p>
+                  )}
+                  {/* Spikes shape every rebuild, so they are always in reach. */}
+                  <Button onClick={() => setSpikesOpen(true)}>
+                    {spikes.length === 0 ? 'Spikes' : `Spikes (${spikes.length})`}
+                  </Button>
+                  <Menu
+                    label="Schedule options"
+                    items={[
+                      {
+                        label: 'Rebuild',
+                        onSelect: () => {
+                          if (!busy && planned > 0) void build()
+                        },
                       },
-                    },
-                  ]}
-                />
-              </div>
+                    ]}
+                  />
+                </div>
+              </>
             ) : (
               <div className="fx-schedule__tools">
                 <Button
@@ -244,10 +272,32 @@ export function ScheduleScreen() {
                   ? 'Nobody on this day needs a schedule.'
                   : `${planned} team ${planned === 1 ? 'member needs' : 'members need'} a break or meal.`}
               </Text>
+            ) : visible.length > 0 && !allWarnings && !roomy ? (
+              // One line: how many, what they are, and the fix. The whole list is a tap away.
+              <div className="fx-schedule__line" role="status">
+                <button
+                  type="button"
+                  className="fx-schedule__line-text"
+                  aria-expanded={false}
+                  onClick={() => setAllWarnings(true)}
+                >
+                  <b>{visible.length} to look at</b>
+                  {visible.map((w) => (
+                    <span key={w.id}> · {w.text}</span>
+                  ))}
+                </button>
+                <Button
+                  variant="quiet"
+                  disabled={busy || planned === 0}
+                  onClick={() => void build()}
+                >
+                  Rebuild
+                </Button>
+              </div>
             ) : visible.length > 0 ? (
               <div className="fx-schedule__nudge" role="status">
                 <ul className="fx-schedule__warnings">
-                  {(allWarnings ? visible : visible.slice(0, FEW)).map((w) => (
+                  {(roomy && !allWarnings ? visible.slice(0, FEW) : visible).map((w) => (
                     <li key={w.id}>{w.text}</li>
                   ))}
                 </ul>
@@ -262,11 +312,15 @@ export function ScheduleScreen() {
                   <Button variant="quiet" onClick={ignoreAll}>
                     Ignore
                   </Button>
-                  {visible.length > FEW ? (
+                  {roomy && visible.length > FEW ? (
                     <Button variant="quiet" onClick={() => setAllWarnings((v) => !v)}>
                       {allWarnings ? 'Show fewer' : `Show all ${visible.length}`}
                     </Button>
-                  ) : null}
+                  ) : roomy ? null : (
+                    <Button variant="quiet" onClick={() => setAllWarnings(false)}>
+                      Show less
+                    </Button>
+                  )}
                 </div>
               </div>
             ) : ignoredCount > 0 ? (
@@ -290,6 +344,14 @@ export function ScheduleScreen() {
               data={plan}
               onForecast={(opu, sfs) => void saveForecast({ date, opu, sfs })}
             />
+          ) : shownView === 'next' && minutesNow !== null && !overnightOnly ? (
+            <NextView
+              members={members}
+              entries={shown}
+              nowMin={minutesNow}
+              now={now}
+              onOpen={open}
+            />
           ) : shownView === 'time' || overnightOnly ? (
             <Timeline
               members={members}
@@ -312,7 +374,7 @@ export function ScheduleScreen() {
               }
             />
           )}
-          {shownView !== 'plan' && !overnightOnly ? (
+          {roomy && shownView !== 'plan' && !overnightOnly ? (
             <Text tone="graphite" variant="label" data>
               At most {most.breaks} on break and {most.meals} on meal at once
               {roomy && shownView === 'time'
@@ -451,49 +513,50 @@ function ByPerson({
         const mine = entries.filter((e) => e.shiftId === m.id)
         return (
           <li key={m.id} className="fx-schedule__person">
-            <Text as="strong" variant="lead">
-              {m.name}{' '}
-              <Text as="span" variant="label" tone="graphite" data>
+            <p className="fx-schedule__who">
+              <strong className="fx-roster__name">{m.name}</strong>{' '}
+              <span className="fx-roster__shift">
                 {formatTime(m.startMin)} to {formatTime(m.endMin)} (
                 {shiftLength(m.startMin, m.endMin)} hrs)
-              </Text>
-            </Text>
-            {need.reason ? (
-              <Text variant="label" tone="graphite">
-                {need.reason === 'other-center'
-                  ? `Works in ${centerName(m.workCenter)}`
-                  : SKIPPED[need.reason]}
-              </Text>
-            ) : (
-              (['break', 'meal'] as const)
-                .filter((kind) => (kind === 'break' ? need.break : need.meal))
-                .map((kind) => {
-                  const e = mine.find((x) => x.kind === kind)
-                  const label = kind === 'break' ? 'Break' : 'Meal'
-                  return e ? (
-                    <div
-                      key={kind}
-                      className="fx-schedule__pick"
-                      data-done={e.takenAt !== null || e.skippedAt != null ? 'true' : undefined}
-                    >
-                      <Button variant="quiet" onClick={() => onOpen(e)}>
-                        {label} {formatTime(e.startMin)}
-                        {e.takenAt !== null || e.skippedAt != null ? (
-                          <>
-                            <Icon name="check" size="sm" />
-                            <span className="fx-visually-hidden">, done</span>
-                          </>
-                        ) : null}
+              </span>
+            </p>
+            <div className="fx-schedule__picks">
+              {need.reason ? (
+                <Text variant="label" tone="graphite">
+                  {need.reason === 'other-center'
+                    ? `Works in ${centerName(m.workCenter)}`
+                    : SKIPPED[need.reason]}
+                </Text>
+              ) : (
+                (['break', 'meal'] as const)
+                  .filter((kind) => (kind === 'break' ? need.break : need.meal))
+                  .map((kind) => {
+                    const e = mine.find((x) => x.kind === kind)
+                    const label = kind === 'break' ? 'Break' : 'Meal'
+                    return e ? (
+                      <div
+                        key={kind}
+                        className="fx-schedule__pick"
+                        data-done={e.takenAt !== null || e.skippedAt != null ? 'true' : undefined}
+                      >
+                        <Button variant="quiet" onClick={() => onOpen(e)}>
+                          {label} {formatTime(e.startMin)}
+                          {e.takenAt !== null || e.skippedAt != null ? (
+                            <>
+                              <Icon name="check" size="sm" />
+                              <span className="fx-visually-hidden">, done</span>
+                            </>
+                          ) : null}
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button key={kind} variant="quiet" icon="plus" onClick={() => onAdd(m, kind)}>
+                        Add {label.toLowerCase()}
                       </Button>
-                    </div>
-                  ) : (
-                    <Button key={kind} variant="quiet" icon="plus" onClick={() => onAdd(m, kind)}>
-                      Add {label.toLowerCase()}
-                    </Button>
-                  )
-                })
-            )}
-            <Rule />
+                    )
+                  })
+              )}
+            </div>
           </li>
         )
       })}

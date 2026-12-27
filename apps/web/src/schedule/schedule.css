@@ -32,15 +32,29 @@
   .fx-schedule__time {
     min-width: 4.5rem;
   }
+  /* A person: the name heavy and the hours light, then the break and meal side by side. */
   .fx-schedule__person {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-1);
-    padding-top: var(--space-3);
+    padding: var(--space-3) 0 var(--space-1);
+    break-inside: avoid;
   }
-  .fx-schedule__person .fx-rule {
-    margin-top: var(--space-2);
+  .fx-schedule__person + .fx-schedule__person {
+    border-top: var(--hairline) solid var(--rule);
+  }
+  .fx-schedule__who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+    margin: 0;
+  }
+  .fx-schedule__picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    margin-inline-start: calc(var(--space-3) * -1);
   }
   .fx-schedule__warning {
     color: var(--over);
@@ -114,6 +128,11 @@
     align-items: center;
     gap: var(--space-2);
   }
+  @media (max-width: 47.99rem) {
+    .fx-schedule__switch {
+      margin-top: calc(var(--space-3) * -1);
+    }
+  }
   /* What is wrong, each in a line of its own, with the two ways to deal with it beside it: fix it,
      or say it is fine. */
   .fx-schedule__nudge {
@@ -176,5 +195,224 @@
       columns: 22rem;
       column-gap: var(--space-8);
     }
+  }
+  /* The busiest moment of the day on one line, with Spikes and the menu beside it. */
+  .fx-schedule__most {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    min-width: 0;
+    margin: 0;
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+  }
+  .fx-schedule__most b {
+    margin-inline-end: var(--space-1);
+    color: var(--ink);
+    font-size: var(--text-lead);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+  }
+  /* What does not add up, on one pane of glass: how many, what, and Rebuild at the end. */
+  .fx-schedule__line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-inline-start: var(--space-4);
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--tile);
+    box-shadow: var(--glass-lift);
+  }
+  .fx-schedule__line-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--graphite);
+    font: inherit;
+    font-size: var(--text-label);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fx-schedule__line-text b {
+    color: var(--ink);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-body);
+  }
+  .fx-schedule__line .fx-button[data-variant="quiet"] {
+    flex: none;
+    color: var(--spruce);
+    font-weight: var(--weight-title);
+  }
+  /* The last half hour, now, and the next two hours, in time order, on one pane. */
+  .fx-next2 {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--tile);
+    box-shadow: var(--glass-lift);
+  }
+  .fx-next2__head {
+    margin: 0;
+    padding: var(--space-3) var(--space-4) var(--space-1);
+  }
+  .fx-next2__list,
+  .fx-next2__items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fx-next2__row {
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-4);
+  }
+  .fx-next2__row + .fx-next2__row {
+    border-top: var(--hairline) solid var(--rule);
+  }
+  .fx-next2__row[data-past] {
+    background: var(--press);
+  }
+  .fx-next2__time {
+    padding-top: var(--space-3);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .fx-next2__row[data-past] .fx-next2__time {
+    color: var(--graphite);
+  }
+  .fx-next2__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: start;
+  }
+  .fx-next2__item:active {
+    background: var(--press);
+  }
+  /* Break in ink and meal in red, outlined, as on the mockup and the printed grid. */
+  .fx-next2__pill {
+    flex: none;
+    min-width: 3.25rem;
+    padding: 1px var(--space-2);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius-control);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-title);
+    text-align: center;
+  }
+  .fx-next2__pill[data-kind="meal"] {
+    border-color: var(--over);
+    color: var(--over);
+  }
+  .fx-next2__item[data-state="done"] .fx-next2__pill,
+  .fx-next2__item[data-state="lapsed"] .fx-next2__pill {
+    border-color: var(--rule);
+    color: var(--graphite);
+  }
+  .fx-next2__name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: var(--weight-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fx-next2__item[data-state="done"] {
+    color: var(--graphite);
+  }
+  /* A break that went by unmarked: only struck through, never worded, as on the Floor. */
+  .fx-next2__item[data-state="lapsed"] .fx-next2__name {
+    color: var(--graphite);
+    text-decoration: line-through;
+  }
+  .fx-next2__tag {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-start: auto;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-control);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-label);
+    white-space: nowrap;
+  }
+  .fx-next2__tag[data-tone="done"] {
+    padding: 0;
+    color: var(--graphite);
+  }
+  .fx-next2__tag[data-tone="out"] {
+    background: var(--watch-tint);
+    color: var(--ink);
+  }
+  .fx-next2__tag[data-tone="over"] {
+    background: var(--over);
+    color: var(--on-over);
+  }
+  /* A red line for now, with the time on it. */
+  .fx-next2__now {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 1.75rem;
+    margin: 0;
+    padding: 0 var(--space-4);
+  }
+  .fx-next2__now::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    border-top: var(--stroke) solid var(--over);
+  }
+  .fx-next2__now span {
+    position: relative;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-control);
+    background: var(--over);
+    color: var(--on-over);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-title);
+  }
+  .fx-next2__empty {
+    margin: 0;
+    padding: var(--space-4);
+    color: var(--graphite);
+  }
+  .fx-next2__more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-top: var(--hairline) solid var(--rule);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-weight: var(--weight-label);
   }
 }
