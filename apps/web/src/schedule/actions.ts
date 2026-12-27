@@ -49,10 +49,25 @@ async function runBuild(args: {
     rules: args.rules,
     now: args.now ?? Date.now(),
   })
-  for (const p of diff.create) await e.update('scheduleEntries', uuidv7(), entryFields(dayId, p))
-  for (const u of diff.update)
-    await e.update('scheduleEntries', u.id, { startMin: u.startMin, reason: u.reason })
-  for (const id of diff.remove) await e.remove('scheduleEntries', id)
+  // One step for the whole day, so the screens redraw once rather than after every entry.
+  await e.writeMany([
+    ...diff.create.map((p) => ({
+      table: 'scheduleEntries' as const,
+      id: uuidv7(),
+      fields: entryFields(dayId, p),
+    })),
+    ...diff.update.map((u) => ({
+      table: 'scheduleEntries' as const,
+      id: u.id,
+      fields: { startMin: u.startMin, reason: u.reason },
+    })),
+    ...diff.remove.map((id) => ({
+      table: 'scheduleEntries' as const,
+      id,
+      fields: {},
+      remove: true,
+    })),
+  ])
   return {
     created: diff.create.length,
     moved: diff.update.length,

@@ -89,7 +89,10 @@ test('the grid is printed one work center at a time, down to the sub-centers, an
   // What is left off is remembered.
   await sheet.getByRole('checkbox', { name: /^Market/ }).click()
   await sheet.getByRole('button', { name: 'Close' }).click()
-  sheet = await openPrint(page)
+  // Opened again as it was left, not reset to everyone.
+  await page.getByRole('button', { name: 'More for the team' }).click()
+  await page.getByRole('menuitem', { name: 'Print the grid' }).click()
+  sheet = page.getByRole('dialog', { name: 'Print the grid' })
   await expect(sheet.getByRole('checkbox', { name: /^Market/ })).toHaveAttribute(
     'aria-checked',
     'false',

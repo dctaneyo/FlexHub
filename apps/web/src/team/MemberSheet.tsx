@@ -1,5 +1,5 @@
 import type { NamedPerson } from '@flexhub/shared'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../design/Button'
 import { Combobox } from '../design/Combobox'
 import { Picker } from '../design/Picker'
@@ -100,6 +100,21 @@ export function MemberSheet({ people, onDay, onSave, onClose, initialStart }: Me
     }
     set('employeeId', value)
   }
+  // The list of people can catch up after the ID was typed; the match is made when it does.
+  useEffect(() => {
+    if (personId) return
+    const id = form.employeeId.trim()
+    const same = /^\d{4}$/.test(id) ? people.find((p) => p.employeeId === id) : undefined
+    if (!same) return
+    setPersonId(same.id)
+    setForm((c) => ({
+      ...c,
+      gridName: same.gridName,
+      preferredName: same.preferredName ?? '',
+      workCenter: toStored(same.homeCenter),
+      homeCenter: toStored(same.homeCenter),
+    }))
+  }, [people, form.employeeId, personId])
   const save = () => {
     const id = form.employeeId.trim()
     // An ID that is already on record is that person, whether or not the list had caught up when it

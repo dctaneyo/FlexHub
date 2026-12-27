@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useFirstSync } from '../sync/runtime'
 import { useRows } from '../sync/useRows'
 import { dayIdFor } from './actions'
 import { toStored } from './centers'
@@ -36,6 +37,19 @@ export function useDayRoster() {
       })),
     [people.rows],
   )
-  const ready = people.ready && shifts.ready && dayId !== null
-  return { date, setDate, dayId, members, known: known satisfies KnownPerson[], ready }
+  const first = useFirstSync()
+  // On a new device the day looks empty until the server's copy arrives, so it is not ready until
+  // then: the screen says it is loading instead of saying there is nobody.
+  const ready =
+    people.ready && shifts.ready && dayId !== null && !(first.loading && members.length === 0)
+  return {
+    date,
+    setDate,
+    dayId,
+    members,
+    known: known satisfies KnownPerson[],
+    ready,
+    /** Still getting the first copy from the server, and how far along. */
+    firstSync: first,
+  }
 }

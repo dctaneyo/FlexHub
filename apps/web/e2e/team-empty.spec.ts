@@ -21,7 +21,8 @@ test('on Schedule and Notes with nothing yet, the button leads and the notice fo
   const go = await page.getByRole('button', { name: 'Go to Team' }).boundingBox()
   const nothing = await page.getByRole('heading', { name: 'No schedule yet' }).boundingBox()
   expect(go?.y).toBeLessThan(nothing?.y ?? 0)
-  await page.goto('/notes?day=2032-09-02')
+  // Tasks carry forward from earlier days, so this is a day before every other test's.
+  await page.goto('/notes?day=2029-06-02')
   const heading = page.getByRole('heading', { name: 'No notes today' })
   // A phone has the button; a tablet or desktop has the editor open instead.
   const add = page.getByRole('button', { name: 'New note' })

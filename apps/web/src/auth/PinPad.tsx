@@ -17,6 +17,8 @@ export interface PinPadProps {
   onComplete: (pin: string) => void
   error?: string
   disabled?: boolean
+  /** The PIN is with the server: the marks move and it says so, so the wait is not a freeze. */
+  checking?: boolean
 }
 
 /**
@@ -24,7 +26,13 @@ export interface PinPadProps {
  * Digits are never shown, only how many have been entered. It submits itself on the sixth digit
  * and clears, ready for another try.
  */
-export function PinPad({ label, onComplete, error, disabled = false }: PinPadProps) {
+export function PinPad({
+  label,
+  onComplete,
+  error,
+  disabled = false,
+  checking = false,
+}: PinPadProps) {
   const [digits, setDigits] = useState('')
   // Keep the latest values for the keyboard listener without re-attaching it on every digit.
   const state = useRef({ digits, disabled, onComplete })
@@ -60,17 +68,21 @@ export function PinPad({ label, onComplete, error, disabled = false }: PinPadPro
 
   return (
     <div role="group" aria-label={label} className="fx-pin">
-      <div className="fx-pin__marks" aria-hidden="true">
+      <div
+        className="fx-pin__marks"
+        aria-hidden="true"
+        data-checking={checking ? 'true' : undefined}
+      >
         {MARKS.map((name, i) => (
           <span
             key={name}
             className="fx-pin__mark"
-            data-filled={i < digits.length ? 'true' : undefined}
+            data-filled={checking || i < digits.length ? 'true' : undefined}
           />
         ))}
       </div>
       <p role="status" className="fx-pin__count">
-        {digits.length} of {LENGTH} digits
+        {checking ? 'Checking your PIN' : `${digits.length} of ${LENGTH} digits`}
       </p>
       {error ? (
         <p role="alert" className="fx-pin__error">

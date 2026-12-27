@@ -6,7 +6,7 @@ import {
   TABLE_NAMES,
   type TableName,
 } from '@flexhub/shared'
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import type { Db } from '../db/types'
 import { syncedKeys, tableFor, toWire, validFields } from './tables'
@@ -109,27 +109,45 @@ export async function applyMutations(
   return { applied, rejected, changes }
 }
 
-/** Everything that changed for this account after `since`, oldest first, at most `limit` rows. */
+/**
+ * Everything that changed for this account after `since`, oldest first, at most `limit` rows. The
+ * page's last sequence number is found from the numbers alone, then only the rows on the page are
+ * read, so a new device catching up reads each row once.
+ */
 export async function changesSince(
   db: Db,
   userId: string,
   since: number,
-  limit = 500,
+  limit = 2000,
 ): Promise<{ changes: Change[]; upTo: number; more: boolean }> {
-  const found: Change[] = []
+  const seqs: number[] = []
+  for (const name of TABLE_NAMES) {
+    const table = t(name)
+    const found = (await db
+      .select({ seq: table.seq })
+      .from(table)
+      .where(and(eq(table.userId, userId), gt(table.seq, since)))
+      .orderBy(asc(table.seq))
+      .limit(limit + 1)) as Array<{ seq: number }>
+    for (const r of found) seqs.push(r.seq)
+  }
+  if (seqs.length === 0) return { changes: [], upTo: since, more: false }
+  seqs.sort((a, b) => a - b)
+  const more = seqs.length > limit
+  const upTo = more ? (seqs[limit - 1] as number) : (seqs.at(-1) as number)
+  const changes: Change[] = []
   for (const name of TABLE_NAMES) {
     const table = t(name)
     const rows = (await db
       .select()
       .from(table)
-      .where(and(eq(table.userId, userId), gt(table.seq, since)))
-      .orderBy(asc(table.seq))
-      .limit(limit + 1)) as Record<string, unknown>[]
+      .where(and(eq(table.userId, userId), gt(table.seq, since), lte(table.seq, upTo)))) as Record<
+      string,
+      unknown
+    >[]
     for (const row of rows)
-      found.push({ seq: row.seq as number, table: name, row: toWire(name, row) })
+      changes.push({ seq: row.seq as number, table: name, row: toWire(name, row) })
   }
-  found.sort((a, b) => a.seq - b.seq)
-  const more = found.length > limit
-  const changes = more ? found.slice(0, limit) : found
-  return { changes, upTo: changes.at(-1)?.seq ?? since, more }
+  changes.sort((a, b) => a.seq - b.seq)
+  return { changes, upTo, more }
 }

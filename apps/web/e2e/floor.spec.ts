@@ -167,7 +167,11 @@ test('the menu shows the whole day, and a break missed an hour ago is asked abou
   await expect(asked.locator('.fx-tile__slot[data-state="lapsed"] .fx-tile__when')).toBeVisible()
   const who = (await asked.locator('.fx-tile__name').textContent()) ?? ''
   await expect(asked.locator('.fx-pill[data-kind="break"][data-state="soon"]')).toHaveCount(0)
-  await expect(tile(page, 'Ren').locator('.fx-tile__slot[data-state="lapsed"]')).toHaveCount(0)
+  // Whoever has the earliest meal had their break cleared on its own: it shows as done, not asked.
+  const cleared = page.locator('.fx-tile:has(.fx-pill[data-kind="break"][data-state="taken"])')
+  await expect(cleared).toHaveCount(1)
+  const auto = (await cleared.locator('.fx-tile__name').textContent()) ?? ''
+  await expect(tile(page, auto).locator('.fx-tile__slot[data-state="lapsed"]')).toHaveCount(0)
   // A break that looks missed asks right away, with both answers on the first page.
   await asked.click()
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Start timer' })).toBeVisible()
@@ -180,7 +184,7 @@ test('the menu shows the whole day, and a break missed an hour ago is asked abou
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(tile(page, who).locator('.fx-tile__slot[data-state="lapsed"]')).toHaveCount(1)
   // The one cleared on its own shows as done too: a tick, never a cross, and nothing to correct.
-  await tile(page, 'Ren').click()
+  await tile(page, auto).click()
   await expect(page.getByRole('dialog').getByRole('group', { name: /'s day$/ })).toContainText(
     'done',
   )

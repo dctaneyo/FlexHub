@@ -514,7 +514,7 @@ test('two days with the same people stay apart: nothing from one day shows up on
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-light', 'one screen is enough')
-  const ids: [string, string, string] = ['9821', '9822', '9823']
+  const ids: [string, string, string] = ['8961', '8962', '8963']
   await setup(page, '2032-05-10', ids, true)
   const blocks = page.locator('.fx-timeline__block')
   await page.getByRole('link', { name: /^Schedule/ }).click()

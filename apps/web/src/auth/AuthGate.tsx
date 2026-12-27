@@ -213,6 +213,7 @@ function Login({ client, onSignedIn, onNeedsSetup }: LoginProps) {
         onComplete={(pin) => void submit(pin)}
         error={shown}
         disabled={busy || lockedUntil !== null}
+        checking={busy}
       />
     </>
   )

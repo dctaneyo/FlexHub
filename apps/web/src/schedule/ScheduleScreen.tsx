@@ -15,6 +15,7 @@ import { buildPlan, shiftLength } from '../plan/data'
 import { PlanView } from '../plan/PlanView'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
+import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
@@ -64,7 +65,7 @@ const SKIPPED = {
 export function ScheduleScreen() {
   const { navigate } = useRouter()
   const { toast } = useToast()
-  const { date, dayId, members: everyone, ready } = useDayRoster()
+  const { date, dayId, members: everyone, ready, firstSync } = useDayRoster()
   // The schedule is Fulfillment's: people from other work centers have no break or meal here.
   const members = useMemo(() => everyone.filter((m) => isOwned(m.workCenter)), [everyone])
   const entryRows = useRows('scheduleEntries')
@@ -177,7 +178,11 @@ export function ScheduleScreen() {
     <div className="fx-team fx-schedule">
       {/* The controls: on a wide screen they sit in a column beside the list. */}
       <div className="fx-schedule__side">
-        {!ready ? null : members.length === 0 && overnightOnly ? (
+        {!ready ? (
+          firstSync.loading ? (
+            <Loading received={firstSync.received} what="the schedule" />
+          ) : null
+        ) : members.length === 0 && overnightOnly ? (
           <Text tone="graphite">Only people still working from the day before.</Text>
         ) : members.length === 0 ? (
           <EmptyState

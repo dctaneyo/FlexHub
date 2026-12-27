@@ -20,6 +20,7 @@ import { entriesFor, spikesFor } from '../schedule/model'
 import { saveCenters, savePrintHidden } from '../settings/actions'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
+import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
@@ -59,7 +60,7 @@ import './team.css'
 /** The people working on one day. Add, change or remove anyone at any time. */
 export function TeamScreen() {
   const { navigate } = useRouter()
-  const { date, setDate, dayId, members, known, ready } = useDayRoster()
+  const { date, setDate, dayId, members, known, ready, firstSync } = useDayRoster()
   const runQuick = useQuickRun(date, dayId, members)
   const minutesNowOrNull = () => (date === todayIso() ? minutesIntoDay(date, Date.now()) : null)
   const entryRows = useRows('scheduleEntries')
@@ -243,7 +244,11 @@ export function TeamScreen() {
   return (
     <div className={cx('fx-team', split && 'fx-team--split')}>
       <div className="fx-team__main">
-        {!ready ? null : members.length === 0 ? (
+        {!ready ? (
+          firstSync.loading ? (
+            <Loading received={firstSync.received} />
+          ) : null
+        ) : members.length === 0 ? (
           <>
             {/* The same buttons in the same place as when there is a team: nothing above them. */}
             <div className="fx-team__head">

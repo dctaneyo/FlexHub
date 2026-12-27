@@ -7,7 +7,9 @@ import { Text } from '../design/Text'
 import { OWNED_CENTER } from '../team/centers'
 import type { Member } from '../team/roster'
 import { buildSections, printChoices } from './model'
-import { makeGridPdf, previewGrid } from './pdf'
+
+// The PDF maker is large, so it is fetched when the grid is printed, not when the app opens.
+const pdf = () => import('./pdf')
 
 const longDate = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number)
@@ -51,7 +53,9 @@ export function PrintSheet(props: {
   const [error, setError] = useState('')
   useEffect(() => {
     let current = true
-    void previewGrid(sections).then((size) => current && setFont(size))
+    void pdf()
+      .then(({ previewGrid }) => previewGrid(sections))
+      .then((size) => current && setFont(size))
     return () => {
       current = false
     }
@@ -69,6 +73,7 @@ export function PrintSheet(props: {
     setBusy(true)
     setError('')
     try {
+      const { makeGridPdf } = await pdf()
       const { bytes } = await makeGridPdf({ dateText: longDate(props.date), sections })
       const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
       const link = document.createElement('a')

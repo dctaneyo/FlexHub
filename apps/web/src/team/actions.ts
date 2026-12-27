@@ -142,7 +142,7 @@ export async function saveToday(args: {
 export async function setSfs(shiftIds: readonly string[], sfs: boolean): Promise<void> {
   const engine = await openEngine()
   if (!engine) throw new Error('This browser cannot store data on the device.')
-  for (const id of shiftIds) await engine.update('dayTms', id, { sfs })
+  await engine.writeMany(shiftIds.map((id) => ({ table: 'dayTms', id, fields: { sfs } })))
 }
 
 export async function removeMember(id: string): Promise<void> {
@@ -169,14 +169,15 @@ export async function applyImport(
   if (!(await engine.row('days', dayId))) {
     await engine.update('days', dayId, { date, deletedAt: null })
   }
+  const changes: Parameters<typeof engine.writeMany>[0][number][] = []
   for (const { row, personId: known, memberId, status } of items) {
     if (status === 'same') continue
     const personId = known ?? (await stableUuid(`person:${row.employeeId}`))
     // The grid owns the name and ID. A nickname you set is never touched.
-    await engine.update('people', personId, {
-      gridName: row.gridName,
-      employeeId: row.employeeId,
-      deletedAt: null,
+    changes.push({
+      table: 'people',
+      id: personId,
+      fields: { gridName: row.gridName, employeeId: row.employeeId, deletedAt: null },
     })
     const shift = {
       personId,
@@ -185,16 +186,17 @@ export async function applyImport(
       badges: row.badges,
       isTl: row.isTl,
     }
-    if (memberId) await engine.update('dayTms', memberId, shift)
-    else
-      await engine.update('dayTms', uuidv7(), {
-        ...shift,
-        dayId,
-        callOut: false,
-        source: 'import',
-        deletedAt: null,
-      })
+    changes.push(
+      memberId
+        ? { table: 'dayTms', id: memberId, fields: shift }
+        : {
+            table: 'dayTms',
+            id: uuidv7(),
+            fields: { ...shift, dayId, callOut: false, source: 'import', deletedAt: null },
+          },
+    )
   }
+  await engine.writeMany(changes)
 }
 /**
  * Adds or updates the ticked rows of a pasted grid. A person seen before keeps their nickname and
@@ -218,19 +220,24 @@ export async function applyPaste(
     await engine.update('days', dayId, { date, deletedAt: null })
   }
   const seen = new Set<string>()
-  const write = async (
-    { row, personId: known, memberId }: (typeof items)[number],
-    first: boolean,
-  ) => {
+  const changes: Parameters<typeof engine.writeMany>[0][number][] = []
+  for (const { row, personId: known, memberId, status } of items) {
+    if (status === 'same') continue
     const personId = known ?? (await stableUuid(`person:${row.employeeId}`))
     // A person with two shifts is written once.
-    if (first)
-      await engine.update('people', personId, {
-        gridName: row.gridName,
-        employeeId: row.employeeId,
-        ...(known ? {} : { homeCenter: toStored(row.center) }),
-        deletedAt: null,
+    if (!seen.has(personId)) {
+      seen.add(personId)
+      changes.push({
+        table: 'people',
+        id: personId,
+        fields: {
+          gridName: row.gridName,
+          employeeId: row.employeeId,
+          ...(known ? {} : { homeCenter: toStored(row.center) }),
+          deletedAt: null,
+        },
       })
+    }
     const shift = {
       personId,
       startMin: row.startMin,
@@ -239,27 +246,18 @@ export async function applyPaste(
       isTl: row.isTl,
       workCenter: toStored(row.center),
     }
-    if (memberId) await engine.update('dayTms', memberId, shift)
-    else
-      await engine.update('dayTms', uuidv7(), {
-        ...shift,
-        dayId,
-        callOut: false,
-        source: 'import',
-        deletedAt: null,
-      })
+    changes.push(
+      memberId
+        ? { table: 'dayTms', id: memberId, fields: shift }
+        : {
+            table: 'dayTms',
+            id: uuidv7(),
+            fields: { ...shift, dayId, callOut: false, source: 'import', deletedAt: null },
+          },
+    )
   }
-  const todo = items
-    .filter((i) => i.status !== 'same')
-    .map((item) => {
-      const key = item.personId ?? item.row.employeeId
-      const first = !seen.has(key)
-      seen.add(key)
-      return { item, first }
-    })
-  // A day is a few hundred people, so they are written in groups rather than one at a time.
-  for (let i = 0; i < todo.length; i += 20)
-    await Promise.all(todo.slice(i, i + 20).map(({ item, first }) => write(item, first)))
+  // The whole day in one step: saved together, and every screen redraws once.
+  await engine.writeMany(changes)
 }
 /**
  * Joins two profiles of one person into the second: their days and notes move over, and the first

@@ -1,3 +1,4 @@
+import type { TableName } from '@flexhub/shared'
 import type { StoredRow } from '../sync/db'
 import { openEngine } from '../sync/runtime'
 import { dayIdFor } from './actions'
@@ -99,24 +100,32 @@ export async function inspectDay(date: string): Promise<DayClear> {
 /** Removes it all. Every row is only marked deleted, so `restoreDay` can bring it back. */
 export async function clearDay(c: DayClear, options: { people: boolean }): Promise<void> {
   const e = await engine()
-  for (const id of c.shifts) await e.remove('dayTms', id)
-  for (const id of c.entries) await e.remove('scheduleEntries', id)
-  for (const id of c.spikes) await e.remove('spikes', id)
-  for (const id of c.batches) await e.remove('batchEvents', id)
-  for (const id of c.notes) await e.remove('notes', id)
-  if (options.people) for (const id of c.people) await e.remove('people', id)
+  const gone = (table: TableName, ids: readonly string[]) =>
+    ids.map((id) => ({ table, id, fields: {}, remove: true }))
+  await e.writeMany([
+    ...gone('dayTms', c.shifts),
+    ...gone('scheduleEntries', c.entries),
+    ...gone('spikes', c.spikes),
+    ...gone('batchEvents', c.batches),
+    ...gone('notes', c.notes),
+    ...(options.people ? gone('people', c.people) : []),
+  ])
   if (c.forecast) await e.update('days', c.dayId, { forecastOpu: null, forecastSfs: null })
 }
 /** Undo for `clearDay`: a newer write on every row, so it wins on every device. */
 export async function restoreDay(c: DayClear, options: { people: boolean }): Promise<void> {
   const e = await engine()
   const back = { deletedAt: null }
-  for (const id of c.shifts) await e.update('dayTms', id, back)
-  for (const id of c.entries) await e.update('scheduleEntries', id, back)
-  for (const id of c.spikes) await e.update('spikes', id, back)
-  for (const id of c.batches) await e.update('batchEvents', id, back)
-  for (const id of c.notes) await e.update('notes', id, back)
-  if (options.people) for (const id of c.people) await e.update('people', id, back)
+  const again = (table: TableName, ids: readonly string[]) =>
+    ids.map((id) => ({ table, id, fields: back }))
+  await e.writeMany([
+    ...again('dayTms', c.shifts),
+    ...again('scheduleEntries', c.entries),
+    ...again('spikes', c.spikes),
+    ...again('batchEvents', c.batches),
+    ...again('notes', c.notes),
+    ...(options.people ? again('people', c.people) : []),
+  ])
   if (c.forecast)
     await e.update('days', c.dayId, { forecastOpu: c.forecast.opu, forecastSfs: c.forecast.sfs })
 }

@@ -6,6 +6,7 @@ import {
   type RowState,
   type ServerMessage,
   type TableName,
+  uuidv7,
   wireOf,
 } from '@flexhub/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -229,5 +230,51 @@ describe('SyncEngine', () => {
     a.engine.subscribe((tables) => seen.push([...tables].join(',')))
     await a.engine.create('days', { date: '2026-12-06' })
     expect(seen).toEqual(['days'])
+  })
+  it('saves many changes in one step: announced once, all sent, and the same on another device', async () => {
+    await a.connect()
+    await b.connect()
+    const seen: string[] = []
+    a.engine.subscribe((tables) => seen.push([...tables].sort().join(',')))
+    const person = await a.engine.create('people', { gridName: 'Keep' })
+    seen.length = 0
+    const ids = Array.from({ length: 250 }, () => uuidv7())
+    const day = uuidv7()
+    await a.engine.writeMany([
+      ...ids.map((id, i) => ({
+        table: 'people' as const,
+        id,
+        fields: { gridName: `Many ${i}`, deletedAt: null },
+      })),
+      { table: 'days', id: day, fields: { date: '2026-12-07', deletedAt: null } },
+      { table: 'people', id: person, fields: {}, remove: true },
+      // Two changes to one row in one step: both count.
+      { table: 'people', id: ids[0] as string, fields: { preferredName: 'First' } },
+    ])
+    expect(seen).toEqual(['days,people'])
+    await settle()
+    expect(a.engine.getPending()).toBe(0)
+    const rows = await b.engine.rows('people')
+    expect(rows).toHaveLength(250)
+    expect(rows.find((r) => r.id === ids[0])?.fields).toMatchObject({
+      gridName: 'Many 0',
+      preferredName: 'First',
+    })
+    expect(await b.engine.row('days', day)).toBeDefined()
+  })
+  it('says when it is catching up, and when it has everything', async () => {
+    for (let i = 0; i < 5; i++) await a.engine.create('people', { gridName: `P${i}` })
+    await a.connect()
+    await settle()
+    expect(b.engine.hasSynced()).toBe(false)
+    const states: boolean[] = []
+    b.engine.subscribeSync(() => states.push(b.engine.isCatchingUp()))
+    await b.connect()
+    await settle()
+    expect(b.engine.isCatchingUp()).toBe(false)
+    expect(b.engine.hasSynced()).toBe(true)
+    expect(states[0]).toBe(true)
+    expect(states.at(-1)).toBe(false)
+    expect(b.engine.received).toBe(5)
   })
 })

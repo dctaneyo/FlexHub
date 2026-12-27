@@ -36,6 +36,7 @@ export class SyncEngine {
   private cursor = 0
   private pendingCount = 0
   private catchingUp = false
+  private synced = false
   private readonly inFlight = new Set<string>()
   private readonly listeners = new Set<Listener>()
   private readonly pendingListeners = new Set<() => void>()
@@ -61,10 +62,25 @@ export class SyncEngine {
     }
     engine.clock = new HlcClock({ node, now: engine.now, last: await meta<string>('clock') })
     engine.cursor = (await meta<number>('cursor')) ?? 0
+    engine.synced = engine.cursor > 0 || (await meta<boolean>('synced')) === true
     engine.pendingCount = await db.outbox.count()
     return engine
   }
 
+  /** True from connecting until the device has everything the server had. */
+  isCatchingUp = (): boolean => this.catchingUp
+  /** Whether this device has ever had everything from the server. False on a new device. */
+  hasSynced = (): boolean => this.synced
+  /** Rows received during this catch-up, to show progress. */
+  received = 0
+  private readonly syncListeners = new Set<() => void>()
+  subscribeSync = (listener: () => void): (() => void) => {
+    this.syncListeners.add(listener)
+    return () => this.syncListeners.delete(listener)
+  }
+  private syncChanged() {
+    for (const listener of this.syncListeners) listener()
+  }
   /** How many local writes the server has not confirmed. */
   getPending = (): number => this.pendingCount
   subscribePending = (listener: () => void): (() => void) => {
@@ -105,6 +121,65 @@ export class SyncEngine {
   async update(table: TableName, id: string, fields: Record<string, unknown>): Promise<void> {
     await this.write(table, id, fields)
   }
+  /**
+   * Many changes in one step: saved together, announced once and sent together. Use for anything
+   * that writes more than a few rows, such as an import or a rebuild, which would otherwise make
+   * every screen read its tables again after each one.
+   */
+  async writeMany(
+    changes: ReadonlyArray<{
+      table: TableName
+      id: string
+      fields: Record<string, unknown>
+      /** Mark the row deleted instead. */
+      remove?: boolean
+    }>,
+  ): Promise<void> {
+    if (changes.length === 0) return
+    return this.enqueue(async () => {
+      const touched = new Set<TableName>()
+      await this.db.transaction('rw', this.db.rows, this.db.outbox, this.db.meta, async () => {
+        const keys = changes.map((c) => [c.table, c.id] as [string, string])
+        const found = await this.db.rows.bulkGet(keys)
+        const current = new Map<string, RowState | undefined>()
+        changes.forEach((c, i) => {
+          const key = `${c.table}:${c.id}`
+          if (!current.has(key)) current.set(key, found[i])
+        })
+        const mutations: Mutation[] = []
+        let clock = ''
+        for (const c of changes) {
+          clock = this.clock.next()
+          const mutation: Mutation = {
+            id: uuidv7(this.now()),
+            table: c.table,
+            rowId: c.id,
+            fields: c.remove ? { deletedAt: clock } : c.fields,
+            clock,
+          }
+          const key = `${c.table}:${c.id}`
+          current.set(key, mergeMutation(current.get(key), mutation).state)
+          mutations.push(mutation)
+          touched.add(c.table)
+        }
+        await this.db.rows.bulkPut(
+          [...current.entries()].map(([key, state]) => {
+            const at = key.indexOf(':')
+            return {
+              table: key.slice(0, at) as TableName,
+              id: key.slice(at + 1),
+              ...(state as RowState),
+            }
+          }),
+        )
+        await this.db.outbox.bulkAdd(mutations.map((mutation) => ({ mutation })))
+        await this.db.meta.put({ key: 'clock', value: clock })
+      })
+      this.pendingCount = await this.db.outbox.count()
+      this.notify(touched)
+      await this.flushNow()
+    })
+  }
   /** Marks a row deleted. Other devices drop it too. */
   async remove(table: TableName, id: string): Promise<void> {
     await this.write(table, id, (clock) => ({ deletedAt: clock }))
@@ -121,8 +196,10 @@ export class SyncEngine {
         await this.db.rows.clear()
         await this.db.outbox.clear()
         await this.db.meta.delete('cursor')
+        await this.db.meta.delete('synced')
       })
       this.cursor = 0
+      this.synced = false
       this.pendingCount = 0
       this.catchingUp = false
       this.inFlight.clear()
@@ -162,6 +239,8 @@ export class SyncEngine {
     return this.enqueue(async () => {
       this.inFlight.clear()
       this.catchingUp = true
+      this.received = 0
+      this.syncChanged()
       const items = await this.unsent()
       this.sendMessage({ type: 'sync', since: this.cursor, mutations: items })
       this.markInFlight(items)
@@ -179,9 +258,14 @@ export class SyncEngine {
   private async handle(message: ServerMessage) {
     if (message.type === 'ack') {
       const done = new Set([...message.applied, ...message.rejected])
-      const keys = (await this.db.outbox.toArray())
-        .filter((item) => done.has(item.mutation.id))
-        .map((item) => item.n as number)
+      // Confirmed writes are the oldest ones, so the search stops once it has found them all.
+      const keys: number[] = []
+      await this.db.outbox
+        .orderBy('n')
+        .until(() => keys.length >= done.size)
+        .each((item) => {
+          if (done.has(item.mutation.id)) keys.push(item.n as number)
+        })
       await this.db.outbox.bulkDelete(keys)
       for (const id of done) this.inFlight.delete(id)
       this.pendingCount = await this.db.outbox.count()
@@ -190,6 +274,10 @@ export class SyncEngine {
     }
     if (message.type !== 'changes') return
     await this.applyRemote(message.changes)
+    if (!message.live) {
+      this.received += message.changes.length
+      this.syncChanged()
+    }
     if (message.live) {
       // While catching up, the cursor only moves with catch-up pages, so no page is skipped.
       if (!this.catchingUp) await this.moveCursor(Math.max(0, ...message.changes.map((c) => c.seq)))
@@ -197,22 +285,34 @@ export class SyncEngine {
     }
     await this.moveCursor(message.upTo)
     if (message.more) this.sendMessage({ type: 'sync', since: this.cursor, mutations: [] })
-    else this.catchingUp = false
+    else {
+      this.catchingUp = false
+      if (!this.synced) {
+        this.synced = true
+        await this.db.meta.put({ key: 'synced', value: true })
+      }
+      this.syncChanged()
+    }
   }
 
   private async applyRemote(changes: Change[]) {
     const touched = new Set<TableName>()
     await this.db.transaction('rw', this.db.rows, this.db.meta, async () => {
-      for (const { table, row } of changes) {
+      // Read and write the whole page at once: a first catch-up is thousands of rows.
+      const found = await this.db.rows.bulkGet(changes.map((c) => [c.table, c.row.id]))
+      const latest = new Map<string, StoredRow>()
+      changes.forEach(({ table, row }, i) => {
         const incoming = stateOf(row)
         const newest = newestClock(incoming.clocks)
         if (newest) this.clock.observe(newest)
-        const current = await this.db.rows.get([table, row.id])
+        const key = `${table}:${row.id}`
+        const current = latest.get(key) ?? found[i]
         const merged = mergeStates(current as RowState | undefined, incoming)
-        if (!merged.changed) continue
-        await this.db.rows.put({ table, id: row.id, ...merged.state })
+        if (!merged.changed) return
+        latest.set(key, { table, id: row.id, ...merged.state })
         touched.add(table)
-      }
+      })
+      if (latest.size > 0) await this.db.rows.bulkPut([...latest.values()])
       await this.db.meta.put({ key: 'clock', value: this.clock.last() })
     })
     if (touched.size > 0) this.notify(touched)
@@ -225,11 +325,13 @@ export class SyncEngine {
   }
 
   private async unsent(): Promise<Mutation[]> {
-    const items = await this.db.outbox.orderBy('n').toArray()
-    return items
-      .map((item) => item.mutation)
-      .filter((m) => !this.inFlight.has(m.id))
-      .slice(0, MAX_MUTATIONS_PER_MESSAGE)
+    // Only as many as one message takes, not the whole queue, so a long queue stays quick.
+    const items = await this.db.outbox
+      .orderBy('n')
+      .filter((item) => !this.inFlight.has(item.mutation.id))
+      .limit(MAX_MUTATIONS_PER_MESSAGE)
+      .toArray()
+    return items.map((item) => item.mutation)
   }
   private markInFlight(mutations: Mutation[]) {
     for (const m of mutations) this.inFlight.add(m.id)

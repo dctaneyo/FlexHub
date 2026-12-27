@@ -83,3 +83,34 @@ export function useSync(): { state: ConnectionState; pending: number } {
 }
 
 export type { TableName }
+/**
+ * Whether this device is still getting its first copy of the data, and how many rows have come so
+ * far. On a device that has synced before it is false at once: what it has is shown while the rest
+ * comes. A device with no connection is not waiting for anything.
+ */
+export function useFirstSync(): { loading: boolean; received: number } {
+  const connection = useSyncExternalStore(monitor.subscribe, monitor.getState)
+  const status = useSyncExternalStore(
+    (listener) => {
+      let off = () => {}
+      let cancelled = false
+      void openEngine().then((e) => {
+        if (!cancelled && e) {
+          off = e.subscribeSync(listener)
+          listener()
+        }
+      })
+      return () => {
+        cancelled = true
+        off()
+      }
+    },
+    () =>
+      engine
+        ? `${engine.hasSynced() ? 1 : 0}:${engine.isCatchingUp() ? 1 : 0}:${engine.received}`
+        : 'none',
+  )
+  if (status === 'none') return { loading: connection !== 'offline', received: 0 }
+  const [synced, , received] = status.split(':')
+  return { loading: synced === '0' && connection !== 'offline', received: Number(received) }
+}

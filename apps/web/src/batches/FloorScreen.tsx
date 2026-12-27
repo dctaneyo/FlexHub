@@ -18,6 +18,7 @@ import { useCarriedCrew } from '../schedule/carried'
 import { entriesFor, needs as needsOf, plannedAt, spikesFor } from '../schedule/model'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
+import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
@@ -92,7 +93,7 @@ export function FloorScreen() {
   )
   const { navigate } = useRouter()
   const { toast } = useToast()
-  const { date, dayId, members: dayMembers, known, ready } = useDayRoster()
+  const { date, dayId, members: dayMembers, known, ready, firstSync } = useDayRoster()
   const runQuick = useQuickRun(date, dayId, dayMembers)
   // Someone from the night before who is still here: on this day's floor until they leave.
   const carried = useCarriedCrew(date)
@@ -494,7 +495,11 @@ export function FloorScreen() {
   return (
     <LimitsProvider value={limits}>
       <div className="fx-team fx-batches fx-floor" data-layout={layout}>
-        {!ready ? null : crew.length === 0 ? (
+        {!ready ? (
+          firstSync.loading ? (
+            <Loading received={firstSync.received} />
+          ) : null
+        ) : crew.length === 0 ? (
           <EmptyState
             icon="batches"
             title="Nobody on the floor yet"
