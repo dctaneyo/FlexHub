@@ -1,22 +1,60 @@
 @layer components {
   .fx-timeline {
-    --who-w: 5.5rem;
-    --hour-w: 2.5rem;
+    --who-w: 7rem;
+    --hour-min: 3.5rem;
+    --row-h: var(--target-min);
     --block-min: 1.75rem;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
   }
-  /* The day on one pane: near-white and solid, so the names and hours that stay put cover what
-     scrolls under them. */
-  .fx-timeline__scroll {
+  /* The day on one near-white pane: the hours along the top, then the people. */
+  .fx-timeline__pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     padding: 0 var(--space-3) 0 var(--space-4);
-    overflow: auto;
-    overscroll-behavior: contain;
+    overflow: hidden;
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
     background: var(--sheet);
     box-shadow: var(--glass-lift);
+  }
+  .fx-timeline__axis {
+    display: grid;
+    flex: none;
+    grid-template-columns: var(--who-w) minmax(0, 1fr);
+    height: 2.75rem;
+  }
+  /* Up and down only. */
+  .fx-timeline__scroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .fx-timeline__body {
+    display: grid;
+    grid-template-columns: var(--who-w) minmax(0, 1fr);
+  }
+  .fx-timeline__names {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Sideways only; the hours strip follows it. */
+  .fx-timeline__pan,
+  .fx-timeline__axis-pan {
+    container-type: inline-size;
+    min-width: 0;
+  }
+  .fx-timeline__pan {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .fx-timeline__axis-pan {
+    overflow: hidden;
   }
   /* On a tablet or desktop the timeline fills what is left of the window and scrolls inside it, so
      the hours have something to stay at the top of. */
@@ -43,16 +81,22 @@
       flex: 1 1 auto;
       min-height: 0;
     }
+    .fx-timeline__pane {
+      flex: 1 1 auto;
+    }
     .fx-timeline__scroll {
       flex: 1 1 auto;
       min-height: 0;
     }
   }
+  /* About eight hours across the window, never less than a readable hour, and a short day fills
+     the width. */
   .fx-timeline__grid {
     position: relative;
     /* Its own layer, so the spike shading can sit behind the rows and still above the page. */
     isolation: isolate;
-    min-width: calc(var(--who-w) + var(--space-4) + var(--hours) * var(--hour-w));
+    width: calc(var(--hours) * max(var(--hour-min), 100cqw / var(--fit)));
+    height: 100%;
   }
   .fx-timeline__rows {
     margin: 0;
@@ -60,30 +104,23 @@
     list-style: none;
   }
   /* Clean: only a faint line between people, and nothing across the hours. */
-  .fx-timeline__row {
-    display: grid;
-    grid-template-columns: var(--who-w) minmax(0, 1fr) var(--space-4);
-    align-items: stretch;
-    min-height: var(--target-min);
+  /* A row is a fixed height, so the names beside the pane line up with it. */
+  .fx-timeline__row,
+  .fx-timeline__who {
+    height: var(--row-h);
     border-bottom: var(--hairline) solid var(--row-line);
   }
-  .fx-timeline__rows .fx-timeline__row:last-child {
-    border-bottom: 0;
+  .fx-timeline__row {
+    display: flex;
   }
-  /* The hours stay at the top while the people scroll under them, and the names stay at the left
-     while the hours scroll past them. */
-  .fx-timeline__row--axis {
-    position: sticky;
-    top: 0;
-    z-index: 6;
-    min-height: 2.75rem;
+  .fx-timeline__row > .fx-timeline__track {
+    flex: 1 1 auto;
+  }
+  .fx-timeline__rows .fx-timeline__row:last-child,
+  .fx-timeline__names .fx-timeline__who:last-child {
     border-bottom: 0;
-    background: var(--sheet);
   }
   .fx-timeline__who {
-    position: sticky;
-    left: 0;
-    z-index: 4;
     display: flex;
     align-items: center;
     padding-inline-end: var(--space-2);
@@ -96,6 +133,7 @@
   .fx-timeline__track {
     position: relative;
     min-width: 0;
+    height: 100%;
   }
   /* An hour's label is centered on its line. */
   .fx-timeline__hour {
@@ -270,7 +308,7 @@
   }
   .fx-timeline__overlay {
     position: absolute;
-    inset: 0 var(--space-4) 0 var(--who-w);
+    inset: 0;
     /* Behind the shift bars and the hour and quarter lines, which show through the gaps. */
     z-index: -1;
     pointer-events: none;
@@ -298,10 +336,12 @@
     margin-left: -1px;
     background: var(--spruce);
   }
+  /* The time it is now, on the hours strip above its line. */
   .fx-timeline__nowtag {
     position: absolute;
     top: var(--space-1);
-    left: 50%;
+    left: var(--at);
+    z-index: 6;
     padding: 0 var(--space-2);
     border-radius: var(--radius-control);
     background: var(--spruce);
@@ -347,8 +387,8 @@
     background: var(--mark-done);
   }
   @media (pointer: coarse) {
-    .fx-timeline__row {
-      min-height: var(--target-primary);
+    .fx-timeline {
+      --row-h: var(--target-primary);
     }
     .fx-timeline__block {
       cursor: pointer;

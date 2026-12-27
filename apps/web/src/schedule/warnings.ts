@@ -2,10 +2,22 @@ import { checkEntry, DEFAULT_RULES, type Rules, type SkipReason } from '@flexhub
 import { formatTime } from '../design/time'
 import { type Member, working } from '../team/roster'
 import { type EntryRow, needs, staleEntries } from './model'
+/** One way to put a warning right for just that person. */
+export type ScheduleFix =
+  /** Plan the break or meal they are missing. */
+  | { kind: 'add'; memberId: string; entry: 'break' | 'meal' }
+  /** Keep one of two, and remove the rest. */
+  | { kind: 'keep'; keepId: string; startMin: number; removeIds: string[] }
+  /** Open it to pick a time that fits. */
+  | { kind: 'move'; entryId: string }
+  /** Take away one that is no longer needed. */
+  | { kind: 'remove'; entryId: string }
 /** One thing about the schedule that is worth a look, in words, with an id that stays the same. */
 export interface ScheduleWarning {
   id: string
   text: string
+  /** What fixes it for that person alone; a rebuild fixes everything at once. */
+  fixes: ScheduleFix[]
 }
 const WHY: Record<SkipReason, string> = {
   'other-center': 'they work in another work center',
@@ -40,6 +52,7 @@ export function scheduleWarnings(
       out.push({
         id: `missing:${m.id}:${lacking.join('+')}`,
         text: `${m.name} has no ${lacking.join(' or ')} yet.`,
+        fixes: lacking.map((entry) => ({ kind: 'add' as const, memberId: m.id, entry })),
       })
   }
   // The same break or meal twice for one person. A rebuild keeps the one that matters and removes
@@ -53,6 +66,12 @@ export function scheduleWarnings(
       out.push({
         id: `twice:${m.id}:${kind}:${twice.map((e) => e.id).join(',')}`,
         text: `${m.name} has ${twice.length} ${kind}s, at ${twice.map((e) => formatTime(e.startMin)).join(' and ')}. Rebuild keeps one.`,
+        fixes: twice.map((keep) => ({
+          kind: 'keep' as const,
+          keepId: keep.id,
+          startMin: keep.startMin,
+          removeIds: twice.filter((e) => e.id !== keep.id).map((e) => e.id),
+        })),
       })
     }
   }
@@ -64,14 +83,16 @@ export function scheduleWarnings(
     const n = needs(m, rules)
     const what = `${m.name}'s ${e.kind} at ${formatTime(e.startMin)}`
     let text: string
+    let fix: ScheduleFix = { kind: 'remove', entryId: e.id }
     if (n.reason) text = `${what} is no longer needed: ${WHY[n.reason]}.`
     else if (!n[e.kind])
       text = `${what} is no longer needed: their shift is now ${hours(m)}, under ${rules.meal.minShift / 60} hours.`
     else {
       const why = checkEntry(e, h, [], [], rules)[0] ?? 'It is outside the rules.'
       text = `${what} does not fit their hours, ${hours(m)}. ${why}`
+      fix = { kind: 'move', entryId: e.id }
     }
-    out.push({ id: `stale:${e.id}:${e.startMin}:${h.startMin}-${h.endMin}`, text })
+    out.push({ id: `stale:${e.id}:${e.startMin}:${h.startMin}-${h.endMin}`, text, fixes: [fix] })
   }
   return out
 }

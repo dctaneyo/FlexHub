@@ -180,6 +180,22 @@
   .fx-schedule__warnings li + li {
     margin-top: var(--space-2);
   }
+  /* Each problem with the button that fixes it for that person, beside it or under it. */
+  .fx-schedule__warnings li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+  }
+  .fx-schedule__warning-text {
+    flex: 1 1 16rem;
+  }
+  .fx-schedule__warning-fixes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
   .fx-schedule__fixes {
     display: flex;
     flex-wrap: wrap;

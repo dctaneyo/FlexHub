@@ -390,10 +390,39 @@ test('with many people the hours stay at the top of the timeline while it scroll
   }))
   expect(fits.scrolls).toBe(true)
   expect(fits.bottom).toBeLessThanOrEqual(fits.inner)
+  // The hours are a strip of their own above the people: scrolling down leaves them in place.
+  const hours = page.locator('.fx-timeline__axis')
+  const before = await hours.boundingBox()
   await scroller.evaluate((el) => el.scrollTo({ top: 600 }))
-  const axis = await page.locator('.fx-timeline__row--axis').boundingBox()
+  const after = await hours.boundingBox()
   const box = await scroller.boundingBox()
-  expect(Math.abs((axis?.y ?? -99) - (box?.y ?? 0))).toBeLessThan(2)
+  expect(after?.y).toBe(before?.y)
+  expect(Math.abs((after?.y ?? 0) + (after?.height ?? 0) - (box?.y ?? -99))).toBeLessThan(2)
+  // About eight hours fit across, and the rest is a sideways scroll that the hours follow.
+  const pan = page.locator('.fx-timeline__pan')
+  const fit = await pan.evaluate((el) => ({ wide: el.scrollWidth, view: el.clientWidth }))
+  expect(fit.wide).toBeGreaterThan(fit.view)
+  // A swipe goes one way only: mostly sideways moves only sideways, mostly down moves only down.
+  await scroller.evaluate((el) => el.scrollTo({ top: 300 }))
+  await pan.evaluate((el) => el.scrollTo({ left: 0 }))
+  const where = () =>
+    page.evaluate(() => ({
+      top: (document.querySelector('.fx-timeline__scroll') as HTMLElement).scrollTop,
+      left: (document.querySelector('.fx-timeline__pan') as HTMLElement).scrollLeft,
+      hours: (document.querySelector('.fx-timeline__axis-pan') as HTMLElement).scrollLeft,
+    }))
+  const sb = await scroller.boundingBox()
+  await page.mouse.move((sb?.x ?? 0) + 300, (sb?.y ?? 0) + 150)
+  const start = await where()
+  await page.mouse.wheel(120, 40)
+  await expect.poll(async () => (await where()).left).toBeGreaterThan(start.left)
+  const across = await where()
+  expect(across.top).toBe(start.top)
+  expect(Math.abs(across.hours - across.left)).toBeLessThanOrEqual(1)
+  await page.waitForTimeout(300)
+  await page.mouse.wheel(30, 160)
+  await expect.poll(async () => (await where()).top).toBeGreaterThan(across.top)
+  expect((await where()).left).toBe(across.left)
   // The last person is reachable, and the page behind did not scroll.
   await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
   await expect(page.getByRole('listitem').filter({ hasText: 'Pat' }).last()).toBeInViewport()
@@ -435,8 +464,19 @@ test('warnings name who and when, rebuild or ignore sit beside them, and the vie
   await expect(page.getByText('1 warning ignored for this day.')).toBeVisible()
   await page.getByRole('button', { name: 'Show', exact: true }).click()
   await expect(warning).toBeVisible()
+  // Each problem has its own fix: plan Jo's break right from the list.
+  const line = page.getByRole('button', { name: /to look at/ })
+  if (await line.count()) await line.click()
+  await expect(page.getByRole('button', { name: 'Add meal for Jo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Add break for Jo' }).click()
+  await page
+    .getByRole('dialog', { name: 'Break for Jo' })
+    .getByRole('button', { name: 'Save' })
+    .click()
+  await expect(page.getByText('Jo has no meal yet.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add break for Jo' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Rebuild', exact: true }).click()
-  await expect(warning).toHaveCount(0)
+  await expect(page.getByText(/has no (break|meal)/)).toHaveCount(0)
   await expect(page.getByText(/warning.? ignored/)).toHaveCount(0)
 })
 

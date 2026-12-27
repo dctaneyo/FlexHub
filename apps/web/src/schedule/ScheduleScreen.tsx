@@ -51,7 +51,7 @@ import { NextView } from './NextView'
 import { SpikeSheet } from './SpikeSheet'
 import { timelineRange } from './span'
 import { Timeline } from './Timeline'
-import { readIgnored, scheduleWarnings, writeIgnored } from './warnings'
+import { readIgnored, type ScheduleFix, scheduleWarnings, writeIgnored } from './warnings'
 import './schedule.css'
 
 type View = 'next' | 'time' | 'person' | 'plan'
@@ -182,6 +182,40 @@ export function ScheduleScreen() {
     () => new Set(isToday ? awayNow(members, shown, now).map((a) => a.entry.id) : []),
     [isToday, members, shown, now],
   )
+  const entryById = useMemo(() => new Map(shown.map((e) => [e.id, e])), [shown])
+  const whoFor = (f: ScheduleFix) => {
+    const id =
+      f.kind === 'add'
+        ? f.memberId
+        : (entryById.get(f.kind === 'keep' ? f.keepId : f.entryId)?.shiftId ?? '')
+    return byId.get(id)?.name ?? 'them'
+  }
+  /** One problem put right for that person alone, with Undo where something is taken away. */
+  const fixIt = (f: ScheduleFix) => {
+    if (f.kind === 'add') {
+      const m = byId.get(f.memberId)
+      if (m) setTarget({ member: m, kind: f.entry, startMin: defaultStart(m, f.entry, rules) })
+      return
+    }
+    if (f.kind === 'move') {
+      const e = entryById.get(f.entryId)
+      if (e) open(e)
+      return
+    }
+    const gone = f.kind === 'keep' ? f.removeIds : [f.entryId]
+    const first = entryById.get(gone[0] ?? '')
+    for (const id of gone) void removeEntry(id)
+    toast({
+      message:
+        f.kind === 'keep'
+          ? `${whoFor(f)}'s ${first?.kind ?? 'entry'} at ${formatTime(f.startMin)} kept`
+          : `${whoFor(f)}'s ${first?.kind ?? 'entry'} removed`,
+      actionLabel: 'Undo',
+      onAction: () => {
+        for (const id of gone) void restoreEntry(id)
+      },
+    })
+  }
   const open = (e: EntryRow) => {
     const member = byId.get(e.shiftId)
     if (member) setTarget({ entry: e, member, kind: e.kind, startMin: e.startMin })
@@ -300,7 +334,23 @@ export function ScheduleScreen() {
               <div className="fx-schedule__nudge" role="status">
                 <ul className="fx-schedule__warnings">
                   {visible.map((w) => (
-                    <li key={w.id}>{w.text}</li>
+                    <li key={w.id}>
+                      <span className="fx-schedule__warning-text">{w.text}</span>
+                      {w.fixes.length > 0 ? (
+                        <span className="fx-schedule__warning-fixes">
+                          {w.fixes.map((f) => (
+                            <Button
+                              key={fixKey(f)}
+                              variant="secondary"
+                              aria-label={`${fixLabel(f)} for ${whoFor(f)}`}
+                              onClick={() => fixIt(f)}
+                            >
+                              {fixLabel(f)}
+                            </Button>
+                          ))}
+                        </span>
+                      ) : null}
+                    </li>
                   ))}
                 </ul>
                 <div className="fx-schedule__fixes">
@@ -557,3 +607,17 @@ function ByPerson({
     </ul>
   )
 }
+const fixLabel = (f: ScheduleFix): string =>
+  f.kind === 'add'
+    ? `Add ${f.entry}`
+    : f.kind === 'keep'
+      ? `Keep ${formatTime(f.startMin)}`
+      : f.kind === 'move'
+        ? 'Move'
+        : 'Remove'
+const fixKey = (f: ScheduleFix): string =>
+  f.kind === 'add'
+    ? `add-${f.entry}`
+    : f.kind === 'keep'
+      ? `keep-${f.keepId}`
+      : `${f.kind}-${f.entryId}`

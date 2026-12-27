@@ -1,3 +1,4 @@
+import { isOwned } from '../team/centers'
 import { type Member, working } from '../team/roster'
 import type { EntryRow } from './model'
 /** The span of the day a timeline shows, in minutes from midnight, on whole hours. */
@@ -118,3 +119,12 @@ export function carriedCrew(members: readonly Member[], entries: readonly EntryR
       .filter((e) => e.startMin >= 0 || (e.takenAt !== null && e.startMin + e.lengthMin > 0)),
   }
 }
+/** The night before's people for the schedule: Fulfillment's only, as on the day's own timeline. */
+export const carriedForSchedule = (
+  members: readonly Member[],
+  entries: readonly EntryRow[],
+): Carried[] =>
+  carriedOver(
+    members.filter((m) => isOwned(m.workCenter)),
+    entries,
+  )
