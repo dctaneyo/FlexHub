@@ -6,13 +6,12 @@ import { ConfirmDialog } from '../design/ConfirmDialog'
 import { cx } from '../design/cx'
 import { formatLong, todayIso } from '../design/date'
 import { Menu } from '../design/Menu'
-import { Rule } from '../design/Rule'
 import { Sheet } from '../design/Sheet'
 import { Switch } from '../design/Switch'
 import { Text } from '../design/Text'
 import { TextField } from '../design/TextField'
 import { useToast } from '../design/Toast'
-import { formatTime } from '../design/time'
+import { formatRange } from '../design/time'
 import { PrintSheet } from '../grid/PrintSheet'
 import { PersonProfile } from '../person/PersonScreen'
 import { awayNow } from '../schedule/due'
@@ -47,7 +46,7 @@ import { MemberSheet } from './MemberSheet'
 import { MemberTags } from './MemberTags'
 import { PersonSheet } from './PersonSheet'
 import { quickActions, todayToggle } from './quick'
-import { type Member, summary } from './roster'
+import type { Member } from './roster'
 import { SfsSheet } from './SfsSheet'
 import { TeamPanel } from './TeamPanel'
 import { arrange, type SortKey, type TableSort, TeamTable } from './TeamTable'
@@ -57,6 +56,16 @@ import { useQuickRun } from './useQuickRun'
 import { useShiftEdits } from './useShiftEdits'
 import './team.css'
 
+/** "292 working", the number heavy and the word light, and how many called out when any did. */
+function CountLine({ members }: { members: readonly Member[] }) {
+  const out = members.filter((m) => m.callOut).length
+  return (
+    <>
+      <span className="fx-team__n">{members.length - out}</span>{' '}
+      <span className="fx-team__word">working{out > 0 ? `, ${out} called out` : ''}</span>
+    </>
+  )
+}
 /** The people working on one day. Add, change or remove anyone at any time. */
 export function TeamScreen() {
   const { navigate } = useRouter()
@@ -288,18 +297,10 @@ export function TeamScreen() {
                 <Button variant="secondary" icon="plus" onClick={() => setAdding(true)}>
                   Add TM
                 </Button>
-                <Button onClick={() => setPicking(true)}>SFS team</Button>
-                <Menu
-                  label="More for the team"
-                  items={[
-                    { label: 'Print the grid', onSelect: () => setPrinting(true) },
-                    { label: 'Import history', onSelect: () => setHistory(true) },
-                  ]}
-                />
               </div>
-              <Text as="h2" variant="title3" className="fx-team__count">
-                {summary(members)}
-              </Text>
+              <h2 className="fx-team__count">
+                <CountLine members={members} />
+              </h2>
               {table ? (
                 <div className="fx-team__search">
                   <TextField
@@ -311,6 +312,14 @@ export function TeamScreen() {
                   />
                 </div>
               ) : null}
+              <Menu
+                label="More for the team"
+                items={[
+                  { label: 'SFS team', onSelect: () => setPicking(true) },
+                  { label: 'Print the grid', onSelect: () => setPrinting(true) },
+                  { label: 'Import history', onSelect: () => setHistory(true) },
+                ]}
+              />
             </div>
             <CenterChips
               centers={centers}
@@ -362,27 +371,29 @@ export function TeamScreen() {
                         onClick={() => setSheetId(m.id)}
                       >
                         <span className="fx-roster__who">
-                          <Text as="strong" variant="lead">
-                            {m.name}
-                          </Text>
-                          <Text as="span" variant="label" tone="graphite" data>
-                            {formatTime(m.startMin)} to {formatTime(m.endMin)}
+                          <span className="fx-roster__line">
+                            <strong className="fx-roster__name">{m.name}</strong>{' '}
+                            <span className="fx-roster__badges">
+                              <MemberTags member={m} nowMin={null} part="badges" />
+                            </span>
+                          </span>{' '}
+                          <span className="fx-roster__shift">
+                            {formatRange(m.startMin, m.endMin)}
                             {isOwned(m.workCenter) ? '' : ` · ${centerName(m.workCenter)}`}
                             {m.partnerId
                               ? ` · with ${members.find((o) => o.id === m.partnerId)?.name ?? ''}`
                               : ''}
-                          </Text>
-                        </span>
+                          </span>
+                        </span>{' '}
                         <span className="fx-roster__tags">
                           <MemberTags
                             member={m}
                             away={awayById.get(m.id)}
                             nowMin={minutesNowOrNull()}
+                            part="status"
                           />
                         </span>
                       </button>
-                      <Menu label={`Quick actions for ${m.name}`} items={quickItems(m)} />
-                      <Rule />
                     </li>
                   ))}
               </ul>

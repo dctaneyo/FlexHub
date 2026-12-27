@@ -53,9 +53,18 @@ async function teamWithSchedule(page: Page, slot: number) {
   await expect(page.getByText('Schedule built.')).toBeVisible()
   await page.getByRole('link', { name: /^Team/ }).click()
 }
+/** Open their row and do it from the sheet: a call-out is the switch, the rest are buttons. */
 const quick = async (page: Page, who: string, item: string) => {
-  await page.getByRole('button', { name: `Quick actions for ${who}` }).click()
-  await page.getByRole('menuitem', { name: item }).click()
+  await page
+    .getByRole('button')
+    .filter({ hasText: new RegExp(`^${who}\\b`) })
+    .first()
+    .click()
+  const sheet = page.getByRole('dialog', { name: who })
+  if (item === 'Called out' || item === 'Back in, not called out')
+    await sheet.getByRole('switch', { name: 'Called out' }).click()
+  else await sheet.getByRole('button', { name: item }).click()
+  if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Close' }).click()
 }
 const entriesOf = async (page: Page, who: string) => {
   await page.getByRole('link', { name: /^Schedule/ }).click()

@@ -87,7 +87,8 @@ test('links a pair, marks the SFS team and Workday training, and the schedule fo
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
 
   // The SFS team is picked from one list, and sticks to the person.
-  await page.getByRole('button', { name: 'SFS team' }).click()
+  await page.getByRole('button', { name: 'More for the team' }).click()
+  await page.getByRole('menuitem', { name: 'SFS team' }).click()
   await page.getByRole('checkbox', { name: 'Tia' }).click()
   await page.getByRole('checkbox', { name: 'Uma' }).click()
   await expect(page.getByRole('checkbox', { name: 'Boss' })).toHaveCount(0)
@@ -167,7 +168,8 @@ test('unlinking from one side frees both, and SFS is chosen day by day', async (
   await expect(person(page, 'Sam')).not.toContainText('with')
 
   // Zoe is on SFS today, and that survives a reload.
-  await page.getByRole('button', { name: 'SFS team' }).click()
+  await page.getByRole('button', { name: 'More for the team' }).click()
+  await page.getByRole('menuitem', { name: 'SFS team' }).click()
   await page.getByRole('checkbox', { name: 'Zoe' }).click()
   await page.getByRole('button', { name: /^Save/ }).click()
   await expect(person(page, 'Zoe')).toContainText('SFS')
@@ -177,7 +179,8 @@ test('unlinking from one side frees both, and SFS is chosen day by day', async (
   // The next day starts with nobody on SFS, though it is the same Zoe.
   await importDay('2031-07-16')
   await expect(person(page, 'Zoe')).not.toContainText('SFS')
-  await page.getByRole('button', { name: 'SFS team' }).click()
+  await page.getByRole('button', { name: 'More for the team' }).click()
+  await page.getByRole('menuitem', { name: 'SFS team' }).click()
   await expect(page.getByRole('checkbox', { name: 'Zoe' })).toHaveAttribute('aria-checked', 'false')
   await page.getByRole('button', { name: 'Close' }).click()
 

@@ -71,7 +71,7 @@ test('adds team members, keeps them after a reload, and tells apart two with the
   await page.goto('/team')
   await expect(page.getByRole('heading', { name: 'No team added yet' })).toBeVisible()
   await addMember(page, 'Doe, Jay')
-  await expect(row(page, 'Jay')).toContainText('6:00a to 2:30p')
+  await expect(row(page, 'Jay')).toContainText('6a–2:30p')
   await expect(row(page, 'Jay')).not.toContainText('Jay D.')
 
   await addMember(page, 'Nakamura, Jay')

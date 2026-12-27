@@ -21,26 +21,34 @@
   .fx-team__danger .fx-button[data-variant="quiet"] {
     color: var(--over);
   }
+  /* One row: Import and Add TM, the count, and the menu with everything else at the end. */
   .fx-team__head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-2);
     width: 100%;
     max-width: 40rem;
   }
   .fx-team__actions {
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
     gap: var(--space-2);
   }
+  /* The team on one pane of frosted white, a row a person. */
   .fx-roster {
     width: 100%;
     max-width: 40rem;
     margin: 0;
-    padding: 0;
+    padding: 0 var(--space-4);
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--tile);
+    box-shadow: var(--glass-lift);
     list-style: none;
+  }
+  .fx-roster__item + .fx-roster__item {
+    border-top: var(--hairline) solid var(--rule);
   }
   .fx-roster__row {
     display: flex;
@@ -49,7 +57,7 @@
     gap: var(--space-3);
     width: 100%;
     min-height: var(--target-primary);
-    padding: var(--space-3) 0;
+    padding: var(--space-2) 0;
     border: 0;
     background: transparent;
     color: var(--ink);
@@ -63,10 +71,47 @@
   .fx-roster__who {
     display: flex;
     flex-direction: column;
+    gap: 2px;
     min-width: 0;
   }
+  .fx-roster__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .fx-roster__name {
+    font-size: var(--text-lead);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+    line-height: var(--leading-title);
+  }
+  .fx-roster__badges {
+    display: inline-flex;
+    gap: var(--space-1);
+  }
+  .fx-roster__badges .fx-tag {
+    padding: 0 var(--space-1);
+    border-color: currentColor;
+    font-size: var(--text-caption);
+    font-weight: var(--weight-title);
+  }
+  .fx-roster__badges:empty {
+    display: none;
+  }
+  .fx-roster__shift {
+    color: var(--graphite);
+    font-size: var(--text-label);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+  }
+  /* Called out: the name and hours struck through and quiet, with the red tag saying why. */
   .fx-roster__row[data-called-out] .fx-roster__who {
     color: var(--graphite);
+  }
+  .fx-roster__row[data-called-out] .fx-roster__name,
+  .fx-roster__row[data-called-out] .fx-roster__shift {
+    text-decoration: line-through;
   }
   .fx-roster__tags {
     display: flex;
@@ -130,12 +175,7 @@
   }
   /* A roster row with its quick menu beside it. */
   .fx-roster__item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-  .fx-roster__item > .fx-rule {
-    grid-column: 1 / -1;
+    break-inside: avoid;
   }
   /* The team on a tablet or desktop: a table, and on a wide screen a panel beside it. */
   .fx-team__main {
@@ -158,9 +198,37 @@
   /* The buttons are on the left as on every other screen, and the count sits between them and the
      search. On a phone the count takes its own line under the buttons. */
   .fx-team__count {
-    flex: 1 1 8rem;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-end;
+    min-width: 0;
     margin: 0;
-    text-align: center;
+    line-height: var(--leading-title);
+    text-align: end;
+  }
+  .fx-team__n {
+    font-size: var(--text-title-3);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .fx-team__word {
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+  }
+  @media (min-width: 48rem) {
+    .fx-team__count {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: center;
+      gap: var(--space-2);
+    }
+    .fx-team__word {
+      font-size: var(--text-body);
+    }
   }
   .fx-team__search .fx-field__label {
     position: absolute;
@@ -259,43 +327,65 @@
   .fx-chips {
     display: flex;
     flex-wrap: wrap;
+    align-self: stretch;
     gap: var(--space-2);
+    min-width: 0;
   }
   /* On a phone the chips are one row that slides sideways, so they do not push the team down. */
   @media (max-width: 47.99rem) {
+    /* Edge to edge of the screen, and never wider: the row scrolls, the page does not. */
     .fx-chips {
       flex-wrap: nowrap;
+      width: auto;
+      max-width: none;
       margin-inline: calc(var(--space-4) * -1);
       padding-inline: var(--space-4);
       overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-padding-inline: var(--space-4);
       scrollbar-width: none;
     }
     .fx-chips .fx-chip {
       flex: none;
     }
   }
+  /* A small pane of glass that reads compact, inside a full-size tap target. */
   .fx-chip {
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
-    min-height: 3rem;
-    padding: 0 var(--space-4);
-    border: var(--hairline) solid var(--edge);
-    border-radius: var(--radius-control);
-    background: transparent;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    padding: 0 var(--space-3);
+    border: 0;
+    background: none;
     color: var(--ink);
     font: inherit;
+    font-size: var(--text-label);
     font-weight: var(--weight-label);
   }
+  .fx-chip::before {
+    content: "";
+    position: absolute;
+    inset: var(--space-1) 0;
+    z-index: -1;
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-control);
+    background: var(--glass-fill-strong);
+    box-shadow: var(--glass-lift);
+  }
   .fx-chip[aria-pressed="true"] {
-    border-color: var(--ink);
-    background: var(--ink);
     color: var(--paper);
   }
+  .fx-chip[aria-pressed="true"]::before {
+    border-color: var(--ink);
+    background: var(--ink);
+  }
   .fx-chip__count {
-    font-family: var(--font-data);
-    font-weight: var(--weight-data);
-    opacity: 0.8;
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+    font-variant-numeric: tabular-nums;
   }
   .fx-table__center {
     color: var(--graphite);

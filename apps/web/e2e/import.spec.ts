@@ -103,7 +103,7 @@ test('reads photos, shows what was found, adds only what you accept, and is safe
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   await page.getByRole('button', { name: /^Add 2 to / }).click()
-  await expect(page.getByRole('button').filter({ hasText: 'Dana' })).toContainText('5:00a to 3:00p')
+  await expect(page.getByRole('button').filter({ hasText: 'Dana' })).toContainText('5a–3p')
   await expect(page.getByRole('button').filter({ hasText: 'Dana' })).toContainText('TL')
   await expect(page.getByRole('button').filter({ hasText: 'Noelani' })).toContainText('ODTM')
   await expect(page.getByRole('button').filter({ hasText: 'Minh' })).toHaveCount(0)

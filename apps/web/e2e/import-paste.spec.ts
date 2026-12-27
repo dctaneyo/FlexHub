@@ -78,13 +78,29 @@ test('pasting the whole grid reads every work center, and the day opens on Fulfi
   )
   await expect(person(page, /^Wesley/)).toBeVisible()
   await expect(person(page, /^Sonia/)).toHaveCount(0)
+  // Fulfillment comes first, then All.
+  await expect(chips.getByRole('button').first()).toHaveText(/^Fulfillment/)
+  await expect(chips.getByRole('button').nth(1)).toHaveText(/^All/)
+  // On the narrowest phone the chips slide sideways on their own; the page never does.
+  await page.setViewportSize({ width: 320, height: 640 })
+  const sideways = await page.evaluate(() => {
+    const main = document.querySelector('#main') as HTMLElement
+    const row = document.querySelector('.fx-chips') as HTMLElement
+    return {
+      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      main: main.scrollWidth - main.clientWidth,
+      chipsSlide: row.scrollWidth > row.clientWidth,
+    }
+  })
+  expect(sideways).toEqual({ page: 0, main: 0, chipsSlide: true })
+  await page.setViewportSize({ width: 390, height: 844 })
   await chips.getByRole('button', { name: /^All/ }).click()
   await expect(person(page, /^Sonia/)).toBeVisible()
   // Names are tidied, two-letter first names are kept, and the shift is as the grid said.
-  await expect(person(page, /^RJ/)).toContainText('6:30a to 3:00p')
+  await expect(person(page, /^RJ/)).toContainText('6:30a–3p')
   // Lilia's two shifts in one work center are one shift.
   await expect(person(page, /^Lilia/)).toHaveCount(1)
-  await expect(person(page, /^Lilia/)).toContainText('6:00a to 2:00p')
+  await expect(person(page, /^Lilia/)).toContainText('6a–2p')
   // The Floor and the schedule are Fulfillment's.
   await page.getByRole('link', { name: /^Schedule/ }).click()
   await page.getByRole('button', { name: 'Build schedule' }).click()
@@ -153,7 +169,8 @@ test('the SFS team is picked from Fulfillment only', async ({ page }) => {
   const review = await open(page)
   await review.getByRole('button', { name: /^Add 11 to/ }).click()
   await expect(page.getByText(/^Added 11 to/)).toBeVisible()
-  await page.getByRole('button', { name: 'SFS team' }).click()
+  await page.getByRole('button', { name: 'More for the team' }).click()
+  await page.getByRole('menuitem', { name: 'SFS team' }).click()
   const sheet = page.getByRole('dialog', { name: 'SFS team today' })
   // Fulfillment's own, not the team lead; nobody from the other work centers.
   for (const name of ['Kim', 'Jo', 'Wesley'])
