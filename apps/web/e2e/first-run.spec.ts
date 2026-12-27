@@ -34,8 +34,10 @@ const test = base.extend<object, { shared: Page }>({
       page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
       page.on('console', (message) => {
         // Wrong PINs are answered with 401/429 on purpose, and the browser logs those.
-        // The refused WebSocket is the product working as intended.
-        const expected = /status of 4(01|03|09|29)|HTTP Authentication failed/
+        // The refused WebSocket is the product working as intended, and so is a reconnect tried
+        // while the test has the device offline on purpose.
+        const expected =
+          /status of 4(01|03|09|29)|HTTP Authentication failed|ERR_INTERNET_DISCONNECTED/
         if (message.type() === 'error' && !expected.test(message.text())) {
           problems.push(`console: ${message.text()}`)
         }
@@ -223,7 +225,8 @@ test.describe('signing out and back in', () => {
       await page.getByRole('button', { name: 'New note' }).click()
       await page.getByLabel('Note', { exact: true }).fill(text)
       await page.getByRole('button', { name: 'Save', exact: true }).click()
-      await expect(page.getByText(text)).toBeVisible()
+      // In the list on the page, not the copy of the sheet sliding away.
+      await expect(page.getByRole('main').getByText(text)).toBeVisible()
     }
     const openSignOut = async () => {
       await page.getByRole('button', { name: 'Settings' }).click()

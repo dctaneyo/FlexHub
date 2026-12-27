@@ -146,11 +146,14 @@
     --dur-quick: 120ms;
     --dur-base: 200ms;
     --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --ease-in: cubic-bezier(0.5, 0, 0.8, 0.4);
+    --dur-slide: 260ms;
   }
   @media (prefers-reduced-motion: reduce) {
     :root {
       --dur-quick: 0ms;
       --dur-base: 0ms;
+      --dur-slide: 0ms;
     }
   }
 }

@@ -1,6 +1,7 @@
 import { type ReactNode, type Ref, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { cx } from './cx'
+import { useSlideOut } from './leave'
 import './overlay.css'
 
 /** The id of the element that holds the app. It is made inert while a modal is open. */
@@ -69,6 +70,8 @@ export function Modal({
   const dismiss = useRef(onDismiss)
   dismiss.current = onDismiss
   const pressStartedOnScrim = useRef(false)
+  const scrim = useRef<HTMLDivElement | null>(null)
+  useSlideOut(scrim, open)
 
   useEffect(() => {
     if (!open) return
@@ -129,6 +132,7 @@ export function Modal({
   return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: tap-away backdrop; keyboard users close with Escape
     <div
+      ref={scrim}
       role="presentation"
       className="fx-scrim"
       data-variant={variant}

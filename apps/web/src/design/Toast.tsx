@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useSlideOut } from './leave'
 import './overlay.css'
 
 export interface ToastOptions {
@@ -82,7 +83,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {createPortal(
         <div className="fx-toast-region" role="status" aria-live="polite" aria-atomic="true">
           {current ? (
-            <div key={current.id} className="fx-toast">
+            <ToastCard key={current.id}>
               <span className="fx-toast__message">{current.message}</span>
               {current.actionLabel ? (
                 <button
@@ -98,7 +99,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   {current.actionLabel}
                 </button>
               ) : null}
-            </div>
+            </ToastCard>
           ) : null}
         </div>,
         document.body,
@@ -106,3 +107,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     </ToastContext.Provider>
   )
 }
+/** One toast: it slides up into place, and slides back down when it goes. */
+function ToastCard({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  // A new toast in its place slides in by itself; only the last one slides away.
+  useSlideOut(ref, true, replaced)
+  return (
+    <div ref={ref} className="fx-toast">
+      {children}
+    </div>
+  )
+}
+const replaced = (region: HTMLElement) =>
+  region.querySelector('.fx-toast:not([data-leaving])') !== null

@@ -161,6 +161,8 @@ test.describe('ConfirmDialog and Toast', () => {
     await page.getByRole('button', { name: 'Stop timer' }).tap()
     const action = page.getByRole('status').getByRole('button', { name: 'Undo' })
     await expect(action).toBeVisible()
+    // It slides up from below the screen; measure it once it has landed.
+    await page.waitForFunction(() => document.getAnimations().length === 0)
     const box = await action.boundingBox()
     const view = page.viewportSize()
     if (!box || !view) throw new Error('no geometry')
@@ -322,6 +324,7 @@ test.describe('TimeField scrubber', () => {
 
   test('a real touch swipe changes the time and snaps to a quarter-hour', async ({ page }) => {
     const { slider } = await open(page)
+    await page.waitForFunction(() => document.getAnimations().length === 0)
     const box = await slider.boundingBox()
     if (!box) throw new Error('no geometry')
     const client = await page.context().newCDPSession(page)

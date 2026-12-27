@@ -6,7 +6,11 @@
     z-index: 100;
     display: flex;
     background: var(--scrim);
-    animation: fx-fade var(--dur-base) var(--ease-out);
+  }
+  /* The copy that plays the way out: the dim goes at once, and only the panel moves. */
+  .fx-scrim[data-leaving] {
+    background: transparent;
+    pointer-events: none;
   }
 
   .fx-scrim[data-variant="sheet"] {
@@ -39,7 +43,7 @@
     max-height: 90dvh;
     border-bottom: 0;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-    animation: fx-rise var(--dur-base) var(--ease-out);
+    animation: fx-slide-up var(--dur-slide) var(--ease-out);
   }
 
   .fx-sheet__header {
@@ -86,7 +90,7 @@
       max-height: none;
       border-bottom: var(--hairline) solid var(--glass-edge);
       border-radius: var(--radius-sheet);
-      animation: fx-slide var(--dur-base) var(--ease-out);
+      animation: fx-slide-left var(--dur-slide) var(--ease-out);
     }
   }
 
@@ -95,7 +99,13 @@
     width: 100%;
     max-width: 24rem;
     border-radius: var(--radius-sheet);
-    animation: fx-fade var(--dur-base) var(--ease-out);
+    animation: fx-slide-up-far var(--dur-slide) var(--ease-out);
+  }
+  /* On the way out each one goes back the way it came, speeding up as it leaves. */
+  .fx-scrim[data-leaving] .fx-panel {
+    animation-direction: reverse;
+    animation-fill-mode: forwards;
+    animation-timing-function: var(--ease-in);
   }
 
   .fx-dialog__content {
@@ -139,7 +149,14 @@
     background: var(--ink);
     color: var(--paper);
     pointer-events: auto;
-    animation: fx-rise-small var(--dur-base) var(--ease-out);
+    animation: fx-slide-up-far var(--dur-slide) var(--ease-out);
+  }
+  .fx-toast[data-leaving] {
+    position: absolute;
+    pointer-events: none;
+    animation-direction: reverse;
+    animation-fill-mode: forwards;
+    animation-timing-function: var(--ease-in);
   }
 
   .fx-toast__message {
@@ -171,30 +188,21 @@
     outline-color: var(--paper);
   }
 
-  @keyframes fx-fade {
+  /* Every overlay slides; nothing fades. */
+  @keyframes fx-slide-up {
     from {
-      opacity: 0;
+      transform: translateY(100%);
     }
   }
-
-  @keyframes fx-rise {
+  /* From below the bottom edge of the screen, whatever its height. */
+  @keyframes fx-slide-up-far {
     from {
-      transform: translateY(2rem);
-      opacity: 0;
+      transform: translateY(100dvh);
     }
   }
-
-  @keyframes fx-rise-small {
+  @keyframes fx-slide-left {
     from {
-      transform: translateY(0.5rem);
-      opacity: 0;
-    }
-  }
-
-  @keyframes fx-slide {
-    from {
-      transform: translateX(2rem);
-      opacity: 0;
+      transform: translateX(calc(100% + var(--space-6)));
     }
   }
 }

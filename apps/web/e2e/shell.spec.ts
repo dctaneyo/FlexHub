@@ -385,6 +385,8 @@ test.describe('accessibility and tap targets', () => {
   test('a toast appears clear of the tab bar on a phone', async ({ page }) => {
     await page.goto('/system')
     await page.getByRole('button', { name: 'Stop timer' }).click()
+    // It slides up from below the screen; measure it once it has landed.
+    await page.waitForFunction(() => document.getAnimations().length === 0)
     const toast = await page.locator('.fx-toast').boundingBox()
     if (!toast) throw new Error('no toast')
     // On the style guide there is no tab bar; check the offset the shell will use is defined.
