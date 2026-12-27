@@ -161,16 +161,20 @@ export function Timeline({
         <div className="fx-timeline__axis">
           <span className="fx-timeline__corner" />
           <div className="fx-timeline__track" aria-hidden="true">
-            {marks.map((m) => (
-              <span
-                key={m}
-                className="fx-timeline__hour"
-                data-midnight={m % DAY === 0 ? 'true' : undefined}
-                style={at(percent(m, view))}
-              >
-                {m % DAY === 0 ? `${weekday(date, Math.floor(m / DAY))} 12a` : formatHourShort(m)}
-              </span>
-            ))}
+            {/* The hour at the right edge is the next window's first; its label would run into the
+                arrows. */}
+            {marks
+              .filter((m) => m < view.to)
+              .map((m) => (
+                <span
+                  key={m}
+                  className="fx-timeline__hour"
+                  data-midnight={m % DAY === 0 ? 'true' : undefined}
+                  style={at(percent(m, view))}
+                >
+                  {m % DAY === 0 ? `${weekday(date, Math.floor(m / DAY))} 12a` : formatHourShort(m)}
+                </span>
+              ))}
             {showNow ? (
               <span className="fx-timeline__nowtag" style={at(percent(nowMin, view))}>
                 {formatTime(nowMin)}

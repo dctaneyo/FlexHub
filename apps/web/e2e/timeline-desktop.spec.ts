@@ -402,6 +402,19 @@ test('with many people the hours stay at the top of the timeline while it scroll
   const box = await scroller.boundingBox()
   expect(after?.y).toBe(before?.y)
   expect(Math.abs((after?.y ?? 0) + (after?.height ?? 0) - (box?.y ?? -99))).toBeLessThan(2)
+  // The arrows have a place of their own: no hour or the time now runs under them, even on the
+  // narrowest screen that shows a timeline.
+  for (const width of [page.viewportSize()?.width ?? 0, 768]) {
+    await page.setViewportSize({ width, height: page.viewportSize()?.height ?? 800 })
+    const clash = await page.evaluate(() => {
+      const steps = document.querySelector('.fx-timeline__steps') as HTMLElement
+      const left = steps.getBoundingClientRect().left
+      return [...document.querySelectorAll('.fx-timeline__hour, .fx-timeline__nowtag')]
+        .map((el) => ({ text: el.textContent, right: el.getBoundingClientRect().right }))
+        .filter((l) => l.right > left)
+    })
+    expect(clash).toEqual([])
+  }
   // About eight hours across; the arrows at the end of the hours move them two at a time.
   const labels = () => page.locator('.fx-timeline__hour').allTextContents()
   const first = (await labels())[0]
