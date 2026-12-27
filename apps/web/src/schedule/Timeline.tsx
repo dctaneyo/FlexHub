@@ -1,24 +1,32 @@
-import {
-  type CSSProperties,
-  type PointerEvent,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react'
 import { minuteOfDay } from '../batches/log'
+import { addDays } from '../design/date'
 import { Icon } from '../design/Icon'
+import { IconButton } from '../design/IconButton'
 import { formatHourShort, formatTime } from '../design/time'
 import { type Member, working } from '../team/roster'
 import type { EntryRow } from './model'
-import { byArrival, type Carried, dragTo, hourMarks, percent, type Range } from './span'
+import {
+  byArrival,
+  type Carried,
+  clampWindow,
+  dragTo,
+  firstWindow,
+  hourMarks,
+  percent,
+  type Range,
+  WINDOW_MIN,
+  WINDOW_STEP_MIN,
+} from './span'
 import './timeline.css'
-
 export interface TimelineProps {
+  /** The day shown, so a midnight on the hours can say which day it starts. */
+  date: string
   members: readonly Member[]
   entries: readonly EntryRow[]
   /** People from the day before who are still working after midnight. */
   carried: readonly Carried[]
+  /** How far the arrows can go, from the evening before to the morning after. */
   range: Range
   /** Spike windows to shade behind the rows. */
   spikes: readonly { from: number; to: number; delta: number }[]
@@ -36,19 +44,19 @@ interface Drag {
   moved: boolean
 }
 const DAY = 1440
-/** A pause this long between wheel events starts a new swipe. */
-const GESTURE_GAP_MS = 150
-/** How many hours fit across the timeline before it scrolls sideways. */
-const VISIBLE_HOURS = 8
 const DRAG_PX = 4
 const wordFor = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break, 15 min' : 'Meal, 30 min')
 const at = (value: number) => ({ '--at': `${value}%` }) as CSSProperties
+const weekday = (date: string, days: number) =>
+  new Date(`${addDays(date, days)}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
 /**
- * The day on one page: people down the side, hours across. Each person's shift is a bar, with their
- * break and meal as blocks on it. Open any block to change it; with a mouse, drag it to move it.
- * The day stops at midnight: a shift that goes on is cut there and says when it ends.
+ * People down the side, eight hours across. The arrows move the hours earlier or later, past
+ * midnight either way, so a night shift reads as one bar. Open any block to change it; with a
+ * mouse, drag it to move it. Only the people scroll, up and down; the hours never slide on their
+ * own.
  */
 export function Timeline({
+  date,
   members,
   entries,
   carried,
@@ -63,59 +71,40 @@ export function Timeline({
   const [drag, setDrag] = useState<Drag | null>(null)
   const origin = useRef<{ x: number; entry: EntryRow } | null>(null)
   const justDragged = useRef(false)
-  const span = range.to - range.from
-  const marks = hourMarks(range)
-  const showNow = nowMin !== null && nowMin >= range.from && nowMin <= range.to
-  const pan = useRef<HTMLDivElement | null>(null)
-  const axisPan = useRef<HTMLDivElement | null>(null)
-  const scroller = useRef<HTMLDivElement | null>(null)
-  // A trackpad swipe is never quite straight. Each one goes up and down or sideways, whichever it
-  // started as, until it stops; a plain mouse wheel is left to the browser.
-  useEffect(() => {
-    const outer = scroller.current
-    const inner = pan.current
-    if (!outer || !inner) return
-    let axis: 'x' | 'y' | null = null
-    let last = Number.NEGATIVE_INFINITY
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey) return
-      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? outer.clientHeight : 1
-      let dx = e.deltaX * unit
-      let dy = e.deltaY * unit
-      if (e.shiftKey && dx === 0) {
-        dx = dy
-        dy = 0
-      }
-      if (axis === null || e.timeStamp - last > GESTURE_GAP_MS)
-        axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
-      last = e.timeStamp
-      if (axis === 'y' && dx === 0) return
-      if (axis === 'x' && dy === 0 && !e.shiftKey) return
-      e.preventDefault()
-      if (axis === 'x') inner.scrollLeft += dx
-      else outer.scrollTop += dy
-    }
-    outer.addEventListener('wheel', onWheel, { passive: false })
-    return () => outer.removeEventListener('wheel', onWheel)
-  }, [])
-  // About eight hours fit across at once, and a short day fills the width.
-  const grid = {
-    '--hours': span / 60,
-    '--fit': Math.min(span / 60, VISIBLE_HOURS),
-  } as CSSProperties
-  /** The hours follow the timeline sideways. */
-  const follow = () => {
-    if (pan.current && axisPan.current) axisPan.current.scrollLeft = pan.current.scrollLeft
+  const [from, setFrom] = useState(() => firstWindow(members, range, nowMin, carried))
+  // A new day opens where it should again, and so does one whose first start arrives later (the
+  // night crew from the day before loads a moment after the day itself). Moving with the arrows
+  // is kept otherwise, even as the minutes go by.
+  const firstStart = Math.min(
+    ...members.map((m) => working(m).startMin),
+    ...carried.map((c) => c.startMin),
+    Number.POSITIVE_INFINITY,
+  )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the day or its first start changes
+  useEffect(() => setFrom(firstWindow(members, range, nowMin, carried)), [date, firstStart])
+  const start = clampWindow(from, range)
+  const view: Range = { from: start, to: Math.min(range.to, start + WINDOW_MIN) }
+  const span = view.to - view.from
+  const marks = hourMarks(view)
+  const showNow = nowMin !== null && nowMin >= view.from && nowMin <= view.to
+  const earlier = start > range.from
+  const later = view.to < range.to
+  const move = (by: number) => setFrom(clampWindow(start + by, range))
+  /** Only what can be seen: anything that overlaps the hours shown. */
+  const inView = (s: number, len: number) => s + len > view.from && s < view.to
+  /** Where a block sits and how long it is, cut at the edges of the hours shown. */
+  const place = (s: number, len: number) => {
+    const a = Math.max(s, view.from)
+    const b = Math.min(s + len, view.to)
+    return { ...at(percent(a, view)), '--len': `${(Math.max(0, b - a) / span) * 100}%` }
   }
-  // It opens with now an hour in from the left, or at the first start on another day.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the day or its hours change
-  useLayoutEffect(() => {
-    const el = pan.current
-    if (!el) return
-    const from = nowMin !== null ? Math.max(range.from, nowMin - 60) : range.from
-    el.scrollLeft = ((from - range.from) / span) * el.scrollWidth
-    follow()
-  }, [range.from, range.to])
+  const bar = (s: number, e: number) =>
+    ({
+      '--from': `${percent(s, view)}%`,
+      '--to': `${percent(e, view)}%`,
+    }) as CSSProperties
+  const cut = (s: number, e: number) =>
+    s < view.from ? 'before' : e > view.to ? 'after' : undefined
 
   const startDrag = (event: PointerEvent<HTMLButtonElement>, entry: EntryRow) => {
     // A finger scrolls the timeline; only a mouse drags a block. Touch opens the sheet instead.
@@ -130,7 +119,7 @@ export function Timeline({
     if (!o || !width) return
     const dx = event.clientX - o.x
     if (!drag?.moved && Math.abs(dx) < DRAG_PX) return
-    const startMin = dragTo(o.entry.startMin, (dx / width) * span, o.entry.lengthMin, range)
+    const startMin = dragTo(o.entry.startMin, (dx / width) * span, o.entry.lengthMin, view)
     setDrag({ id: o.entry.id, startMin, moved: true })
   }
   const endDrag = () => {
@@ -142,23 +131,20 @@ export function Timeline({
     }
     setDrag(null)
   }
-
-  /** The width of a block, cut at the end of the day. */
-  const lenOf = (start: number, length: number) =>
-    `${(Math.max(0, Math.min(length, range.to - start)) / span) * 100}%`
   const stateOf = (e: EntryRow) =>
     out?.has(e.id)
       ? 'out'
       : e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null)
         ? 'taken'
         : 'open'
-  const said = (name: string, e: EntryRow, start: number) =>
-    `${name}, ${wordFor(e.kind)}, ${formatTime(start)}${
+  const said = (name: string, e: EntryRow, s: number) =>
+    `${name}, ${wordFor(e.kind)}, ${formatTime(s)}${
       e.takenAt !== null ? `. Taken ${formatTime(minuteOfDay(e.takenAt))}` : ''
     }${e.takenAt === null && stateOf(e) === 'taken' ? '. Done' : ''}${
       stateOf(e) === 'out' ? '. Out now' : ''
     }${e.locked ? '. Kept' : ''}`
   const marker = (e: EntryRow) => (stateOf(e) === 'taken' ? <Icon name="check" size="sm" /> : null)
+  const people = byArrival(members)
 
   return (
     <div className="fx-timeline" data-dragging={drag ? 'true' : undefined}>
@@ -172,29 +158,46 @@ export function Timeline({
         <span data-key="spike">Spike</span>
       </p>
       <div className="fx-timeline__pane">
-        {/* The hours: their own strip, moved sideways with the timeline but never scrolled down. */}
-        <div className="fx-timeline__axis" aria-hidden="true">
+        <div className="fx-timeline__axis">
           <span className="fx-timeline__corner" />
-          <div className="fx-timeline__axis-pan" ref={axisPan}>
-            <div className="fx-timeline__grid" style={grid}>
-              <div className="fx-timeline__track">
-                {marks.map((m) => (
-                  <span key={m} className="fx-timeline__hour" style={at(percent(m, range))}>
-                    {formatHourShort(m)}
-                  </span>
-                ))}
-                {showNow ? (
-                  <span className="fx-timeline__nowtag" style={at(percent(nowMin, range))}>
-                    {formatTime(nowMin)}
-                  </span>
-                ) : null}
-              </div>
-            </div>
+          <div className="fx-timeline__track" aria-hidden="true">
+            {marks.map((m) => (
+              <span
+                key={m}
+                className="fx-timeline__hour"
+                data-midnight={m % DAY === 0 ? 'true' : undefined}
+                style={at(percent(m, view))}
+              >
+                {m % DAY === 0 ? `${weekday(date, Math.floor(m / DAY))} 12a` : formatHourShort(m)}
+              </span>
+            ))}
+            {showNow ? (
+              <span className="fx-timeline__nowtag" style={at(percent(nowMin, view))}>
+                {formatTime(nowMin)}
+              </span>
+            ) : null}
+          </div>
+          {/* Earlier and later, two hours a tap, past midnight either way. */}
+          <div className="fx-timeline__steps">
+            <IconButton
+              icon="chevron-left"
+              label="Earlier hours"
+              disabled={!earlier}
+              onClick={() => move(-WINDOW_STEP_MIN)}
+            />
+            <IconButton
+              icon="chevron-right"
+              label="Later hours"
+              disabled={!later}
+              onClick={() => move(WINDOW_STEP_MIN)}
+            />
           </div>
         </div>
-        {/* Up and down is this pane; sideways is the one inside it. A swipe moves one or the other,
-          never both, so the timeline cannot drift. */}
-        <div className="fx-timeline__scroll" ref={scroller}>
+        <p className="fx-visually-hidden" aria-live="polite">
+          Showing {formatTime(view.from)} to {formatTime(view.to)}
+        </p>
+        {/* Only up and down: the hours move with the arrows, never with a swipe. */}
+        <div className="fx-timeline__scroll">
           <div className="fx-timeline__body">
             <ul className="fx-timeline__names" aria-hidden="true">
               {carried.map((c) => (
@@ -205,11 +208,11 @@ export function Timeline({
                   </span>
                 </li>
               ))}
-              {byArrival(members).map((m) => {
+              {people.map((m) => {
                 const hours = working(m)
                 return (
                   <li key={m.id} className="fx-timeline__who">
-                    {hours.endMin > range.to ? (
+                    {hours.endMin > DAY ? (
                       <span>
                         {m.name}
                         <span className="fx-timeline__sub">
@@ -223,29 +226,27 @@ export function Timeline({
                 )
               })}
             </ul>
-            <div className="fx-timeline__pan" ref={pan} onScroll={follow}>
-              <div className="fx-timeline__grid" style={grid}>
-                <ul className="fx-timeline__rows" aria-label="Breaks and meals by person">
-                  {carried.map((c, i) => (
-                    <li key={`from-${c.id}`} className="fx-timeline__row">
-                      <span className="fx-visually-hidden">
-                        {c.name}. Until {formatTime(c.endMin)}
-                      </span>
-                      <div
-                        className="fx-timeline__track"
-                        ref={i === 0 && !members[0] ? track : undefined}
-                      >
+            <div className="fx-timeline__grid">
+              <ul className="fx-timeline__rows" aria-label="Breaks and meals by person">
+                {carried.map((c, i) => (
+                  <li key={`from-${c.id}`} className="fx-timeline__row">
+                    <span className="fx-visually-hidden">
+                      {c.name}. Until {formatTime(c.endMin)}
+                    </span>
+                    <div
+                      className="fx-timeline__track"
+                      ref={i === 0 && !members[0] ? track : undefined}
+                    >
+                      {inView(c.startMin, c.endMin - c.startMin) ? (
                         <span
                           className="fx-timeline__shift"
-                          data-continues="before"
-                          style={
-                            {
-                              '--from': '0%',
-                              '--to': `${percent(c.endMin, range)}%`,
-                            } as CSSProperties
-                          }
+                          data-continues={cut(c.startMin, c.endMin)}
+                          style={bar(c.startMin, c.endMin)}
                         />
-                        {c.entries.map((e) => (
+                      ) : null}
+                      {c.entries
+                        .filter((e) => inView(e.startMin, e.lengthMin))
+                        .map((e) => (
                           <span
                             key={e.id}
                             role="img"
@@ -254,110 +255,91 @@ export function Timeline({
                             data-kind={e.kind}
                             data-state={stateOf(e)}
                             data-readonly="true"
-                            style={
-                              {
-                                ...at(percent(e.startMin, range)),
-                                '--len': lenOf(e.startMin, e.lengthMin),
-                              } as CSSProperties
-                            }
+                            style={place(e.startMin, e.lengthMin) as CSSProperties}
                           >
                             {marker(e)}
                           </span>
                         ))}
-                      </div>
-                    </li>
-                  ))}
-                  {byArrival(members).map((m, i) => {
-                    const hours = working(m)
-                    const mine = entries.filter((e) => e.shiftId === m.id && e.startMin < range.to)
-                    const runsOn = hours.endMin > range.to
-                    return (
-                      <li key={m.id} className="fx-timeline__row">
-                        <span className="fx-visually-hidden">
-                          {m.name}
-                          {runsOn ? `. Until ${formatTime(hours.endMin % DAY)}` : ''}
-                        </span>
-                        <div className="fx-timeline__track" ref={i === 0 ? track : undefined}>
+                    </div>
+                  </li>
+                ))}
+                {people.map((m, i) => {
+                  const hours = working(m)
+                  const mine = entries.filter((e) => e.shiftId === m.id)
+                  return (
+                    <li key={m.id} className="fx-timeline__row">
+                      <span className="fx-visually-hidden">
+                        {m.name}
+                        {hours.endMin > DAY ? `. Until ${formatTime(hours.endMin % DAY)}` : ''}
+                      </span>
+                      <div className="fx-timeline__track" ref={i === 0 ? track : undefined}>
+                        {inView(hours.startMin, hours.endMin - hours.startMin) ? (
                           <span
                             className="fx-timeline__shift"
                             data-away={m.callOut ? 'true' : undefined}
-                            data-continues={runsOn ? 'after' : undefined}
-                            style={
-                              {
-                                '--from': `${percent(hours.startMin, range)}%`,
-                                '--to': `${percent(Math.min(hours.endMin, range.to), range)}%`,
-                              } as CSSProperties
-                            }
-                          ></span>
-                          {mine.map((e) => {
-                            const dragging = drag?.id === e.id
-                            const start = dragging ? drag.startMin : e.startMin
-                            return (
-                              <button
-                                key={e.id}
-                                type="button"
-                                className="fx-timeline__block"
-                                data-kind={e.kind}
-                                data-state={stateOf(e)}
-                                data-dragging={dragging ? 'true' : undefined}
-                                style={
-                                  {
-                                    ...at(percent(start, range)),
-                                    '--len': lenOf(start, e.lengthMin),
-                                  } as CSSProperties
+                            data-continues={cut(hours.startMin, hours.endMin)}
+                            style={bar(hours.startMin, hours.endMin)}
+                          />
+                        ) : null}
+                        {mine.map((e) => {
+                          const dragging = drag?.id === e.id
+                          const s = dragging ? drag.startMin : e.startMin
+                          if (!inView(s, e.lengthMin)) return null
+                          return (
+                            <button
+                              key={e.id}
+                              type="button"
+                              className="fx-timeline__block"
+                              data-kind={e.kind}
+                              data-state={stateOf(e)}
+                              data-dragging={dragging ? 'true' : undefined}
+                              style={place(s, e.lengthMin) as CSSProperties}
+                              onPointerDown={(ev) => startDrag(ev, e)}
+                              onPointerMove={moveDrag}
+                              onPointerUp={endDrag}
+                              onPointerCancel={endDrag}
+                              onClick={() => {
+                                if (justDragged.current) {
+                                  justDragged.current = false
+                                  return
                                 }
-                                onPointerDown={(ev) => startDrag(ev, e)}
-                                onPointerMove={moveDrag}
-                                onPointerUp={endDrag}
-                                onPointerCancel={endDrag}
-                                onClick={() => {
-                                  if (justDragged.current) {
-                                    justDragged.current = false
-                                    return
-                                  }
-                                  onOpen(e)
-                                }}
-                              >
-                                <span className="fx-visually-hidden">{said(m.name, e, start)}</span>
-                                {marker(e)}
-                                {dragging ? (
-                                  <span className="fx-timeline__tip" aria-hidden="true">
-                                    {formatTime(start)}
-                                  </span>
-                                ) : null}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-                {/* Spike windows sit behind the rows; the minute it is now sits over them. */}
-                <div className="fx-timeline__overlay" aria-hidden="true">
-                  <div className="fx-timeline__track">
-                    {spikes
-                      .filter((s) => s.to > range.from && s.from < range.to)
-                      .map((s) => (
-                        <span
-                          key={s.from}
-                          className="fx-timeline__spike"
-                          style={
-                            {
-                              '--from': `${percent(s.from, range)}%`,
-                              '--to': `${percent(s.to, range)}%`,
-                            } as CSSProperties
-                          }
-                        />
-                      ))}
-                  </div>
+                                onOpen(e)
+                              }}
+                            >
+                              <span className="fx-visually-hidden">{said(m.name, e, s)}</span>
+                              {marker(e)}
+                              {dragging ? (
+                                <span className="fx-timeline__tip" aria-hidden="true">
+                                  {formatTime(s)}
+                                </span>
+                              ) : null}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+              {/* Spike windows sit behind the rows; the minute it is now sits over them. */}
+              <div className="fx-timeline__overlay" aria-hidden="true">
+                <div className="fx-timeline__track">
+                  {spikes
+                    .filter((sp) => sp.to > view.from && sp.from < view.to)
+                    .map((sp) => (
+                      <span
+                        key={sp.from}
+                        className="fx-timeline__spike"
+                        style={bar(sp.from, sp.to)}
+                      />
+                    ))}
                 </div>
-                <div className="fx-timeline__overlay" data-top="true" aria-hidden="true">
-                  <div className="fx-timeline__track">
-                    {showNow ? (
-                      <span className="fx-timeline__now" style={at(percent(nowMin, range))} />
-                    ) : null}
-                  </div>
+              </div>
+              <div className="fx-timeline__overlay" data-top="true" aria-hidden="true">
+                <div className="fx-timeline__track">
+                  {showNow ? (
+                    <span className="fx-timeline__now" style={at(percent(nowMin, view))} />
+                  ) : null}
                 </div>
               </div>
             </div>

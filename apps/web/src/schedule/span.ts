@@ -14,9 +14,11 @@ const DAY = 1440
 export interface Carried {
   id: string
   name: string
+  /** When they started, the evening before: below zero, so 9p yesterday is -180. */
+  startMin: number
   /** When they leave, in minutes into this day. */
   endMin: number
-  /** Their breaks and meals that fall after midnight, in minutes into this day. */
+  /** All their breaks and meals, in minutes into this day: the evening's ones are below zero. */
   entries: EntryRow[]
 }
 /**
@@ -77,9 +79,10 @@ export function carriedOver(members: readonly Member[], entries: readonly EntryR
     out.push({
       id: m.id,
       name: m.name,
+      startMin: working(m).startMin - DAY,
       endMin: end - DAY,
       entries: entries
-        .filter((e) => e.shiftId === m.id && e.startMin >= DAY)
+        .filter((e) => e.shiftId === m.id)
         .map((e) => ({ ...e, startMin: e.startMin - DAY })),
     })
   }
@@ -128,3 +131,47 @@ export const carriedForSchedule = (
     members.filter((m) => isOwned(m.workCenter)),
     entries,
   )
+/** How many hours the timeline shows across at once. */
+export const WINDOW_MIN = 8 * 60
+/** How far each arrow moves it. */
+export const WINDOW_STEP_MIN = 2 * 60
+/**
+ * How far the timeline can go: from an hour before midnight (or before the earliest start, the
+ * evening before) to an hour past midnight (or past the latest end, the next morning).
+ */
+export function timelineBounds(
+  members: readonly Member[],
+  entries: readonly EntryRow[],
+  carried: readonly Carried[],
+): Range {
+  let from = 0
+  let to = DAY
+  for (const m of members) {
+    const h = working(m)
+    from = Math.min(from, h.startMin)
+    to = Math.max(to, h.endMin)
+  }
+  for (const e of entries) to = Math.max(to, e.startMin + e.lengthMin)
+  for (const c of carried) from = Math.min(from, c.startMin)
+  return { from: Math.floor(from / 60) * 60 - 60, to: Math.ceil(to / 60) * 60 + 60 }
+}
+/** Where the window opens: an hour before now, or at the first start on another day. */
+export function firstWindow(
+  members: readonly Member[],
+  bounds: Range,
+  nowMin: number | null,
+  carried: readonly Carried[] = [],
+): number {
+  // The day's own team first; with nobody of its own, the night crew still here from the day before.
+  const starts =
+    members.length > 0 ? members.map((m) => working(m).startMin) : carried.map((c) => c.startMin)
+  const first = Math.min(...starts, Number.POSITIVE_INFINITY)
+  const firstHour = Number.isFinite(first) ? Math.floor(first / 60) * 60 : 6 * 60
+  // Today: an hour before now, but not hours before anyone is here, so a night crew is in sight.
+  const want =
+    nowMin !== null ? Math.max(Math.floor((nowMin - 60) / 60) * 60, firstHour - 60) : firstHour
+  return clampWindow(want, bounds)
+}
+/** A window start kept inside the bounds. */
+export const clampWindow = (from: number, bounds: Range): number =>
+  Math.max(bounds.from, Math.min(from, Math.max(bounds.from, bounds.to - WINDOW_MIN)))

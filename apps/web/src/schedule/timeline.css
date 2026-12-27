@@ -1,7 +1,6 @@
 @layer components {
   .fx-timeline {
     --who-w: 7rem;
-    --hour-min: 3.5rem;
     --row-h: var(--target-min);
     --block-min: 1.75rem;
     display: flex;
@@ -20,11 +19,25 @@
     background: var(--sheet);
     box-shadow: var(--glass-lift);
   }
+  /* The hours along the top, with the arrows that move them at its end. */
   .fx-timeline__axis {
+    position: relative;
     display: grid;
     flex: none;
     grid-template-columns: var(--who-w) minmax(0, 1fr);
-    height: 2.75rem;
+    height: 3rem;
+  }
+  .fx-timeline__steps {
+    position: absolute;
+    top: 0;
+    right: calc(var(--space-2) * -1);
+    z-index: 7;
+    display: flex;
+    background: var(--sheet);
+  }
+  .fx-timeline__hour[data-midnight] {
+    color: var(--ink);
+    font-weight: var(--weight-title);
   }
   /* Up and down only. */
   .fx-timeline__scroll {
@@ -41,21 +54,7 @@
     padding: 0;
     list-style: none;
   }
-  /* Sideways only; the hours strip follows it. */
-  .fx-timeline__pan,
-  .fx-timeline__axis-pan {
-    container-type: inline-size;
-    min-width: 0;
-  }
-  .fx-timeline__pan {
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-  .fx-timeline__axis-pan {
-    overflow: hidden;
-  }
+
   /* On a tablet or desktop the timeline fills what is left of the window and scrolls inside it, so
      the hours have something to stay at the top of. */
   @media (min-width: 48rem) {
@@ -89,14 +88,11 @@
       min-height: 0;
     }
   }
-  /* About eight hours across the window, never less than a readable hour, and a short day fills
-     the width. */
   .fx-timeline__grid {
     position: relative;
     /* Its own layer, so the spike shading can sit behind the rows and still above the page. */
     isolation: isolate;
-    width: calc(var(--hours) * max(var(--hour-min), 100cqw / var(--fit)));
-    height: 100%;
+    min-width: 0;
   }
   .fx-timeline__rows {
     margin: 0;
@@ -156,33 +152,6 @@
     border-radius: var(--radius-control);
     background: var(--strip-track);
     transform: translateY(-50%);
-  }
-  /* A shift cut at midnight is square where it is cut, and says when it really ends. */
-  .fx-timeline__shift[data-continues="after"] {
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
-  }
-  .fx-timeline__shift[data-continues="before"] {
-    border-start-start-radius: 0;
-    border-end-start-radius: 0;
-  }
-  /* The cut edge carries a small chevron: the shift goes on past this side. */
-  .fx-timeline__shift[data-continues]::after {
-    position: absolute;
-    top: 50%;
-    color: var(--on-tile-dim);
-    font-size: var(--text-caption);
-    font-weight: var(--weight-title);
-    line-height: 1;
-    transform: translateY(-50%);
-  }
-  .fx-timeline__shift[data-continues="after"]::after {
-    content: "›";
-    right: var(--space-1);
-  }
-  .fx-timeline__shift[data-continues="before"]::after {
-    content: "‹";
-    left: var(--space-1);
   }
   .fx-timeline__who > span {
     display: flex;

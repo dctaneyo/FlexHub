@@ -132,7 +132,7 @@ test('with no schedule built nothing is added on its own, and a meal is still ow
   await page.getByRole('radio', { name: 'By person' }).click()
   await expect(page.getByRole('button', { name: /^Meal \d+:\d\d[ap]/ })).toHaveCount(1)
 })
-test('a night shift is cut at midnight, and shows on the next day until it ends', async ({
+test('a night shift reads as one bar across midnight, and shows on the next day until it ends', async ({
   page,
 }, testInfo) => {
   const tablet = testInfo.project.name === 'tablet-light'
@@ -145,9 +145,11 @@ test('a night shift is cut at midnight, and shows on the next day until it ends'
     [1260, 1560],
   )
   await page.getByRole('link', { name: /^Schedule/ }).click()
-  // 9p to 2a: the bar stops at midnight and says when it really ends, with nothing to scroll.
+  // 9p to 2a: one bar that runs past midnight, with the next day named at 12a, and nothing to scroll.
   await expect(page.locator('.fx-timeline__sub').first()).toHaveText('Until 2:00a')
-  await expect(page.locator('.fx-timeline__shift[data-continues="after"]')).toHaveCount(3)
+  await expect(page.locator('.fx-timeline__hour[data-midnight]')).toHaveText(/^\w{3} 12a$/)
+  await expect(page.locator('.fx-timeline__shift')).toHaveCount(3)
+  await expect(page.locator('.fx-timeline__shift[data-continues]')).toHaveCount(0)
   const scrolls = await page
     .locator('.fx-timeline__scroll')
     .evaluate((el) => el.scrollWidth - el.clientWidth)
@@ -157,7 +159,9 @@ test('a night shift is cut at midnight, and shows on the next day until it ends'
   const rows = page.getByRole('list', { name: 'Breaks and meals by person' }).getByRole('listitem')
   await expect(rows).toHaveCount(3)
   await expect(rows.first()).toContainText('Until 2:00a')
-  await expect(page.locator('.fx-timeline__shift[data-continues="before"]')).toHaveCount(3)
+  // It opens on them, from the evening before, so their whole shift is there.
+  await expect(page.locator('.fx-timeline__shift')).toHaveCount(3)
+  await expect(page.locator('.fx-timeline__shift[data-continues]')).toHaveCount(0)
   // The day after that, they are gone.
   await page.getByRole('button', { name: 'Next day' }).click()
   await expect(page.locator('.fx-timeline')).toHaveCount(0)
@@ -398,31 +402,26 @@ test('with many people the hours stay at the top of the timeline while it scroll
   const box = await scroller.boundingBox()
   expect(after?.y).toBe(before?.y)
   expect(Math.abs((after?.y ?? 0) + (after?.height ?? 0) - (box?.y ?? -99))).toBeLessThan(2)
-  // About eight hours fit across, and the rest is a sideways scroll that the hours follow.
-  const pan = page.locator('.fx-timeline__pan')
-  const fit = await pan.evaluate((el) => ({ wide: el.scrollWidth, view: el.clientWidth }))
-  expect(fit.wide).toBeGreaterThan(fit.view)
-  // A swipe goes one way only: mostly sideways moves only sideways, mostly down moves only down.
-  await scroller.evaluate((el) => el.scrollTo({ top: 300 }))
-  await pan.evaluate((el) => el.scrollTo({ left: 0 }))
-  const where = () =>
-    page.evaluate(() => ({
-      top: (document.querySelector('.fx-timeline__scroll') as HTMLElement).scrollTop,
-      left: (document.querySelector('.fx-timeline__pan') as HTMLElement).scrollLeft,
-      hours: (document.querySelector('.fx-timeline__axis-pan') as HTMLElement).scrollLeft,
-    }))
+  // About eight hours across; the arrows at the end of the hours move them two at a time.
+  const labels = () => page.locator('.fx-timeline__hour').allTextContents()
+  const first = (await labels())[0]
+  await page.getByRole('button', { name: 'Later hours' }).click()
+  await expect.poll(async () => (await labels())[0]).not.toBe(first)
+  await page.getByRole('button', { name: 'Earlier hours' }).click()
+  await expect.poll(async () => (await labels())[0]).toBe(first)
+  // A swipe or a wheel only moves the people up and down, never the hours sideways.
   const sb = await scroller.boundingBox()
   await page.mouse.move((sb?.x ?? 0) + 300, (sb?.y ?? 0) + 150)
-  const start = await where()
-  await page.mouse.wheel(120, 40)
-  await expect.poll(async () => (await where()).left).toBeGreaterThan(start.left)
-  const across = await where()
-  expect(across.top).toBe(start.top)
-  expect(Math.abs(across.hours - across.left)).toBeLessThanOrEqual(1)
-  await page.waitForTimeout(300)
-  await page.mouse.wheel(30, 160)
-  await expect.poll(async () => (await where()).top).toBeGreaterThan(across.top)
-  expect((await where()).left).toBe(across.left)
+  await scroller.evaluate((el) => el.scrollTo({ top: 0 }))
+  await page.mouse.wheel(200, 0)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  expect((await labels())[0]).toBe(first)
+  expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(0)
+  // Earlier and later stop at an hour past either midnight.
+  while (await page.getByRole('button', { name: 'Later hours' }).isEnabled())
+    await page.getByRole('button', { name: 'Later hours' }).click()
+  await expect(page.locator('.fx-timeline__hour[data-midnight]').last()).toHaveText(/12a$/)
   // The last person is reachable, and the page behind did not scroll.
   await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
   await expect(page.getByRole('listitem').filter({ hasText: 'Pat' }).last()).toBeInViewport()

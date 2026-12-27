@@ -49,7 +49,7 @@ import {
 } from './model'
 import { NextView } from './NextView'
 import { SpikeSheet } from './SpikeSheet'
-import { timelineRange } from './span'
+import { timelineBounds } from './span'
 import { Timeline } from './Timeline'
 import { readIgnored, type ScheduleFix, scheduleWarnings, writeIgnored } from './warnings'
 import './schedule.css'
@@ -403,7 +403,8 @@ export function ScheduleScreen() {
               members={members}
               entries={shown}
               carried={carried}
-              range={timelineRange(members, shown, carried.length > 0)}
+              date={date}
+              range={timelineBounds(members, shown, carried)}
               spikes={spikeWindows(spikes as readonly Spike[], rules.spikeLength)}
               nowMin={minutesNow}
               onOpen={open}

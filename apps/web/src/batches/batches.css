@@ -405,7 +405,7 @@
   /* ---- The Floor on bigger screens ---- */
   .fx-floor {
     /* Buttons in the panel: comfortable under a mouse, large under a finger. */
-    --panel-target: 2.75rem;
+    --panel-target: 3rem;
     --panel-w: 22.5rem;
   }
   @media (pointer: coarse) {

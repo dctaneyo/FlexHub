@@ -105,8 +105,12 @@ describe('past midnight', () => {
       [late, early],
     )
     expect(out).toHaveLength(1)
-    expect(out[0]).toMatchObject({ id: 'a', endMin: 120 })
-    expect(out[0]?.entries.map((e) => [e.id, e.startMin])).toEqual([['late', 60]])
+    expect(out[0]).toMatchObject({ id: 'a', startMin: -180, endMin: 120 })
+    // The evening's ones too, before midnight, for the hours of the evening before.
+    expect(out[0]?.entries.map((e) => [e.id, e.startMin])).toEqual([
+      ['late', 60],
+      ['early', -140],
+    ])
   })
   it('uses the hours actually worked when they left early', () => {
     expect(carriedOver([{ ...member('a', 'Ren', 1260, 1560), leftMin: 1410 }], [])).toEqual([])
