@@ -567,3 +567,32 @@ test('two days with the same people stay apart: nothing from one day shows up on
     3,
   )
 })
+test('a block is as long as it lasts, and whoever is out right now shows in amber', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  await setup(
+    page,
+    tablet ? '2032-06-02' : '2032-06-01',
+    tablet ? ['9864', '9865', '9866'] : ['9861', '9862', '9863'],
+  )
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  const ren = page.locator('.fx-timeline__row').filter({ hasText: 'Ren' })
+  const brk = ren.locator('.fx-timeline__block[data-kind="break"]')
+  const meal = ren.locator('.fx-timeline__block[data-kind="meal"]')
+  // A 15 minute break is half as long as a 30 minute meal, check or no check.
+  const b = (await brk.boundingBox())?.width ?? 0
+  const m = (await meal.boundingBox())?.width ?? 0
+  expect(Math.abs(b * 2 - m)).toBeLessThanOrEqual(1.5)
+  // Sent on their break, the block turns amber and says so; back, it is done.
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  await page.locator('.fx-tile').filter({ hasText: 'Ren' }).click()
+  await page.getByRole('button', { name: 'Send Break' }).first().click()
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  await expect(brk).toHaveAttribute('data-state', 'out')
+  await expect(brk).toContainText('Out now')
+  await expect(page.locator('.fx-timeline__legend')).toContainText('Out now')
+  await page.clock.runFor('00:16:00')
+  await expect(brk).toHaveAttribute('data-state', 'taken')
+  expect(Math.abs(((await brk.boundingBox())?.width ?? 0) - b)).toBeLessThanOrEqual(1)
+})

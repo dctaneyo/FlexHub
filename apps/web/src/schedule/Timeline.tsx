@@ -20,6 +20,8 @@ export interface TimelineProps {
   onOpen: (entry: EntryRow) => void
   /** A block dragged to a new time with a mouse. */
   onMove: (entry: EntryRow, startMin: number) => void
+  /** The breaks and meals someone is out on right now, shown in amber. */
+  out?: ReadonlySet<string>
 }
 interface Drag {
   id: string
@@ -44,6 +46,7 @@ export function Timeline({
   nowMin,
   onOpen,
   onMove,
+  out,
 }: TimelineProps) {
   const track = useRef<HTMLDivElement | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -83,11 +86,17 @@ export function Timeline({
   const lenOf = (start: number, length: number) =>
     `${(Math.max(0, Math.min(length, range.to - start)) / span) * 100}%`
   const stateOf = (e: EntryRow) =>
-    e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null) ? 'taken' : 'open'
+    out?.has(e.id)
+      ? 'out'
+      : e.takenAt !== null || (e.kind === 'break' && e.skippedAt != null)
+        ? 'taken'
+        : 'open'
   const said = (name: string, e: EntryRow, start: number) =>
     `${name}, ${wordFor(e.kind)}, ${formatTime(start)}${
       e.takenAt !== null ? `. Taken ${formatTime(minuteOfDay(e.takenAt))}` : ''
-    }${e.takenAt === null && stateOf(e) === 'taken' ? '. Done' : ''}${e.locked ? '. Kept' : ''}`
+    }${e.takenAt === null && stateOf(e) === 'taken' ? '. Done' : ''}${
+      stateOf(e) === 'out' ? '. Out now' : ''
+    }${e.locked ? '. Kept' : ''}`
   const marker = (e: EntryRow) => (stateOf(e) === 'taken' ? <Icon name="check" size="sm" /> : null)
 
   return (
@@ -97,6 +106,7 @@ export function Timeline({
         <span data-key="shift">Shift</span>
         <span data-key="break">Break</span>
         <span data-key="meal">Meal</span>
+        <span data-key="out">Out now</span>
         <span data-key="taken">Done</span>
         <span data-key="spike">Spike</span>
       </p>

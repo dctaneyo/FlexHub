@@ -36,6 +36,7 @@ import {
   setIgnoredWarnings,
 } from './actions'
 import { useCarriedOver } from './carried'
+import { awayNow } from './due'
 import { EntrySheet, type EntryTarget } from './EntrySheet'
 import {
   defaultStart,
@@ -176,6 +177,11 @@ export function ScheduleScreen() {
       onAction: () => void save(entry.startMin, entry.locked),
     })
   }
+  // Who is out on a break or meal right now, for the timeline to show in amber.
+  const outNow = useMemo(
+    () => new Set(isToday ? awayNow(members, shown, now).map((a) => a.entry.id) : []),
+    [isToday, members, shown, now],
+  )
   const open = (e: EntryRow) => {
     const member = byId.get(e.shiftId)
     if (member) setTarget({ entry: e, member, kind: e.kind, startMin: e.startMin })
@@ -352,6 +358,7 @@ export function ScheduleScreen() {
               nowMin={minutesNow}
               onOpen={open}
               onMove={move}
+              out={outNow}
             />
           ) : (
             <ByPerson

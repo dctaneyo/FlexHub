@@ -182,16 +182,16 @@
     top: var(--space-1);
     bottom: var(--space-1);
     /* Never past the end of the day, even for a block at 11:45p. */
-    left: min(var(--at), calc(100% - var(--block-min)));
+    left: min(var(--at), calc(100% - var(--len)));
     z-index: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--space-1);
-    min-width: var(--block-min);
+    /* Exactly as long as it lasts: a break is half a meal. */
     width: var(--len);
+    min-width: 0;
     margin: 0;
-    padding: 0 var(--space-1);
+    padding: 0;
     border: var(--stroke) solid var(--ink);
     border-radius: var(--radius-control);
     background: var(--ink);
@@ -203,6 +203,28 @@
     -webkit-user-select: none;
     user-select: none;
   }
+  /* A short block is still easy to hit: the target reaches past its edges when it is narrow. */
+  .fx-timeline__block::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: min(0px, calc((100% - var(--block-min)) / 2));
+  }
+  /* Done: a small check badge sits on the block's top edge, so the block keeps its true length
+     and the check stays big enough to read. */
+  .fx-timeline__block .fx-icon[data-size] {
+    position: absolute;
+    top: calc(var(--space-2) * -1);
+    left: 50%;
+    width: 1rem;
+    height: 1rem;
+    padding: 2px;
+    border: var(--hairline) solid var(--graphite);
+    border-radius: var(--radius-control);
+    background: var(--sheet);
+    color: var(--ink);
+    transform: translateX(-50%);
+  }
   .fx-timeline__block[data-kind="meal"] {
     border-color: var(--tile-over);
     background: var(--tile-over);
@@ -213,6 +235,16 @@
     border-color: var(--graphite);
     background: var(--graphite);
     color: var(--on-tile-run);
+  }
+  /* Out on it right now: amber, until they are due back. */
+  .fx-timeline__block[data-state="out"] {
+    border-color: var(--strip-out);
+    background: var(--strip-out);
+    color: var(--ink);
+  }
+  .fx-timeline__legend [data-key="out"]::before {
+    border-color: var(--strip-out);
+    background: var(--strip-out);
   }
   /* A meal that was taken keeps its red edge, so it still reads as a meal. */
   .fx-timeline__block[data-kind="meal"][data-state="taken"] {
