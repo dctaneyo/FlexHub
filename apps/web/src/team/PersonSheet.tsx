@@ -85,7 +85,7 @@ export function PersonSheet(props: {
           options={centerOptions(settings.centers, [form.homeCenter])}
           value={centerName(form.homeCenter)}
           onChange={(v) => set('homeCenter', toStored(v))}
-          hint="Fills in Works in today the next time they are added."
+          hint="Fills in Works in today the next time they are added. To move them today, use Change shift."
         />
         {isOwned(form.homeCenter) ? null : (
           <Switch

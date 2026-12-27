@@ -548,6 +548,11 @@
     color: var(--graphite);
     font-size: var(--text-label);
   }
+  /* A value that is words, such as a work center, in the app's own type. */
+  .fx-row__value--text {
+    font-family: var(--font-ui);
+    font-weight: var(--weight-regular);
+  }
   .fx-row--two {
     grid-template-columns: 1fr auto;
     border-top: var(--hairline) solid var(--rule);

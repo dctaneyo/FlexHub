@@ -108,15 +108,22 @@ export function TeamPanel(props: TeamPanelProps) {
       <div role="group" aria-label={`${member.name}'s day`} className="fx-rows">
         <div className="fx-row">
           <span className="fx-row__label">Shift</span>
-          <span className="fx-row__value">
-            {formatRange(hours.startMin, hours.endMin)}
-            {isOwned(member.workCenter) ? null : (
-              <span className="fx-row__sub">{centerName(member.workCenter)}</span>
-            )}
-          </span>
+          <span className="fx-row__value">{formatRange(hours.startMin, hours.endMin)}</span>
           <Button
             variant="quiet"
             aria-label="Change shift"
+            onClick={() => props.onChangeShift(member)}
+          >
+            Change
+          </Button>
+        </div>
+        {/* Where they work today has its own line, so moving them is not a hunt: the same sheet. */}
+        <div className="fx-row">
+          <span className="fx-row__label">Works in</span>
+          <span className="fx-row__value fx-row__value--text">{centerName(member.workCenter)}</span>
+          <Button
+            variant="quiet"
+            aria-label="Change work center"
             onClick={() => props.onChangeShift(member)}
           >
             Change

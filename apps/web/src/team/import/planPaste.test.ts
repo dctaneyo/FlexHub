@@ -103,3 +103,35 @@ describe('missingCenters', () => {
     ).toEqual(['A'])
   })
 })
+
+describe('someone who is on the day in a different work center', () => {
+  it('has their shift moved to where the grid says, not a second shift added', () => {
+    const on = [member('s1', 'p1', { workCenter: null })]
+    const [item] = planPaste([row('1001', { center: 'Inbound' })], people, on)
+    expect(item).toMatchObject({ status: 'update', memberId: 's1' })
+  })
+  it('moves the shift nearest in time when there is more than one', () => {
+    const on = [
+      member('early', 'p1', { workCenter: null, startMin: 300, endMin: 540 }),
+      member('late', 'p1', { workCenter: null, startMin: 840, endMin: 1080 }),
+    ]
+    const items = planPaste(
+      [row('1001', { center: 'Inbound', startMin: 870, endMin: 1080 })],
+      people,
+      on,
+    )
+    expect(items[0]?.memberId).toBe('late')
+  })
+  it('still adds a second shift for a second row when there is no other shift to move', () => {
+    const on = [member('s1', 'p1', { workCenter: null })]
+    const items = planPaste(
+      [row('1001', { center: 'Inbound', startMin: 300, endMin: 540 }), row('1001')],
+      people,
+      on,
+    )
+    expect(items.map((i) => [i.status, i.memberId])).toEqual([
+      ['new', null],
+      ['same', 's1'],
+    ])
+  })
+})

@@ -162,3 +162,68 @@ test('the SFS team is picked from Fulfillment only', async ({ page }) => {
     await expect(sheet.getByRole('checkbox', { name })).toHaveCount(0)
   await expect(sheet.getByRole('checkbox')).toHaveCount(3)
 })
+
+test('pasting again moves someone to the work center the grid now says, instead of adding a second shift', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2031, 9, 1, 9, 0) })
+  await page.goto('/team?day=2031-10-01')
+  const grid = (center: string) =>
+    center === 'Fulfillment'
+      ? 'Fulfillment2\nFulfillment\nFulfillment\nAaa, Kim (7401)6a-230p (8.00)\nBbb, Jo (7402)7a-330p (8.00)'
+      : 'Fulfillment1\nFulfillment\nFulfillment\nBbb, Jo (7402)7a-330p (8.00)\nGeneral Merchandise1\nGeneral Merchandise\nInbound\nAaa, Kim (7401)6a-230p (8.00)'
+  const paste = async (text: string) => {
+    await page.getByRole('button', { name: 'Import the grid' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Import the daily grid' })
+    await sheet.getByLabel('Daily grid').fill(text)
+    await sheet.getByRole('button', { name: 'Read the grid' }).click()
+    return page.getByRole('dialog', { name: 'Check the team' })
+  }
+  // The day starts with her in Fulfillment, however that happened.
+  let review = await paste(grid('Fulfillment'))
+  await review.getByRole('button', { name: /^Add 2 to/ }).click()
+  await expect(page.getByText(/^Added 2 to/)).toBeVisible()
+  // The grid now has her in Inbound.
+  review = await paste(grid('Inbound'))
+  await expect(review).toContainText('2 team members: 0 new, 1 changed, 1 already there.')
+  await review.getByRole('button', { name: /^Add 1 to/ }).click()
+  await expect(page.getByText(/^Added 1 to/)).toBeVisible()
+  const chips = page.getByRole('group', { name: 'Work center' })
+  await chips.getByRole('button', { name: /^All/ }).click()
+  // One Kim, in Inbound, and not in Fulfillment.
+  await expect(person(page, /^Kim/)).toHaveCount(1)
+  await expect(person(page, /^Kim/)).toContainText('Inbound')
+  await chips.getByRole('button', { name: /^Fulfillment/ }).click()
+  await expect(person(page, /^Kim/)).toHaveCount(0)
+  await expect(person(page, /^Jo/)).toBeVisible()
+})
+
+test('someone in the wrong work center is moved from their shift, without taking them off the day', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2031, 9, 2, 9, 0) })
+  await page.goto('/team?day=2031-10-02')
+  const review = await open(page)
+  await review.getByRole('button', { name: /^Add 11 to/ }).click()
+  await expect(page.getByText(/^Added 11 to/)).toBeVisible()
+  // Kim is in Fulfillment; she works in Inbound today. Her panel says where she is.
+  await person(page, /^Kim/).click()
+  const panel = page.getByRole('dialog', { name: 'Kim' })
+  await expect(panel.getByRole('group', { name: "Kim's day" })).toContainText('Works in')
+  await expect(panel.getByRole('group', { name: "Kim's day" })).toContainText('Fulfillment')
+  await panel.getByRole('button', { name: 'Change work center' }).click()
+  const shift = page.getByRole('dialog', { name: 'Shift for Kim' })
+  await shift.getByRole('button', { name: /^Works in today/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Works in today' })
+    .getByRole('option', { name: 'Inbound', exact: true })
+    .click()
+  await shift.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/^Kim now .*Now in Inbound/)).toBeVisible()
+  // Still on the day, now under Inbound and not Fulfillment.
+  const chips = page.getByRole('group', { name: 'Work center' })
+  await expect(chips.getByRole('button', { name: /^Inbound/ })).toBeVisible()
+  await expect(person(page, /^Kim/)).toHaveCount(0)
+  await chips.getByRole('button', { name: /^Inbound/ }).click()
+  await expect(person(page, /^Kim/)).toBeVisible()
+})

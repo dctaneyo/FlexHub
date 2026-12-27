@@ -27,8 +27,11 @@ export function planPaste(
 ): PastePlanItem[] {
   const byEmployee = new Map(people.filter((p) => p.employeeId).map((p) => [p.employeeId, p.id]))
   const taken = new Set<string>()
-  return rows.map((row) => {
-    const personId = byEmployee.get(row.employeeId) ?? null
+  const matches = new Map<PasteRow, Member>()
+  const known = (row: PasteRow) => byEmployee.get(row.employeeId) ?? null
+  // First each row finds the shift it is in the same work center.
+  for (const row of rows) {
+    const personId = known(row)
     const member = personId
       ? onDay.find(
           (m) =>
@@ -37,7 +40,27 @@ export function planPaste(
             topCenter(m.workCenter) === topCenter(row.center),
         )
       : undefined
-    if (member) taken.add(member.id)
+    if (member) {
+      taken.add(member.id)
+      matches.set(row, member)
+    }
+  }
+  // Then a row whose person is on the day in another work center is that shift moved, not a second
+  // shift: the grid is right about where they work today. The nearest start is the one it moves.
+  for (const row of rows) {
+    const personId = known(row)
+    if (!personId || matches.has(row)) continue
+    const member = onDay
+      .filter((m) => m.personId === personId && !taken.has(m.id))
+      .sort((a, b) => Math.abs(a.startMin - row.startMin) - Math.abs(b.startMin - row.startMin))[0]
+    if (member) {
+      taken.add(member.id)
+      matches.set(row, member)
+    }
+  }
+  return rows.map((row) => {
+    const personId = known(row)
+    const member = matches.get(row)
     const unchanged =
       member &&
       member.startMin === row.startMin &&
