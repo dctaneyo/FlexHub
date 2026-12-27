@@ -685,20 +685,24 @@ export function FloorScreen() {
             onDay={onDayIds}
             onClose={() => setAdding(false)}
             centers={settings.centers}
-            onAddNew={(name, center, chosen) => {
-              // Typing the name of someone already known adds that person, not a second copy.
-              const same = sameName(name, known, onDayIds)
+            onAddNew={(name, employeeId, center, chosen) => {
+              // Someone already known by this name, with no ID yet, is that person: they get the ID.
+              const same = sameName(
+                name,
+                known.filter((p) => !p.employeeId),
+                onDayIds,
+              )
               void quickAdd(
                 same
                   ? {
                       gridName: same.gridName,
                       preferredName: same.preferredName ?? '',
-                      employeeId: same.employeeId ?? '',
+                      employeeId,
                       personId: same.id,
                       center: chosen ? center : toStored(same.homeCenter),
                       homeCenter: toStored(same.homeCenter),
                     }
-                  : { gridName: name, center },
+                  : { gridName: name, employeeId, center },
               )
             }}
             onAddKnown={(p, center) =>

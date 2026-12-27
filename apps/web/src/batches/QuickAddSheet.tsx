@@ -15,45 +15,63 @@ import {
 } from '../team/centers'
 import { type Suggestable, suggestions } from './quickAdd'
 
-/** Add someone to the day with just a name. Everything else can be changed later on Team. */
+/** Add someone to the day with their name and ID. Everything else can be changed later on Team. */
 export function QuickAddSheet<T extends Suggestable>(props: {
   people: readonly T[]
   onDay: ReadonlySet<string>
   /** The work centers to choose from. */
   centers: readonly string[]
   /** `center` is where they work today, with Fulfillment as null. */
-  onAddNew: (name: string, center: Center, chosen: boolean) => void
+  onAddNew: (name: string, employeeId: string, center: Center, chosen: boolean) => void
   onAddKnown: (person: T, center: Center) => void
   onClose: () => void
 }) {
   const [name, setName] = useState('')
+  const [id, setId] = useState('')
   // Untouched, someone new starts where the last new person did, and someone known where they
   // usually work. Once a center is chosen here it applies to whoever is added.
   const [last] = useState(readLastCenter)
   const [picked, setPicked] = useState<Center | undefined>(undefined)
   const shown = picked === undefined ? last : picked
-  const addNew = (who: string) => {
+  const trimmed = name.trim()
+  const typedId = id.trim()
+  const validId = /^\d{4}$/.test(typedId)
+  // The ID of someone known is choosing them, and says so, so they are never added twice.
+  const known = validId ? props.people.find((p) => p.employeeId === typedId) : undefined
+  const there = known !== undefined && props.onDay.has(known.id)
+  const idError =
+    typedId !== '' && !validId
+      ? 'The ID is 4 digits.'
+      : there
+        ? `${known?.gridName} is already on today's team.`
+        : undefined
+  const ready = validId && !there && (known !== undefined || trimmed !== '')
+  const addNew = () => {
+    if (!ready) return
+    if (known) {
+      props.onAddKnown(known, toStored(picked === undefined ? known.homeCenter : picked))
+      return
+    }
     const center = toStored(shown)
     writeLastCenter(center)
-    props.onAddNew(who, center, picked !== undefined)
+    props.onAddNew(trimmed, typedId, center, picked !== undefined)
   }
   const matches = suggestions(name, props.people, props.onDay)
-  const trimmed = name.trim()
   return (
     <Sheet
       open
       title="Add team member"
       onClose={props.onClose}
       footer={
-        <Button variant="primary" disabled={trimmed === ''} onClick={() => addNew(trimmed)}>
-          {trimmed === '' ? 'Add' : `Add ${trimmed}`}
+        <Button variant="primary" disabled={!ready} onClick={addNew}>
+          {known ? `Add ${known.gridName}` : trimmed === '' ? 'Add' : `Add ${trimmed}`}
         </Button>
       }
     >
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          if (trimmed !== '') addNew(trimmed)
+          addNew()
         }}
       >
         <Stack gap="3">
@@ -64,7 +82,23 @@ export function QuickAddSheet<T extends Suggestable>(props: {
             autoFocus
             autoComplete="off"
             autoCapitalize="words"
+            enterKeyHint="next"
+          />
+          <TextField
+            label="Employee ID"
+            value={id}
+            onChange={setId}
+            type="tel"
+            inputMode="numeric"
+            maxLength={4}
+            autoComplete="off"
             enterKeyHint="done"
+            error={idError}
+            hint={
+              known && !there
+                ? `That is ${known.gridName}, added before.`
+                : 'The 4 digits on the grid. It keeps one person from being added twice.'
+            }
           />
           <Picker
             label="Work center"

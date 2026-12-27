@@ -110,9 +110,14 @@ describe('validateMember', () => {
     arrivedMin: null,
     leftMin: null,
   }
-  it('accepts a complete form, with or without an ID', () => {
-    expect(validateMember(form, [])).toEqual({})
+  it('accepts a complete form, which has an ID', () => {
     expect(validateMember({ ...form, employeeId: '1234' }, [])).toEqual({})
+  })
+  it('asks for the ID, so nobody is added twice', () => {
+    expect(validateMember(form, []).employeeId).toBe('Enter their 4-digit ID.')
+    expect(validateMember({ ...form, employeeId: '  ' }, []).employeeId).toBe(
+      'Enter their 4-digit ID.',
+    )
   })
   it('names each problem', () => {
     const errors = validateMember(

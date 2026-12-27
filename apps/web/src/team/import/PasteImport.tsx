@@ -12,6 +12,7 @@ import { TextArea } from '../../design/TextArea'
 import { formatTime } from '../../design/time'
 import { isOwned, OWNED_CENTER } from '../centers'
 import type { Member } from '../roster'
+import { rememberImport } from './history'
 import type { KnownPerson } from './plan'
 import { type PastePlanItem, planPaste } from './planPaste'
 
@@ -114,7 +115,10 @@ export function PasteImport(props: {
           <Button
             variant="primary"
             disabled={chosen.length === 0}
-            onClick={() => props.onApply(chosen)}
+            onClick={() => {
+              rememberImport({ date: props.date, people: chosen.length, text })
+              props.onApply(chosen)
+            }}
           >
             {chosen.length === 0
               ? 'Nothing to add'

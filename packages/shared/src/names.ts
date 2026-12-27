@@ -31,7 +31,8 @@ const key = (text: string) => text.toLocaleLowerCase()
 /**
  * The name shown for a team member: the preferred name, else the first name. When two people on
  * the same day would show the same name, each gets the first letter of the last name ("Jay D."),
- * then more letters if that is still the same, then the employee ID as the last resort.
+ * then more letters if that is still the same, then the employee ID as the last resort, or "(no ID)"
+ * for someone who has none.
  * `roster` is everyone on the day, team leads included.
  */
 export function displayName(person: NamedPerson, roster: readonly NamedPerson[]): string {
@@ -49,8 +50,9 @@ export function displayName(person: NamedPerson, roster: readonly NamedPerson[])
       return label(base, last(person), length)
     }
   }
-  const tail = clean(person.employeeId) || person.id.slice(-4)
-  return `${label(base, last(person), longest)} #${tail}`
+  // The ID tells them apart. Someone with no ID says so, rather than showing a code of ours.
+  const id = clean(person.employeeId)
+  return `${label(base, last(person), longest)} ${id ? `#${id}` : '(no ID)'}`
 }
 
 function label(base: string, last: string, length: number): string {

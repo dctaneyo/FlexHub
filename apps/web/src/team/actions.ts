@@ -261,3 +261,31 @@ export async function applyPaste(
   for (let i = 0; i < todo.length; i += 20)
     await Promise.all(todo.slice(i, i + 20).map(({ item, first }) => write(item, first)))
 }
+/**
+ * Joins two profiles of one person into the second: their days and notes move over, and the first
+ * profile is removed. A nickname the second does not have is kept. Returns how many days they are
+ * now on twice, since both profiles had a shift that day; those are left for you to remove, so no
+ * batch or schedule is lost with them.
+ */
+export async function mergePeople(fromId: string, toId: string): Promise<{ twice: number }> {
+  const engine = await openEngine()
+  if (!engine) throw new Error('This browser cannot store data on the device.')
+  if (fromId === toId) return { twice: 0 }
+  const shifts = await engine.rows('dayTms')
+  const target = new Set(
+    shifts.filter((r) => r.fields.personId === toId).map((r) => r.fields.dayId),
+  )
+  let twice = 0
+  for (const row of shifts.filter((r) => r.fields.personId === fromId)) {
+    if (target.has(row.fields.dayId)) twice++
+    await engine.update('dayTms', row.id, { personId: toId })
+  }
+  for (const note of await engine.rows('notes'))
+    if (note.fields.personId === fromId) await engine.update('notes', note.id, { personId: toId })
+  const from = await engine.row('people', fromId)
+  const to = await engine.row('people', toId)
+  if (from?.fields.preferredName && !to?.fields.preferredName)
+    await engine.update('people', toId, { preferredName: from.fields.preferredName })
+  await engine.remove('people', fromId)
+  return { twice }
+}

@@ -1,6 +1,7 @@
 import type { NamedPerson } from '@flexhub/shared'
 import { useState } from 'react'
 import { Button } from '../design/Button'
+import { ConfirmDialog } from '../design/ConfirmDialog'
 import { Picker } from '../design/Picker'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
@@ -28,12 +29,17 @@ export function PersonSheet(props: {
   initial: PersonForm
   /** Everyone else known, so an ID that is already someone's is caught here. */
   others: readonly NamedPerson[]
+  /** Joins this profile into another one, when the ID typed is theirs. */
+  onMerge?: (into: NamedPerson) => void
   onSave: (form: PersonForm) => void
   onClose: () => void
 }) {
   const { settings } = useSettings()
   const [form, setForm] = useState(props.initial)
   const [errors, setErrors] = useState<Pick<MemberErrors, 'gridName' | 'employeeId'>>({})
+  const [merging, setMerging] = useState(false)
+  // The same person twice: the ID typed is on another profile.
+  const twin = props.others.find((p) => p.employeeId && p.employeeId === form.employeeId.trim())
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) =>
     setForm((c) => ({ ...c, [key]: value }))
   const save = () => {
@@ -80,6 +86,9 @@ export function PersonSheet(props: {
           maxLength={4}
           autoComplete="off"
         />
+        {twin && props.onMerge ? (
+          <Button onClick={() => setMerging(true)}>Merge with {twin.gridName}</Button>
+        ) : null}
         <Picker
           label="Usually works in"
           options={centerOptions(settings.centers, [form.homeCenter])}
@@ -98,6 +107,18 @@ export function PersonSheet(props: {
           These apply on every day, not just today.
         </Text>
       </Stack>
+      <ConfirmDialog
+        open={merging}
+        title={`Merge into ${twin?.gridName ?? ''}?`}
+        message="Their days and notes move over, and this profile is removed. Use this when one person was added twice. It cannot be undone."
+        confirmLabel="Merge"
+        destructive
+        onConfirm={() => {
+          setMerging(false)
+          if (twin) props.onMerge?.(twin)
+        }}
+        onCancel={() => setMerging(false)}
+      />
     </Sheet>
   )
 }

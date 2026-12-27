@@ -184,6 +184,7 @@ test('on a wide screen, people from another work center have a column on Team an
   await expect(page.getByRole('group', { name: 'Work center' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Add TM' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Ito, Mel')
+  await page.getByLabel('Employee ID', { exact: true }).fill('7778')
   await page.getByRole('button', { name: /^Works in today/ }).click()
   await page
     .getByRole('dialog', { name: 'Works in today' })

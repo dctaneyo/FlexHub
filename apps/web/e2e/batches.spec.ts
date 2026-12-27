@@ -152,13 +152,16 @@ test('today, shows who is on shift now, keeps the rest one tap away, and adds a 
   // Support from another work center, or a pickup shift, is added on the spot, starting now.
   await page.getByRole('button', { name: 'Floor options' }).click()
   await page.getByRole('menuitem', { name: 'Add TM' }).click()
-  // A name is all it asks for.
+  // A name and an ID are all it asks for.
   const sheet = page.getByRole('dialog', { name: 'Add team member' })
-  await expect(sheet.getByRole('textbox')).toHaveCount(1)
+  await expect(sheet.getByRole('textbox')).toHaveCount(2)
   await expect(sheet.getByRole('button', { name: 'Starts' })).toHaveCount(0)
   await expect(sheet.getByRole('switch')).toHaveCount(0)
   await expect(sheet.getByRole('button', { name: 'Add', exact: true })).toBeDisabled()
   await sheet.getByLabel('Name').fill('Pickup, Jo')
+  // Without the ID there is nothing to add: it is how one person is never added twice.
+  await expect(sheet.getByRole('button', { name: 'Add Pickup, Jo' })).toBeDisabled()
+  await sheet.getByLabel('Employee ID').fill('7780')
   await sheet.getByRole('button', { name: 'Add Pickup, Jo' }).click()
   await expect(page.getByText('Added Pickup, Jo to the day')).toBeVisible()
   // Their shift starts now, and they can be timed straight away.
@@ -329,7 +332,7 @@ test('adding by name offers people you have added before, and keeps their record
   await expect(page.getByRole('button').filter({ hasText: /^Mo/ })).toHaveCount(1)
 })
 
-test('typing the name of someone known adds them, not a second copy', async ({ page }) => {
+test('typing the ID of someone known adds them, not a second copy', async ({ page }) => {
   const today = '2031-05-22'
   await page.clock.install({ time: new Date(2031, 4, 22, 9, 0, 0) })
   const jpeg = await page.evaluate(() => {
@@ -360,13 +363,14 @@ test('typing the name of someone known adds them, not a second copy', async ({ p
     await page.getByRole('button', { name: /^Add 1 to / }).click()
     await expect(page.getByRole('button').filter({ hasText: /^(Ren|Lani)/ })).toBeVisible()
   }
-  // Ren is on the first day. On the second, type Ren's grid name exactly.
+  // Ren is on the first day. On the second, type Ren's ID.
   await page.getByRole('link', { name: 'Floor' }).click()
   await page.getByRole('button', { name: 'Floor options' }).click()
   await page.getByRole('menuitem', { name: 'Add TM' }).click()
-  await page.getByRole('dialog', { name: 'Add team member' }).getByLabel('Name').fill('alva, ren')
-  await page.getByRole('button', { name: 'Add alva, ren' }).click()
-  // Added under the name already on record (Alva, Ren), not as a second "alva, ren".
+  await page.getByRole('dialog', { name: 'Add team member' }).getByLabel('Employee ID').fill('9403')
+  await expect(page.getByText('That is Alva, Ren, added before.')).toBeVisible()
+  await page.getByRole('button', { name: 'Add Alva, Ren' }).click()
+  // Added as the person already on record (Alva, Ren), not as a second one.
   await expect(page.getByText('Added Alva, Ren to the day')).toBeVisible()
 })
 

@@ -14,9 +14,13 @@ const pick = async (page: Page, label: string, option: string) => {
     .getByRole('option', { name: option, exact: true })
     .click()
 }
+/** A 4-digit ID for a made-up person, the same every time for the same name. */
+const idFor = (name: string) =>
+  String(1000 + [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 8999, 7))
 const addMember = async (page: Page, name: string, center?: string) => {
   await page.getByRole('button', { name: 'Add TM' }).click()
   await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByLabel('Employee ID', { exact: true }).fill(idFor(name))
   if (center) await pick(page, 'Works in today', center)
   await page.getByRole('button', { name: 'Starts' }).click()
   await page.getByRole('button', { name: 'Set time' }).click()
@@ -83,6 +87,7 @@ test('the Floor add sheet has a work center that starts on the last one used', a
   const sheet = page.getByRole('dialog', { name: 'Add team member' })
   await expect(sheet.getByRole('button', { name: /^Work center/ })).toContainText('Fulfillment')
   await sheet.getByLabel('Name').fill('Ito, Mel')
+  await sheet.getByLabel('Employee ID').fill('7777')
   await pick(page, 'Work center', 'Market')
   await sheet.getByRole('button', { name: 'Add Ito, Mel' }).click()
   await expect(page.getByText('Added Ito, Mel to the day')).toBeVisible()

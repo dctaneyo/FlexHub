@@ -63,6 +63,12 @@ describe('displayName', () => {
     expect(displayName(y, [x, y])).toBe('Sam Lee #5678')
   })
 
+  it('says "no ID" for someone without one, instead of a code of ours', () => {
+    const withId = p('Kah, Georgine', undefined, '3006')
+    const without = p('Kah, Georgine')
+    expect(displayName(withId, [withId, without])).toBe('Georgine Kah #3006')
+    expect(displayName(without, [withId, without])).toBe('Georgine Kah (no ID)')
+  })
   it('does not change when the same person appears in the roster', () => {
     const a = p('Doe, Jane')
     expect(displayName(a, [a, a])).toBe('Jane')

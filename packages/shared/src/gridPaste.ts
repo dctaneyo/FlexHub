@@ -180,23 +180,60 @@ const PERSON =
   /^(.+?)\s*\((\d{4})\)\s*(\*)?\s*([A-Za-z]*)\s*(\d{1,4})\s*([ap])\s*-\s*(\d{1,4})\s*([ap])\b/i
 /** A department header is a name with its count glued on: "Fulfillment56". */
 const DEPARTMENT = /^(.*[^\d\s])\s*(\d+)$/
-const NAME_AND_ID = /\(\d{4}\)\s*\*?\s*$/
+/** A person's name and ID, with the badges after it if there are any, and no shift yet. */
+const NAME_AND_ID = /\(\d{4}\)\s*\*?\s*[A-Za-z]*\s*$/
 const SHIFT_START = /^[A-Za-z]*\s*\d{1,4}\s*[ap]\s*-/i
+const BADGES_ONLY = /^[A-Za-z]{1,14}$/
+/** The hours on a line of their own, "(8.00)". */
+const HOURS_ONLY = /^\(\d+(\.\d+)?\)$/
+const COUNT_ONLY = /^\d{1,3}$/
+const HAS_ID = /\(\d{4}\)/
 /**
- * Copying from a page can put a person's name and their shift on separate lines, when the page has
- * them in separate boxes. A line that ends at the ID, followed by one that starts like a shift, is
- * one person.
+ * Copying from a page does not always give the lines the same way. A department's count can come
+ * on a line of its own ("AP", then "2"), and a person's name, badges and shift can each come on a
+ * line of their own. This puts them back the way the grid reads: "AP2", and a person on one line.
  */
 function joinCells(lines: readonly string[]): string[] {
   const out: string[] = []
   for (const line of lines) {
     const last = out[out.length - 1]
-    if (last !== undefined && NAME_AND_ID.test(last) && SHIFT_START.test(line))
+    if (HOURS_ONLY.test(line)) continue
+    if (
+      COUNT_ONLY.test(line) &&
+      last !== undefined &&
+      !HAS_ID.test(last) &&
+      !/\d$/.test(last) &&
+      !/\(\d+\.\d\d\)\s*$/.test(last)
+    ) {
+      out[out.length - 1] = `${last}${line}`
+      continue
+    }
+    if (
+      last !== undefined &&
+      NAME_AND_ID.test(last) &&
+      (SHIFT_START.test(line) || BADGES_ONLY.test(line))
+    ) {
       out[out.length - 1] = `${last} ${line}`
-    else out.push(line)
+      continue
+    }
+    out.push(line)
   }
   return out
 }
+/** The departments the grid names, for when the counts that mark them are not in the paste. */
+const DEPARTMENTS = new Set([
+  'ap',
+  'asset protection',
+  'food and beverage',
+  'food service',
+  'fulfillment',
+  'general merchandise',
+  'property management',
+  'service and engagement',
+  'specialty sales',
+  'store leadership',
+  'support',
+])
 export function parseGridPaste(text: string): PasteResult {
   const rows: PasteRow[] = []
   const notes: string[] = []
@@ -209,7 +246,9 @@ export function parseGridPaste(text: string): PasteResult {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l !== '')
-  for (const line of joinCells(lines)) {
+  const joined = joinCells(lines)
+  const counted = joined.some((l) => !PERSON.test(l) && !/\)\s*$/.test(l) && DEPARTMENT.test(l))
+  for (const line of joined) {
     const match = PERSON.exec(line)
     if (match) {
       if (skipping) continue
@@ -266,6 +305,13 @@ export function parseGridPaste(text: string): PasteResult {
       header = department
       skipping = norm(department) === 'training'
       counts.push({ department, expected: Number(dept[2]), read: 0 })
+      continue
+    }
+    // With no counts in the paste, a department is told by its name.
+    if (!counted && DEPARTMENTS.has(norm(line)) && norm(line) !== norm(department ?? '')) {
+      department = line
+      header = line
+      skipping = false
       continue
     }
     // Training is not team members: nothing under it is read.

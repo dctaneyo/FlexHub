@@ -35,9 +35,14 @@ async function secondDevice(browser: Browser) {
   return { context, page }
 }
 
+/** A 4-digit ID for a made-up person, the same every time for the same name. */
+const idFor = (name: string) =>
+  String(1000 + [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 8999, 7))
+
 async function addMember(page: Page, name: string, goesBy?: string) {
   await page.getByRole('button', { name: 'Add TM' }).click()
   await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByLabel('Employee ID', { exact: true }).fill(idFor(name))
   await page.getByRole('button', { name: 'Starts' }).click()
   await page.getByRole('button', { name: 'Set time' }).click()
   await page.getByRole('button', { name: 'Add to day' }).click()
@@ -85,6 +90,7 @@ test('checks the form before saving', async ({ page }) => {
   await page.getByRole('button', { name: 'Add TM' }).click()
   await page.getByRole('button', { name: 'Add to day' }).click()
   await expect(page.getByText('Enter a name.')).toBeVisible()
+  await expect(page.getByText('Enter their 4-digit ID.')).toBeVisible()
   await expect(page.getByText('Choose a start time.')).toBeVisible()
   expect(await scan(page)).toEqual([])
 })
@@ -160,4 +166,47 @@ test('works offline, says what is waiting, and sends it when the connection retu
   await expect(page.locator('.fx-sync')).toContainText('Synced')
   await expect(row(other.page, 'Pat')).toBeVisible()
   await other.context.close()
+})
+
+test('the same ID cannot be added twice: typing it brings up who it is, and says they are already here', async ({
+  page,
+}) => {
+  await page.goto('/team')
+  await addMember(page, 'Lopez, Ana')
+  await page.getByRole('button', { name: 'Add TM' }).click()
+  await page.getByLabel('Employee ID', { exact: true }).fill(idFor('Lopez, Ana'))
+  // The ID is who they are: the name comes with it.
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Lopez, Ana')
+  await page.getByRole('button', { name: 'Starts' }).click()
+  await page.getByRole('button', { name: 'Set time' }).click()
+  await page.getByRole('button', { name: 'Add to day' }).click()
+  await expect(page.getByText('Lopez, Ana is already on this day.')).toBeVisible()
+})
+
+test('one person on two profiles is merged by giving them the same ID', async ({ page }) => {
+  await page.goto('/team')
+  // Two profiles with one name, as happens when someone is added by hand and then imported.
+  const add = async (id: string) => {
+    await page.getByRole('button', { name: 'Add TM' }).click()
+    await page.getByLabel('Name', { exact: true }).fill('Kah, Georgine')
+    await page.getByLabel('Employee ID', { exact: true }).fill(id)
+    await page.getByRole('button', { name: 'Starts' }).click()
+    await page.getByRole('button', { name: 'Set time' }).click()
+    await page.getByRole('button', { name: 'Add to day' }).click()
+  }
+  await add('3006')
+  await add('6376')
+  // Told apart by their IDs, never by a code of ours.
+  await expect(row(page, /Georgine Kah #3006/)).toBeVisible()
+  await expect(row(page, /Georgine Kah #6376/)).toBeVisible()
+  await row(page, /#6376/).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit person' }).click()
+  const sheet = page.getByRole('dialog', { name: /^Edit/ })
+  await sheet.getByLabel('Employee ID (optional)').fill('3006')
+  await sheet.getByRole('button', { name: 'Merge with Kah, Georgine' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Merge' }).click()
+  await expect(page.getByText(/is merged into Kah, Georgine/)).toBeVisible()
+  // One person now, on the day twice, with no mark to tell her from herself.
+  await expect(row(page, /^Georgine/)).toHaveCount(2)
+  await expect(row(page, /#\d+/)).toHaveCount(0)
 })

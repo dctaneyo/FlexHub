@@ -27,6 +27,7 @@ import { useClock } from '../useClock'
 import {
   applyImport,
   applyPaste,
+  mergePeople,
   removeMember,
   restoreMember,
   saveMember,
@@ -38,6 +39,7 @@ import { CenterChips } from './CenterChips'
 import { centerName, centersOnDay, inCenter, isOwned, OWNED_CENTER, toStored } from './centers'
 import { clearDay, type DayClear, describeClear, inspectDay, restoreDay } from './clearDay'
 import { importAvailable } from './import/api'
+import { ImportHistory } from './import/ImportHistory'
 import { ImportSheet } from './import/ImportSheet'
 import { missingCenters } from './import/planPaste'
 import { MemberSheet } from './MemberSheet'
@@ -72,6 +74,7 @@ export function TeamScreen() {
   const [importing, setImporting] = useState(false)
   const [picking, setPicking] = useState(false)
   const [printing, setPrinting] = useState(false)
+  const [history, setHistory] = useState(false)
   const [clearing, setClearing] = useState<DayClear | null>(null)
   const [alsoPeople, setAlsoPeople] = useState(true)
   const [canImport, setCanImport] = useState<boolean | null>(null)
@@ -283,7 +286,10 @@ export function TeamScreen() {
                 <Button onClick={() => setPicking(true)}>SFS team</Button>
                 <Menu
                   label="More for the team"
-                  items={[{ label: 'Print the grid', onSelect: () => setPrinting(true) }]}
+                  items={[
+                    { label: 'Print the grid', onSelect: () => setPrinting(true) },
+                    { label: 'Import history', onSelect: () => setHistory(true) },
+                  ]}
                 />
               </div>
               <Text as="h2" variant="title3" className="fx-team__count">
@@ -461,6 +467,7 @@ export function TeamScreen() {
         />
       ) : null}
 
+      {history ? <ImportHistory onClose={() => setHistory(false)} /> : null}
       {printing ? (
         <PrintSheet
           date={date}
@@ -487,7 +494,14 @@ export function TeamScreen() {
           onSave={(form, personId) => {
             setAdding(false)
             // Typing the name of someone known adds that person, not a second copy of them.
-            const same = personId ? undefined : sameName(form.gridName, known, onDay)
+            // Someone already known with this name but no ID is that person: the ID is added to them.
+            const same = personId
+              ? undefined
+              : sameName(
+                  form.gridName,
+                  known.filter((p) => !p.employeeId),
+                  onDay,
+                )
             void saveMember({
               date,
               form: same ? { ...form, homeCenter: toStored(same.homeCenter) } : form,
@@ -517,6 +531,19 @@ export function TeamScreen() {
             fulfillmentTrained: personEdit.trained === true,
           }}
           others={known.filter((p) => p.id !== personEdit.personId)}
+          onMerge={(into) => {
+            const was = personEdit
+            setPersonEdit(null)
+            void mergePeople(was.personId, into.id).then(({ twice }) =>
+              toast({
+                message:
+                  twice > 0
+                    ? `${was.name} is merged into ${into.gridName}, and is on ${twice === 1 ? 'a day' : `${twice} days`} twice. Remove the extra shift.`
+                    : `${was.name} is merged into ${into.gridName}`,
+                duration: 8000,
+              }),
+            )
+          }}
           onClose={() => setPersonEdit(null)}
           onSave={(form) => {
             const was = personEdit

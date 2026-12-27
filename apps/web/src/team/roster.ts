@@ -190,9 +190,11 @@ export function validateHours(h: {
 export function validateMember(form: MemberForm, others: readonly NamedPerson[]): MemberErrors {
   const errors: MemberErrors = {}
   if (form.gridName.trim() === '') errors.gridName = 'Enter a name.'
+  // Adding someone by hand needs their ID, so they are never added twice.
   const id = form.employeeId.trim()
-  if (id !== '' && !/^\d{4}$/.test(id)) errors.employeeId = 'The ID is 4 digits.'
-  else if (id !== '' && others.some((p) => p.employeeId === id))
+  if (id === '') errors.employeeId = 'Enter their 4-digit ID.'
+  else if (!/^\d{4}$/.test(id)) errors.employeeId = 'The ID is 4 digits.'
+  else if (others.some((p) => p.employeeId === id))
     errors.employeeId = 'Someone else already has that ID.'
   if (form.startMin === null) errors.startMin = 'Choose a start time.'
   if (form.endMin === null) errors.endMin = 'Choose an end time.'

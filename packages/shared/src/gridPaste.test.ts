@@ -320,3 +320,42 @@ describe('mergeSplits', () => {
     expect(gap).toHaveLength(2)
   })
 })
+
+describe('the grid as it comes when copied straight from the page', () => {
+  const rowsOf = (text: string) =>
+    parseGridPaste(text).rows.map((r) => [r.employeeId, r.center, r.startMin, r.endMin, r.badges])
+  const expected = rowsOf(GRID)
+  // The same grid with each department's count on a line of its own.
+  const separateCounts = GRID.replace(/^([A-Za-z &-]+?)(\d+)$/gm, '$1\n$2')
+  it('reads a count that is on its own line, like one glued to the name', () => {
+    expect(separateCounts).not.toBe(GRID)
+    expect(rowsOf(separateCounts)).toEqual(expected)
+    const result = parseGridPaste(separateCounts)
+    expect(result.notes).toEqual([])
+    expect(result.counts.find((c) => c.department === 'Fulfillment')).toEqual({
+      department: 'Fulfillment',
+      expected: 5,
+      read: 5,
+    })
+  })
+  it('reads counts that are separated by a space or a tab', () => {
+    expect(rowsOf(GRID.replace(/^([A-Za-z &-]+?)(\d+)$/gm, '$1 $2'))).toEqual(expected)
+    expect(rowsOf(GRID.replace(/^([A-Za-z &-]+?)(\d+)$/gm, '$1\t$2'))).toEqual(expected)
+  })
+  it('reads a paste with no counts at all, telling the departments by name', () => {
+    const none = GRID.replace(/^([A-Za-z &-]+?)(\d+)$/gm, '$1')
+    expect(rowsOf(none)).toEqual(expected)
+  })
+  it('reads names, badges, shifts and hours that each come on a line of their own', () => {
+    const cells = separateCounts.replace(
+      /^(.+? \(\d{4}\))( \*)?([A-Za-z]*)(\d{1,4}[ap]-\d{1,4}[ap]) (\(\d+\.\d\d\))$/gm,
+      (_m, who, star, badge, shift, hours) =>
+        [`${who}${star ?? ''}`, badge, shift, hours].filter(Boolean).join('\n'),
+    )
+    expect(cells.split('\n').length).toBeGreaterThan(separateCounts.split('\n').length)
+    expect(rowsOf(cells)).toEqual(expected)
+  })
+  it('reads the paste with blank lines between everything', () => {
+    expect(rowsOf(separateCounts.split('\n').join('\n\n'))).toEqual(expected)
+  })
+})

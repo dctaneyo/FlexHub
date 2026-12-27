@@ -82,13 +82,46 @@ export function MemberSheet({ people, onDay, onSave, onClose, initialStart }: Me
       homeCenter: toStored(person.homeCenter),
     }))
   }
+  // Typing the ID of someone known is choosing them: their name and where they work come with it.
+  const changeId = (value: string) => {
+    const id = value.trim()
+    const same = /^\d{4}$/.test(id) ? people.find((p) => p.employeeId === id) : undefined
+    if (same && same.id !== personId) {
+      setPersonId(same.id)
+      setForm((c) => ({
+        ...c,
+        employeeId: id,
+        gridName: same.gridName,
+        preferredName: same.preferredName ?? '',
+        workCenter: toStored(same.homeCenter),
+        homeCenter: toStored(same.homeCenter),
+      }))
+      return
+    }
+    set('employeeId', value)
+  }
   const save = () => {
+    const id = form.employeeId.trim()
+    // An ID that is already on record is that person, whether or not the list had caught up when it
+    // was typed: they are added as themselves, with the name on record.
+    const known = personId ? undefined : people.find((p) => p.employeeId === id)
+    const pid = personId ?? known?.id
+    const entered: MemberForm = known
+      ? {
+          ...form,
+          gridName: known.gridName,
+          preferredName: known.preferredName ?? '',
+          homeCenter: toStored(known.homeCenter),
+        }
+      : form
     const found = validateMember(
-      form,
-      people.filter((p) => p.id !== personId),
+      entered,
+      people.filter((p) => p.id !== pid),
     )
+    const there = people.find((p) => p.employeeId === id && onDay.has(p.id))
+    if (there && !found.employeeId) found.employeeId = `${there.gridName} is already on this day.`
     setErrors(found)
-    if (Object.keys(found).length === 0) onSave(form, personId)
+    if (Object.keys(found).length === 0) onSave(entered, pid)
   }
   return (
     <Sheet
@@ -109,7 +142,7 @@ export function MemberSheet({ people, onDay, onSave, onClose, initialStart }: Me
             value={personId ?? null}
             onChange={pickPerson}
             placeholder="Search by name or ID"
-            hint="Fills in the name and where they usually work."
+            hint="Fills in their name, ID and where they usually work."
           />
         ) : null}
         <TextField
@@ -120,6 +153,17 @@ export function MemberSheet({ people, onDay, onSave, onClose, initialStart }: Me
           hint="As on the grid, like Doe, Jane"
           autoComplete="off"
           autoCapitalize="words"
+        />
+        <TextField
+          label="Employee ID"
+          value={form.employeeId}
+          onChange={changeId}
+          error={errors.employeeId}
+          hint="The 4 digits on the grid. It keeps one person from being added twice."
+          type="tel"
+          inputMode="numeric"
+          maxLength={4}
+          autoComplete="off"
         />
         <Picker
           label="Works in today"

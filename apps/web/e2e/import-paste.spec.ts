@@ -227,3 +227,42 @@ test('someone in the wrong work center is moved from their shift, without taking
   await chips.getByRole('button', { name: /^Inbound/ }).click()
   await expect(person(page, /^Kim/)).toBeVisible()
 })
+
+test('the grid as it comes straight from the page, with each count on its own line, reads the same', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2031, 9, 3, 9, 0) })
+  await page.goto('/team?day=2031-10-03')
+  const apart = GRID.replace(/^([A-Za-z &-]+?)(\d+)$/gm, '$1\n$2')
+  await page.getByRole('button', { name: 'Import the grid' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Import the daily grid' })
+  await sheet.getByLabel('Daily grid').fill(apart)
+  await sheet.getByRole('button', { name: 'Read the grid' }).click()
+  const review = page.getByRole('dialog', { name: 'Check the team' })
+  await expect(review).toContainText('11 team members: 11 new, 0 changed, 0 already there.')
+  await expect(review.getByRole('listitem', { name: 'Fulfillment', exact: true })).toContainText(
+    '4 people',
+  )
+  await expect(review.getByRole('listitem', { name: 'Market' })).toContainText('2 people')
+  await expect(review.getByRole('note')).toHaveCount(0)
+})
+
+test('what was pasted, and how it was read, can be looked at again', async ({ page }) => {
+  await page.clock.install({ time: new Date(2031, 9, 4, 9, 0) })
+  await page.goto('/team?day=2031-10-04')
+  const review = await open(page)
+  await review.getByRole('button', { name: /^Add 11 to/ }).click()
+  await expect(page.getByText(/^Added 11 to/)).toBeVisible()
+  await page.getByRole('button', { name: 'More for the team' }).click()
+  await page.getByRole('menuitem', { name: 'Import history' }).click()
+  const history = page.getByRole('dialog', { name: 'Import history' })
+  await history
+    .getByRole('button', { name: /11 added/ })
+    .first()
+    .click()
+  const detail = page.getByRole('dialog', { name: /^Pasted/ })
+  await expect(detail.getByLabel('What was pasted')).toHaveValue(/Aaa, Pat \(7001\)/)
+  await expect(detail).toContainText('Every department')
+  await expect(detail).toContainText('Fulfillment (4)')
+  await expect(detail).toContainText('Fulfillment: the grid says 4, 4 read')
+})

@@ -416,6 +416,7 @@ test('warnings name who and when, rebuild or ignore sit beside them, and the vie
   await page.getByRole('menuitem', { name: 'Add TM' }).click()
   const sheet = page.getByRole('dialog', { name: 'Add team member' })
   await sheet.getByLabel('Name').fill('Pickup, Jo')
+  await sheet.getByLabel('Employee ID').fill('7779')
   await sheet.getByRole('button', { name: 'Add Pickup, Jo' }).click()
   await expect(page.getByText('Added Pickup, Jo to the day')).toBeVisible()
   await page.getByRole('link', { name: /^Schedule/ }).click()
