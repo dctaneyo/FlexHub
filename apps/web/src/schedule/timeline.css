@@ -59,12 +59,16 @@
     padding: 0;
     list-style: none;
   }
+  /* Clean: only a faint line between people, and nothing across the hours. */
   .fx-timeline__row {
     display: grid;
     grid-template-columns: var(--who-w) minmax(0, 1fr) var(--space-4);
     align-items: stretch;
     min-height: var(--target-min);
-    border-bottom: var(--hairline) solid var(--rule);
+    border-bottom: var(--hairline) solid var(--row-line);
+  }
+  .fx-timeline__rows .fx-timeline__row:last-child {
+    border-bottom: 0;
   }
   /* The hours stay at the top while the people scroll under them, and the names stay at the left
      while the hours scroll past them. */
@@ -73,7 +77,7 @@
     top: 0;
     z-index: 6;
     min-height: 2.75rem;
-    border-bottom: var(--hairline) solid var(--rule);
+    border-bottom: 0;
     background: var(--sheet);
   }
   .fx-timeline__who {
@@ -105,31 +109,12 @@
     font-stretch: var(--stretch-label);
     transform: translateX(-50%);
   }
-  /* Behind each row: a line at every hour, and a much fainter one at the quarters. */
-  .fx-timeline__rows .fx-timeline__track {
-    border-right: var(--hairline) solid var(--rule);
-    background-image:
-      repeating-linear-gradient(
-        to right,
-        var(--rule) 0,
-        var(--rule) 1px,
-        transparent 1px,
-        transparent calc(100% / var(--hours))
-      ),
-      repeating-linear-gradient(
-        to right,
-        var(--quarter-line) 0,
-        var(--quarter-line) 1px,
-        transparent 1px,
-        transparent calc(100% / var(--hours) / 4)
-      );
-  }
   .fx-timeline__shift {
     position: absolute;
     top: 50%;
     left: var(--from);
     right: calc(100% - var(--to));
-    height: 0.75rem;
+    height: 0.625rem;
     border-radius: var(--radius-control);
     background: var(--strip-track);
     transform: translateY(-50%);
@@ -177,10 +162,12 @@
       var(--tile-away-b) 6px 12px
     );
   }
+  /* A see-through mark the height of a thumb's tip, so the shift and the line for now show
+     through it. */
   .fx-timeline__block {
     position: absolute;
-    top: var(--space-1);
-    bottom: var(--space-1);
+    top: 50%;
+    height: 1.25rem;
     /* Never past the end of the day, even for a block at 11:45p. */
     left: min(var(--at), calc(100% - var(--len)));
     z-index: 1;
@@ -192,10 +179,11 @@
     min-width: 0;
     margin: 0;
     padding: 0;
-    border: var(--stroke) solid var(--ink);
-    border-radius: var(--radius-control);
-    background: var(--ink);
+    border: 0;
+    border-radius: var(--radius-mark);
+    background: var(--mark-break);
     color: var(--paper);
+    transform: translateY(-50%);
     font: inherit;
     font-size: var(--text-caption);
     font-weight: var(--weight-title);
@@ -207,54 +195,60 @@
   .fx-timeline__block::after {
     content: "";
     position: absolute;
-    inset-block: 0;
+    inset-block: calc((var(--target-min) - 1.25rem) / -2);
     inset-inline: min(0px, calc((100% - var(--block-min)) / 2));
   }
-  /* Done: a small check badge sits on the block's top edge, so the block keeps its true length
-     and the check stays big enough to read. */
+  /* Done: the check sits inside a block wide enough for it. A narrow one keeps its true length,
+     and its check moves to a small badge on its top edge instead. */
+  .fx-timeline__block {
+    container-type: inline-size;
+  }
   .fx-timeline__block .fx-icon[data-size] {
-    position: absolute;
-    top: calc(var(--space-2) * -1);
-    left: 50%;
-    width: 1rem;
-    height: 1rem;
-    padding: 2px;
-    border: var(--hairline) solid var(--graphite);
-    border-radius: var(--radius-control);
-    background: var(--sheet);
-    color: var(--ink);
-    transform: translateX(-50%);
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  @container (max-width: 1.125rem) {
+    .fx-timeline__block .fx-icon[data-size] {
+      position: absolute;
+      top: calc(var(--space-2) * -1 - 2px);
+      left: 50%;
+      width: 1rem;
+      height: 1rem;
+      padding: 2px;
+      border: var(--hairline) solid var(--graphite);
+      border-radius: var(--radius-control);
+      background: var(--sheet);
+      color: var(--ink);
+      transform: translateX(-50%);
+    }
   }
   .fx-timeline__block[data-kind="meal"] {
-    border-color: var(--tile-over);
-    background: var(--tile-over);
+    background: var(--mark-meal);
     color: var(--on-tile-over);
   }
   /* Done: grey, with its check, so what is still to come stands out. */
   .fx-timeline__block[data-state="taken"] {
-    border-color: var(--graphite);
-    background: var(--graphite);
+    background: var(--mark-done);
     color: var(--on-tile-run);
   }
   /* Out on it right now: amber, until they are due back. */
   .fx-timeline__block[data-state="out"] {
-    border-color: var(--strip-out);
-    background: var(--strip-out);
+    background: var(--mark-out);
     color: var(--ink);
   }
   .fx-timeline__legend [data-key="out"]::before {
-    border-color: var(--strip-out);
-    background: var(--strip-out);
+    background: var(--mark-out);
   }
   /* A meal that was taken keeps its red edge, so it still reads as a meal. */
   .fx-timeline__block[data-kind="meal"][data-state="taken"] {
-    border-color: var(--tile-over);
+    background: var(--mark-meal-done);
   }
   .fx-timeline__block[data-readonly="true"] {
     cursor: default;
   }
   .fx-timeline__block[data-dragging="true"] {
     z-index: 3;
+    transform: translateY(-50%);
     cursor: grabbing;
     outline: var(--stroke) solid var(--spruce);
     outline-offset: 2px;
@@ -333,9 +327,9 @@
     width: 0.875rem;
     height: 0.5rem;
     margin-inline-end: var(--space-1);
-    border: var(--hairline) solid var(--ink);
-    border-radius: var(--radius-control);
-    background: var(--ink);
+    border: 0;
+    border-radius: var(--radius-mark);
+    background: var(--mark-break);
     vertical-align: 1px;
   }
   .fx-timeline__legend [data-key="shift"]::before {
@@ -343,16 +337,14 @@
     background: var(--strip-track);
   }
   .fx-timeline__legend [data-key="meal"]::before {
-    border-color: var(--tile-over);
-    background: var(--tile-over);
+    background: var(--mark-meal);
   }
   .fx-timeline__legend [data-key="spike"]::before {
     border-color: var(--over-tint);
     background: var(--over-tint);
   }
   .fx-timeline__legend [data-key="taken"]::before {
-    border-color: var(--graphite);
-    background: var(--graphite);
+    background: var(--mark-done);
   }
   @media (pointer: coarse) {
     .fx-timeline__row {
