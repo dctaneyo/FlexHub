@@ -2,8 +2,6 @@
   .fx-timeline {
     --who-w: 7rem;
     --row-h: var(--target-min);
-    /* The arrows' own column at the end of the hours, kept empty beside the rows so they line up. */
-    --steps-w: calc(var(--target-min) * 2);
     --block-min: 1.75rem;
     display: flex;
     flex-direction: column;
@@ -26,14 +24,20 @@
     position: relative;
     display: grid;
     flex: none;
-    grid-template-columns: var(--who-w) minmax(0, 1fr) var(--steps-w);
-    height: 3rem;
+    grid-template-columns: var(--who-w) minmax(0, 1fr) var(--space-4);
+    height: 2.75rem;
   }
-  /* Beside the hours, never over them. */
+  /* The key, then the arrows at the end of the line, right above the hours they move, so they
+     never sit over a time. */
+  .fx-timeline__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
   .fx-timeline__steps {
     display: flex;
-    justify-content: flex-end;
-    padding-inline-start: var(--space-2);
+    flex: none;
   }
   .fx-timeline__hour[data-midnight] {
     color: var(--ink);
@@ -47,7 +51,7 @@
   }
   .fx-timeline__body {
     display: grid;
-    grid-template-columns: var(--who-w) minmax(0, 1fr) var(--steps-w);
+    grid-template-columns: var(--who-w) minmax(0, 1fr) var(--space-4);
   }
   .fx-timeline__names {
     margin: 0;

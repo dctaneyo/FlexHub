@@ -149,14 +149,31 @@ export function Timeline({
   return (
     <div className="fx-timeline" data-dragging={drag ? 'true' : undefined}>
       {/* The key is first: the list can be long, and the key is needed from the top. */}
-      <p className="fx-timeline__legend" aria-hidden="true">
-        <span data-key="shift">Shift</span>
-        <span data-key="break">Break</span>
-        <span data-key="meal">Meal</span>
-        <span data-key="out">Out now</span>
-        <span data-key="taken">Done</span>
-        <span data-key="spike">Spike</span>
-      </p>
+      <div className="fx-timeline__head">
+        <p className="fx-timeline__legend" aria-hidden="true">
+          <span data-key="shift">Shift</span>
+          <span data-key="break">Break</span>
+          <span data-key="meal">Meal</span>
+          <span data-key="out">Out now</span>
+          <span data-key="taken">Done</span>
+          <span data-key="spike">Spike</span>
+        </p>
+        {/* Earlier and later, two hours a tap, past midnight either way. */}
+        <div className="fx-timeline__steps">
+          <IconButton
+            icon="chevron-left"
+            label="Earlier hours"
+            disabled={!earlier}
+            onClick={() => move(-WINDOW_STEP_MIN)}
+          />
+          <IconButton
+            icon="chevron-right"
+            label="Later hours"
+            disabled={!later}
+            onClick={() => move(WINDOW_STEP_MIN)}
+          />
+        </div>
+      </div>
       <div className="fx-timeline__pane">
         <div className="fx-timeline__axis">
           <span className="fx-timeline__corner" />
@@ -180,21 +197,6 @@ export function Timeline({
                 {formatTime(nowMin)}
               </span>
             ) : null}
-          </div>
-          {/* Earlier and later, two hours a tap, past midnight either way. */}
-          <div className="fx-timeline__steps">
-            <IconButton
-              icon="chevron-left"
-              label="Earlier hours"
-              disabled={!earlier}
-              onClick={() => move(-WINDOW_STEP_MIN)}
-            />
-            <IconButton
-              icon="chevron-right"
-              label="Later hours"
-              disabled={!later}
-              onClick={() => move(WINDOW_STEP_MIN)}
-            />
           </div>
         </div>
         <p className="fx-visually-hidden" aria-live="polite">
