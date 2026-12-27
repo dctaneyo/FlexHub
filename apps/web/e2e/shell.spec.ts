@@ -59,47 +59,42 @@ async function ready(page: Page, path = '/schedule') {
 const tabs = ['Floor', 'Schedule', 'Notes', 'Team']
 
 test.describe('navigation layout', () => {
-  test('is a bar at the bottom of a phone and a rail beside the content on a tablet or desktop', async ({
+  test('is a floating bar at the bottom of a phone and a rail beside the content on a tablet or desktop', async ({
     page,
   }) => {
     await ready(page)
     const nav = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
     const view = page.viewportSize()
     if (!nav || !view) throw new Error('no geometry')
+    // A pane of glass held 12px clear of the screen edges.
+    const inset = 12
+    expect(Math.round(nav.x)).toBe(inset)
+    expect(Math.round(nav.y + nav.height)).toBe(view.height - inset)
     if (view.width < 768) {
-      expect(Math.round(nav.x)).toBe(0)
-      expect(Math.round(nav.width)).toBe(view.width)
-      expect(Math.round(nav.y + nav.height)).toBe(view.height)
+      expect(Math.round(nav.x + nav.width)).toBe(view.width - inset)
     } else {
-      expect(Math.round(nav.x)).toBe(0)
-      // A light rail under a red bar that runs the full width, so the two never merge.
       const header = await page.locator('.fx-shell__header').boundingBox()
-      expect(Math.round(nav.width)).toBe(88)
       expect(Math.round(header?.width ?? 0)).toBe(view.width)
-      expect(Math.round(nav.y)).toBe(Math.round((header?.y ?? 0) + (header?.height ?? 0)))
-      expect(Math.round(nav.y + nav.height)).toBe(view.height)
+      expect(nav.y).toBeGreaterThanOrEqual(Math.round((header?.y ?? 0) + (header?.height ?? 0)))
+      expect(nav.width).toBeGreaterThanOrEqual(64)
       const main = await page.getByRole('main').boundingBox()
-      expect(main?.x).toBeGreaterThanOrEqual(88)
+      expect(main?.x).toBeGreaterThanOrEqual(nav.x + nav.width)
     }
   })
-
-  test('the color behind the browser bar matches the tab bar, never grey', async ({ page }) => {
+  test('the color behind the browser bar is the page paper, never grey or see-through', async ({
+    page,
+  }) => {
     await ready(page)
     const colors = await page.evaluate(() => ({
       page: getComputedStyle(document.documentElement).backgroundColor,
-      nav: getComputedStyle(document.querySelector('.fx-tabs') as Element).backgroundColor,
-      header: getComputedStyle(document.querySelector('.fx-shell__header') as Element)
-        .backgroundColor,
+      meta: document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
       position: getComputedStyle(document.querySelector('.fx-tabs') as Element).position,
     }))
-    // The browser samples the bar at the bottom of a phone, and the red bar across the top otherwise.
-    const narrow = (page.viewportSize()?.width ?? 0) < 768
-    expect(colors.page).toBe(narrow ? colors.nav : colors.header)
-    expect(colors.page).not.toBe('rgba(0, 0, 0, 0)')
-    // On a phone the bar is fixed to the bottom edge, which is what the browser samples.
+    // The browser tints its bar from the page background and the theme-color; both are paper.
+    expect(colors.page).toBe('rgb(243, 242, 245)')
+    expect(colors.meta?.toLowerCase()).toBe('#f3f2f5')
     if ((page.viewportSize()?.width ?? 0) < 768) expect(colors.position).toBe('fixed')
   })
-
   test('the four tabs fill the bar evenly and are comfortably large to tap', async ({ page }) => {
     await ready(page)
     const view = page.viewportSize()
@@ -313,44 +308,15 @@ test.describe('header', () => {
     await expect(page.getByRole('banner').getByRole('status')).toHaveText('Synced')
   })
 
-  test('settings opens a sheet whose appearance choice changes the whole app', async ({ page }) => {
+  test('settings opens a sheet with no appearance choice: there is one look', async ({ page }) => {
     await ready(page)
     await page.getByRole('button', { name: 'Settings' }).click()
     const sheet = page.getByRole('dialog', { name: 'Settings' })
     await expect(sheet).toBeVisible()
-    await sheet.getByRole('radio', { name: 'Dark' }).click()
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(20, 18, 18)',
-    )
+    await expect(sheet.getByRole('radiogroup', { name: 'Appearance' })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused()
   })
-
-  test('the appearance choice in Settings splits the width into three equal parts', async ({
-    page,
-  }) => {
-    await ready(page)
-    await page.getByRole('button', { name: 'Settings' }).click()
-    const group = page
-      .getByRole('dialog', { name: 'Settings' })
-      .getByRole('radiogroup', { name: 'Appearance' })
-    await expect(group).toBeVisible()
-    await page.waitForFunction(() => document.getAnimations().length === 0)
-    const widths = await group
-      .getByRole('radio')
-      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width))
-    expect(widths).toHaveLength(3)
-    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
-    const box = await group.boundingBox()
-    const sheet = await page
-      .getByRole('dialog', { name: 'Settings' })
-      .locator('.fx-sheet__body')
-      .boundingBox()
-    // It fills the sheet's content width, edge to edge.
-    expect(Math.abs((box?.width ?? 0) - ((sheet?.width ?? 0) - 32))).toBeLessThanOrEqual(1)
-  })
-
   test('the skip link is first in the tab order and jumps to the content', async ({ page }) => {
     await ready(page)
     await page.keyboard.press('Tab')

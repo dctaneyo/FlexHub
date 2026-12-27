@@ -72,10 +72,10 @@ test.describe('Sheet', () => {
       expect(Math.round(box.width)).toBe(view.width)
       expect(Math.round(box.y + box.height)).toBe(view.height)
     } else {
-      // Tablet and desktop: a panel on the right, full height.
+      // Tablet and desktop: a floating pane on the right, 12px clear of the edges.
       expect(Math.round(box.width)).toBe(448)
-      expect(Math.round(box.x + box.width)).toBe(view.width)
-      expect(Math.round(box.height)).toBe(view.height)
+      expect(Math.round(box.x + box.width)).toBe(view.width - 12)
+      expect(Math.round(box.height)).toBe(view.height - 24)
     }
   })
 

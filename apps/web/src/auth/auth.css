@@ -7,12 +7,12 @@
       calc(var(--space-4) + env(safe-area-inset-right))
       calc(var(--space-6) + env(safe-area-inset-bottom))
       calc(var(--space-4) + env(safe-area-inset-left));
-    /* The same dark green as the header and tab bar, so signing in and using the app are one thing. */
-    background: var(--frame);
+    /* The same color field as the app, so signing in and using the app are one thing. */
+    background: var(--field);
     color: var(--on-frame);
   }
   html:has(.fx-auth) {
-    background: var(--frame);
+    background: var(--paper);
   }
   .fx-auth :focus-visible {
     outline-color: var(--accent);
@@ -34,7 +34,7 @@
     font-weight: var(--weight-title);
   }
   .fx-auth .fx-button[data-variant="primary"] {
-    background: var(--accent);
+    background: var(--fill-action);
     color: var(--on-accent);
   }
   .fx-auth .fx-button[data-variant="primary"]:active {
@@ -119,19 +119,24 @@
     min-height: 4.5rem;
     margin: 0;
     padding: 0;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: var(--frame-press);
+    /* Each key is a pane of glass, its digit wide and heavy. */
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
     color: var(--on-frame);
     font-family: var(--font-data);
     font-size: var(--text-title-1);
-    font-weight: var(--weight-data);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
     -webkit-user-select: none;
     user-select: none;
   }
 
   .fx-pin__key:active:not(:disabled) {
-    background: var(--frame-rule);
+    background: var(--rail-active);
   }
   .fx-pin__key:disabled {
     color: var(--on-frame-dim);

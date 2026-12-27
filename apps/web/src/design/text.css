@@ -9,14 +9,19 @@
     text-wrap: pretty;
   }
 
+  /* What supports: narrow and light, so it is there without asking to be read first. */
   .fx-text[data-variant="caption"] {
     font-size: var(--text-caption);
+    font-stretch: var(--stretch-label);
     letter-spacing: 0.01em;
   }
-
   .fx-text[data-variant="label"] {
     font-size: var(--text-label);
-    font-weight: var(--weight-label);
+    font-weight: var(--weight-regular);
+    font-stretch: var(--stretch-label);
+  }
+  .fx-text[data-tone="graphite"] {
+    font-stretch: var(--stretch-label);
   }
 
   .fx-text[data-variant="lead"] {
@@ -26,7 +31,9 @@
   .fx-text[data-variant="title3"],
   .fx-text[data-variant="title2"],
   .fx-text[data-variant="title1"] {
+    /* What matters: wide and heavy. */
     font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
     line-height: var(--leading-title);
     letter-spacing: var(--tracking-title);
     text-wrap: balance;
@@ -47,7 +54,8 @@
   .fx-text[data-variant="numeral"] {
     font-family: var(--font-data);
     font-size: var(--text-numeral);
-    font-weight: var(--weight-data);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
     line-height: var(--leading-numeral);
     letter-spacing: var(--tracking-numeral);
     font-variant-numeric: tabular-nums;

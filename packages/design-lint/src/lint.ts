@@ -91,31 +91,51 @@ const pxOf = (value: string, unit: string) =>
   value && (unit === 'px' ? Number(value) : Number(value) * 16)
 
 const rules: Rule[] = [
+  // Glass, gradients, blur and shadows are part of the frosted look, but only as tokens: they are
+  // written once in tokens.css and every other file uses them by name, so no screen invents its own.
   {
-    id: 'no-backdrop-filter',
-    kinds: ['css', 'ts', 'html'],
+    id: 'glass-from-tokens',
+    kinds: ['css'],
+    check: ({ text, base }) => {
+      if (base === 'tokens.css') return []
+      return declarations(text)
+        .filter(
+          (d) =>
+            (d.prop === 'backdrop-filter' || d.prop === '-webkit-backdrop-filter') &&
+            !/^(?:none|var\(--[\w-]+\))$/.test(d.value),
+        )
+        .map((d) => ({
+          index: d.index,
+          message: 'Glass comes from a token: backdrop-filter: var(--glass-blur).',
+        }))
+    },
+  },
+  {
+    id: 'glass-from-tokens',
+    kinds: ['ts', 'html'],
     check: ({ text }) =>
-      matches(
-        /backdrop-filter/,
-        'Glass effects are not part of this design (backdrop-filter).',
-        text,
-      ),
+      matches(/backdrop-filter/, 'Glass is set in CSS from a token, not inline.', text),
   },
   {
     id: 'no-gradient',
     kinds: ['css', 'ts', 'html'],
-    check: ({ text }) =>
-      matches(
+    check: ({ text, base }) => {
+      if (base === 'tokens.css') return []
+      return matches(
         // Hard-edged stripes (repeating-linear-gradient) are a pattern, used for "away" tiles.
         /(?<!repeating-)linear-gradient\(|(?:repeating-)?(?:radial|conic)-gradient\(/,
-        'Gradients are not part of this design. Hard-edged stripes use repeating-linear-gradient.',
+        'Gradients come from a token in tokens.css. Hard-edged stripes use repeating-linear-gradient.',
         text,
-      ),
+      )
+    },
   },
   {
     id: 'no-blur',
     kinds: ['css'],
-    check: ({ text }) => matches(/\bblur\(/, 'Blur effects are not part of this design.', text),
+    check: ({ text, base }) =>
+      base === 'tokens.css'
+        ? []
+        : matches(/\bblur\(/, 'Blur comes from a token: var(--glass-blur).', text),
   },
   {
     id: 'no-hover',
@@ -140,18 +160,19 @@ const rules: Rule[] = [
   {
     id: 'no-shadow',
     kinds: ['css'],
-    check: ({ text }) => {
+    check: ({ text, base }) => {
+      if (base === 'tokens.css') return []
       const hits = declarations(text)
         .filter(
           (d) =>
             (d.prop === 'box-shadow' || d.prop === 'text-shadow') &&
-            !/^(?:none|inherit|initial|unset|revert)$/.test(d.value),
+            !/^(?:none|inherit|initial|unset|revert|var\(--[\w-]+\))$/.test(d.value),
         )
         .map((d) => ({
           index: d.index,
-          message: 'No shadows or glows: separate layers with a scrim and a 1px rule.',
+          message: 'Shadows come from a token: box-shadow: var(--glass-shadow).',
         }))
-      return hits.concat(matches(/drop-shadow\(/, 'No shadows or glows.', text))
+      return hits.concat(matches(/drop-shadow\(/, 'No drop shadows.', text))
     },
   },
   {

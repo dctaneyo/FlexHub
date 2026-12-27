@@ -51,11 +51,6 @@ export default defineConfig({
       use: { ...phone, colorScheme: 'light' },
     },
     {
-      name: 'phone-dark',
-      testIgnore: /first-run\.spec\.ts/,
-      use: { ...phone, colorScheme: 'dark' },
-    },
-    {
       name: 'tablet-light',
       testIgnore: /first-run\.spec\.ts/,
       use: {

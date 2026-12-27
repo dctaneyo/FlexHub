@@ -14,9 +14,12 @@
     max-width: calc(100vw - var(--space-4));
     overflow-y: auto;
     overscroll-behavior: contain;
-    border: var(--hairline) solid var(--frame-rule);
-    border-radius: var(--radius-control);
-    background: var(--frame);
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--glass-fill-strong);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
     color: var(--on-frame);
   }
 

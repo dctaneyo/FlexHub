@@ -7,8 +7,6 @@ import { OverlaysDemo } from './OverlaysDemo'
 import { Rule } from './Rule'
 import { Stack } from './Stack'
 import { Text } from './Text'
-import { ThemeSwitch } from './ThemeSwitch'
-import { useTheme } from './useTheme'
 import './style-guide.css'
 
 const colors: Array<{ token: string; role: string }> = [
@@ -68,8 +66,6 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 }
 
 export function StyleGuide() {
-  const { preference, resolved, setPreference } = useTheme()
-
   return (
     <main className="fx-guide">
       <header className="fx-guide__header">
@@ -86,19 +82,13 @@ export function StyleGuide() {
             The FlexHub design system. Work here runs in quarter-hours, so the system does too.
           </Text>
         </Stack>
-        <Stack gap="2" align="start" className="fx-guide__appearance">
-          <ThemeSwitch value={preference} onChange={setPreference} />
-          <Text variant="caption" tone="graphite" data-testid="resolved-theme">
-            {preference === 'auto' ? `Following your device: ${resolved}` : `Fixed to ${resolved}`}
-          </Text>
-        </Stack>
       </header>
 
       <Rule />
 
       <Section
         title="Color"
-        note="Every color is a token. Each pair that carries text is checked against WCAG contrast in both themes."
+        note="Every color is a token. Each pair that carries text is checked against WCAG contrast."
       >
         <ul className="fx-guide__rows">
           {colors.map(({ token, role }) => (

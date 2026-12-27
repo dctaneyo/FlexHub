@@ -5,32 +5,22 @@ import { contrast } from './contrast'
 
 const css = readFileSync(resolve(import.meta.dirname, 'tokens.css'), 'utf8')
 
-type Mode = 'light' | 'dark'
-
-/** Reads every `--name: light-dark(#light, #dark)` token. */
-function colorTokens(): Record<string, Record<Mode, string>> {
-  const tokens: Record<string, Record<Mode, string>> = {}
-  for (const m of css.matchAll(
-    /--([\w-]+):\s*light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)/gi,
-  )) {
-    tokens[m[1] as string] = { light: m[2] as string, dark: m[3] as string }
-  }
+/** Reads every `--name: #rrggbb` color token. Colors with transparency are glass, not text grounds. */
+function colorTokens(): Record<string, string> {
+  const tokens: Record<string, string> = {}
+  for (const m of css.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\s*;/gi))
+    tokens[m[1] as string] = m[2] as string
   return tokens
 }
-
 /** Reads every plain `--name: value` token. */
 function plainTokens(): Record<string, string> {
   const tokens: Record<string, string> = {}
-  for (const m of css.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
-    if (!(m[2] as string).startsWith('light-dark('))
-      tokens[m[1] as string] = (m[2] as string).trim()
-  }
+  for (const m of css.matchAll(/--([\w-]+):\s*([^;]+);/g))
+    tokens[m[1] as string] = (m[2] as string).trim()
   return tokens
 }
-
 const colors = colorTokens()
 const plain = plainTokens()
-
 // [foreground, background, minimum ratio]
 const TEXT = 4.5
 const BODY = 7
@@ -64,38 +54,51 @@ const pairs: Array<[string, string, number]> = [
 ]
 
 describe('color tokens', () => {
-  for (const mode of ['light', 'dark'] as const) {
-    describe(`${mode} theme contrast`, () => {
-      for (const [fg, bg, min] of pairs) {
-        it(`${fg} on ${bg} is at least ${min}:1`, () => {
-          const a = colors[fg]?.[mode]
-          const b = colors[bg]?.[mode]
-          expect(a, `missing token --${fg}`).toBeDefined()
-          expect(b, `missing token --${bg}`).toBeDefined()
-          expect(contrast(a as string, b as string)).toBeGreaterThanOrEqual(min)
-        })
-      }
+  for (const [fg, bg, min] of pairs) {
+    it(`${fg} on ${bg} is at least ${min}:1`, () => {
+      const a = colors[fg]
+      const b = colors[bg]
+      expect(a, `missing token --${fg}`).toBeDefined()
+      expect(b, `missing token --${bg}`).toBeDefined()
+      expect(contrast(a as string, b as string)).toBeGreaterThanOrEqual(min)
     })
   }
-
-  it('defines the dark theme as soft, not pure black or white', () => {
-    expect(colors.paper?.dark).not.toBe('#000000')
-    expect(colors.ink?.dark).not.toBe('#ffffff')
+  it('keeps tile text readable on every solid tile', () => {
+    expect(
+      contrast(colors['on-tile-run'] as string, colors['tile-run'] as string),
+    ).toBeGreaterThanOrEqual(BODY)
+    expect(
+      contrast(colors['on-tile-watch'] as string, colors['tile-watch'] as string),
+    ).toBeGreaterThanOrEqual(TEXT)
+    expect(
+      contrast(colors['on-tile-over'] as string, colors['tile-over'] as string),
+    ).toBeGreaterThanOrEqual(TEXT)
   })
-
+  it('has one theme: no dark values left anywhere', () => {
+    expect(css).not.toContain('light-dark(')
+    expect(css).toMatch(/color-scheme:\s*light;/)
+  })
   it('does not use a cream or beige page background', () => {
     // Cream and beige sit warm: red clearly above blue. Cool surfaces have blue >= red - 2.
     for (const name of ['paper', 'sheet', 'press']) {
-      for (const mode of ['light', 'dark'] as const) {
-        const hex = colors[name]?.[mode] as string
-        const red = Number.parseInt(hex.slice(1, 3), 16)
-        const blue = Number.parseInt(hex.slice(5, 7), 16)
-        expect(red - blue, `--${name} (${mode}) looks warm`).toBeLessThan(6)
-      }
+      const hex = colors[name] as string
+      const red = Number.parseInt(hex.slice(1, 3), 16)
+      const blue = Number.parseInt(hex.slice(5, 7), 16)
+      expect(red - blue, `--${name} looks warm`).toBeLessThan(6)
     }
   })
+  it('defines glass once, for every pane to use', () => {
+    for (const name of [
+      'field',
+      'glass-fill',
+      'glass-fill-strong',
+      'glass-blur',
+      'glass-edge',
+      'glass-shadow',
+    ])
+      expect(plain[name], `--${name}`).toBeDefined()
+  })
 })
-
 describe('type and spacing tokens', () => {
   const remOf = (name: string) => Number.parseFloat(plain[name] ?? 'NaN')
 
@@ -128,9 +131,10 @@ describe('type and spacing tokens', () => {
     expect(remOf('target-primary') * 16).toBeGreaterThanOrEqual(56)
   })
 
-  it('uses Atkinson Hyperlegible for both font roles', () => {
-    expect(plain['font-ui']).toContain('Atkinson Hyperlegible Next')
-    expect(plain['font-data']).toContain('Atkinson Hyperlegible Mono')
+  it('uses Archivo, wide for what matters and narrow for the rest', () => {
+    expect(plain['font-ui']).toContain('Archivo')
+    expect(Number.parseFloat(plain['stretch-display'] ?? '')).toBeGreaterThan(110)
+    expect(Number.parseFloat(plain['stretch-label'] ?? '')).toBeLessThan(90)
   })
 
   it('removes animation time when the user prefers reduced motion', () => {

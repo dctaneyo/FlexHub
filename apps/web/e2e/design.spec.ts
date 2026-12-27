@@ -57,9 +57,15 @@ test.describe('/system style guide', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 
-  test('shipped CSS contains no hover rules, shadows or gradients', async ({ page }) => {
+  test('shipped CSS has no hover rules, and glass, gradients and shadows only come from tokens', async ({
+    page,
+  }) => {
     const found = await page.evaluate(async () => {
       const bad: string[] = []
+      // Gradients, blur and shadows are defined once as custom properties on :root (tokens.css);
+      // every other rule may only refer to them with var(--…).
+      const raw = (value: string) =>
+        value.trim() !== '' && !/^(none|var\(--[\w-]+\))$/.test(value.trim())
       for (const sheet of document.styleSheets) {
         const walk = (rules: CSSRuleList) => {
           for (const rule of rules) {
@@ -67,11 +73,25 @@ test.describe('/system style guide', () => {
               walk((rule as CSSGroupingRule).cssRules)
             const text = rule.cssText
             if (/:hover/.test(text)) bad.push(`hover: ${text.slice(0, 60)}`)
-            // Hard-edged stripes (repeating-linear-gradient) are allowed; soft gradients are not.
-            if (/gradient\(/.test(text.replace(/repeating-linear-gradient\(/g, '')))
-              bad.push(`gradient: ${text.slice(0, 60)}`)
-            if (/backdrop-filter/.test(text)) bad.push(`glass: ${text.slice(0, 60)}`)
-            if (/box-shadow:\s*(?!none)/.test(text)) bad.push(`shadow: ${text.slice(0, 60)}`)
+            if (!(rule instanceof CSSStyleRule)) continue
+            const st = rule.style
+            const isRoot = /(^|,)\s*:root\b/.test(rule.selectorText)
+            for (const prop of st) {
+              const value = st.getPropertyValue(prop)
+              if (prop.startsWith('--')) {
+                if (!isRoot && /gradient\(|blur\(/.test(value))
+                  bad.push(`token outside :root: ${rule.selectorText} ${prop}`)
+                continue
+              }
+              // Hard-edged stripes (repeating-linear-gradient) are allowed anywhere.
+              const soft = value.replace(/repeating-linear-gradient\(/g, '')
+              if (/gradient\(/.test(soft) && !/var\(--/.test(value))
+                bad.push(`gradient: ${rule.selectorText} ${prop}`)
+              if (/backdrop-filter$/.test(prop) && raw(value))
+                bad.push(`glass: ${rule.selectorText} ${value}`)
+              if (prop === 'box-shadow' && raw(value))
+                bad.push(`shadow: ${rule.selectorText} ${value}`)
+            }
           }
         }
         walk(sheet.cssRules)
@@ -80,7 +100,6 @@ test.describe('/system style guide', () => {
     })
     expect(found).toEqual([])
   })
-
   test('segmented controls never leave dead space inside their border', async ({ page }) => {
     const gaps = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('.fx-segmented')].map((group) => {
@@ -97,14 +116,14 @@ test.describe('/system style guide', () => {
       expect(Math.abs(gap), `${label} has ${gap}px of empty space`).toBeLessThanOrEqual(1)
   })
 
-  test('uses the Atkinson fonts, not a fallback', async ({ page }) => {
-    const loaded = await page.evaluate(() => ({
-      ui: document.fonts.check('16px "Atkinson Hyperlegible Next Variable"'),
-      data: document.fonts.check('16px "Atkinson Hyperlegible Mono Variable"'),
-    }))
-    expect(loaded).toEqual({ ui: true, data: true })
+  test('uses Archivo, not a fallback', async ({ page }) => {
+    // Other language subsets list the space too and stay unloaded, so check Latin letters and digits without a space.
+    const loaded = await page.evaluate(() =>
+      document.fonts.check('800 16px "Archivo Variable"', 'Floor10:45'),
+    )
+    expect(loaded).toBe(true)
     const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily)
-    expect(family).toContain('Atkinson Hyperlegible Next Variable')
+    expect(family).toContain('Archivo Variable')
   })
 })
 
@@ -159,43 +178,5 @@ test.describe('touch interactions', () => {
     await id.fill('1258')
     await expect(page.getByRole('alert')).toHaveCount(0)
     await expect(id).not.toHaveAttribute('aria-invalid', 'true')
-  })
-})
-
-test.describe('theme', () => {
-  test('forcing dark applies immediately and survives a reload without a flash', async ({
-    page,
-  }) => {
-    await page.goto('/system')
-    await page.getByRole('radio', { name: 'Dark' }).tap()
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    const dark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-    expect(dark).toBe('rgb(20, 18, 18)')
-
-    await page.reload()
-    // The pre-paint script sets the attribute before the app script runs.
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(20, 18, 18)',
-    )
-  })
-
-  test('forcing light overrides a dark device, and Auto goes back to the device', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await page.goto('/system')
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(20, 18, 18)',
-    )
-    await page.getByRole('radio', { name: 'Light' }).tap()
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(243, 242, 241)',
-    )
-    await page.getByRole('radio', { name: 'Auto' }).tap()
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
-      'rgb(20, 18, 18)',
-    )
-    await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/)
   })
 })

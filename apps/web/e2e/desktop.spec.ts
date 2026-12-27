@@ -68,14 +68,16 @@ const noSidewaysScroll = async (page: Page) =>
 test('the desktop layout uses the width on every screen', async ({ page }) => {
   await importTeam(page)
 
-  // Team: a table across the window, with a panel beside it that runs to the bottom.
+  // Team: a table across the window, with a panel beside it that runs to 12px above the bottom.
   const content = await box(page, '.fx-shell__content')
   expect(content.width).toBeGreaterThan(1000)
   expect(content.x).toBeLessThan(200)
   await expect(page.getByRole('table')).toBeVisible()
   const teamPanel = page.getByRole('complementary', { name: 'Team details' })
   const teamBox = await teamPanel.boundingBox()
-  expect(Math.round((teamBox?.y ?? 0) + (teamBox?.height ?? 0))).toBe(page.viewportSize()?.height)
+  expect(Math.round((teamBox?.y ?? 0) + (teamBox?.height ?? 0))).toBe(
+    (page.viewportSize()?.height ?? 0) - 12,
+  )
   await page.getByRole('button', { name: /^Ren$/ }).click()
   await expect(teamPanel.getByRole('button', { name: 'Change shift' })).toBeVisible()
   await noSidewaysScroll(page)
@@ -106,9 +108,11 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   const gridBox = await box(page, '.fx-floor__main')
   expect(gridBox.width).toBeGreaterThan(700)
   await expect(page.getByRole('complementary', { name: 'Floor details' })).toBeVisible()
-  // The panel runs to the bottom of the window, however little is in it.
+  // The panel runs to 12px above the bottom of the window, however little is in it.
   const floorBox = await page.getByRole('complementary', { name: 'Floor details' }).boundingBox()
-  expect(Math.round((floorBox?.y ?? 0) + (floorBox?.height ?? 0))).toBe(page.viewportSize()?.height)
+  expect(Math.round((floorBox?.y ?? 0) + (floorBox?.height ?? 0))).toBe(
+    (page.viewportSize()?.height ?? 0) - 12,
+  )
   await noSidewaysScroll(page)
   await page.locator('.fx-tile').first().click()
   await expect(page.getByRole('menu')).toHaveCount(0)

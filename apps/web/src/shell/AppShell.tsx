@@ -6,8 +6,6 @@ import { IconButton } from '../design/IconButton'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
-import { ThemeSwitch } from '../design/ThemeSwitch'
-import { useTheme } from '../design/useTheme'
 import { DayBanner, DayControl } from '../team/DayBar'
 import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
@@ -40,8 +38,6 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
   const personPage = /^\/team\/[0-9a-f-]{36}$/.test(normalizePath(path))
   const showDay = tab !== null && !settingsPage && !personPage
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { preference, setPreference } = useTheme()
-
   return (
     <div className="fx-shell">
       <a className="fx-skip" href="#main">
@@ -92,15 +88,6 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
           >
             Rules and timers
           </Button>
-          <Stack gap="2">
-            <Text as="h3" variant="label">
-              Appearance
-            </Text>
-            <ThemeSwitch value={preference} onChange={setPreference} fullWidth />
-            <Text variant="caption" tone="graphite">
-              Auto follows your device. This choice is saved on this device only.
-            </Text>
-          </Stack>
           {onSignOut ? (
             <Stack gap="2">
               <Text as="h3" variant="label">

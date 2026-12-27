@@ -158,7 +158,7 @@ describe('AppShell', () => {
     )
   })
 
-  it('opens settings with the appearance choice and applies it', async () => {
+  it('opens settings with no appearance choice, there is one look', async () => {
     const user = userEvent.setup()
     mount(
       <AppShell status="connected">
@@ -167,10 +167,8 @@ describe('AppShell', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Settings' }))
     const dialog = screen.getByRole('dialog', { name: 'Settings' })
-    expect(within(dialog).getByRole('radiogroup', { name: 'Appearance' })).toBeTruthy()
-    await user.click(within(dialog).getByRole('radio', { name: 'Dark' }))
-    expect(document.documentElement.dataset.theme).toBe('dark')
-    document.documentElement.removeAttribute('data-theme')
+    expect(within(dialog).queryByRole('radiogroup', { name: 'Appearance' })).toBeNull()
+    expect(document.documentElement.dataset.theme).toBeUndefined()
   })
 
   it('does not mark any tab current on a page outside the tabs', () => {

@@ -20,9 +20,13 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    background: var(--paper);
+    background: var(--field);
+    background-attachment: fixed;
     color: var(--ink);
     font-family: var(--font-ui);
+    font-stretch: var(--stretch-body);
+    /* Times and counts line up as they change. */
+    font-variant-numeric: tabular-nums;
     font-size: var(--text-body);
     font-weight: var(--weight-regular);
     line-height: var(--leading-body);

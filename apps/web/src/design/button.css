@@ -42,8 +42,11 @@
   /* Primary: the one main action */
   .fx-button[data-variant="primary"],
   .fx-icon-button[data-variant="primary"] {
-    background: var(--spruce);
+    border-color: var(--glass-edge);
+    background: var(--fill-action);
     color: var(--on-spruce);
+    font-weight: var(--weight-title);
+    box-shadow: var(--glass-lift);
   }
 
   .fx-button[data-variant="primary"]:active,
@@ -52,9 +55,14 @@
   }
 
   /* Secondary: outlined */
+  /* Secondary: a glass pane */
   .fx-button[data-variant="secondary"],
   .fx-icon-button[data-variant="secondary"] {
-    border-color: var(--edge);
+    border-color: var(--glass-edge);
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
   }
 
   .fx-button[data-variant="secondary"]:active,

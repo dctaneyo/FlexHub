@@ -16,16 +16,27 @@ describe('CSS rules', () => {
       'no-gradient',
     )
   })
-  it('rejects glass, gradients, blur and shadows', () => {
-    expect(ids('a.css', '.x { backdrop-filter: blur(8px); }')).toContain('no-backdrop-filter')
+  it('allows glass, gradients, blur and shadows only as tokens', () => {
+    expect(ids('a.css', '.x { backdrop-filter: blur(8px); }')).toContain('glass-from-tokens')
+    expect(ids('a.css', '.x { backdrop-filter: var(--glass-blur); }')).toEqual([])
     expect(ids('a.css', '.x { background: linear-gradient(red, blue); }')).toContain('no-gradient')
     expect(ids('a.css', '.x { background: radial-gradient(red, blue); }')).toContain('no-gradient')
     expect(ids('a.css', '.x { filter: blur(4px); }')).toContain('no-blur')
     expect(ids('a.css', '.x { box-shadow: 0 0 12px var(--spruce); }')).toContain('no-shadow')
+    expect(ids('a.css', '.x { box-shadow: var(--glass-shadow); }')).toEqual([])
     expect(ids('a.css', '.x { text-shadow: 0 0 4px red; }')).toContain('no-shadow')
     expect(ids('a.css', '.x { filter: drop-shadow(0 0 4px red); }')).toContain('no-shadow')
+    expect(
+      ids(
+        'tokens.css',
+        ':root { --glass-fill: linear-gradient(white, white); --glass-blur: blur(20px); --glass-shadow: 0 1px 0 white; }',
+      ),
+    ).not.toContain('no-gradient')
+    expect(ids('a.tsx', '<div style={{ backdropFilter: "blur(2px)" }} />')).toEqual([])
+    expect(ids('a.tsx', '<div style="backdrop-filter: blur(2px)" />')).toContain(
+      'glass-from-tokens',
+    )
   })
-
   it('allows box-shadow: none', () => {
     expect(ids('a.css', '.x { box-shadow: none; }')).toEqual([])
   })
