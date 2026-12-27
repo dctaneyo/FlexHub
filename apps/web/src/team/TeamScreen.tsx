@@ -188,19 +188,12 @@ export function TeamScreen() {
   const picked = members.find((m) => m.id === selectedId) ?? null
   const ticked = members.filter((m) => checked.has(m.id))
   const split = wide && members.length > 0
-  const quickItems = (m: Member) =>
-    quickActions(m, minutesNowOrNull()).map((a) => ({
-      label: a.label,
-      destructive: a.destructive,
-      // The time is read when you tap, not when the screen was last drawn.
-      onSelect: () =>
-        void runQuick(m, quickActions(m, minutesNowOrNull()).find((x) => x.id === a.id) ?? a),
-    }))
   const sortBy = (key: SortKey) =>
     setSort((cur) => (cur.key === key ? { key, dir: cur.dir === 1 ? -1 : 1 } : { key, dir: 1 }))
   /** The person picked, with their day and everything that can be done: in the panel or a sheet. */
   const panelFor = (m: Member | null, bare = false) => (
     <TeamPanel
+      key={m?.id ?? 'none'}
       member={m}
       checked={ticked}
       all={members}
@@ -355,7 +348,6 @@ export function TeamScreen() {
                     })
                   }
                   onCheckAll={(on) => setChecked(on ? new Set(shown.map((m) => m.id)) : new Set())}
-                  quickItems={quickItems}
                 />
               )
             ) : (

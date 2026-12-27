@@ -1,11 +1,14 @@
 import type { Rules } from '@flexhub/shared'
+import { useState } from 'react'
+import { minuteOfDay } from '../batches/log'
+import { untilWords } from '../batches/tileView'
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
 import { Pill } from '../design/Pill'
 import { Switch } from '../design/Switch'
 import { Text } from '../design/Text'
 import { formatRange, formatTime } from '../design/time'
-import { type EntryRow, needs } from '../schedule/model'
+import { type EntryRow, isDone, needs } from '../schedule/model'
 import { centerName, isOwned } from './centers'
 import { MemberTags } from './MemberTags'
 import { type QuickAction, quickActions, TODAY_FLAGS, type TodayFlag } from './quick'
@@ -39,6 +42,7 @@ export interface TeamPanelProps {
 /** Beside the table: the person picked, with what can be done, or what can be done to those ticked. */
 export function TeamPanel(props: TeamPanelProps) {
   const { member, checked } = props
+  const [more, setMore] = useState(false)
   if (checked.length > 0)
     return (
       <section className="fx-panel__section fx-selected" aria-label="Selected team members">
@@ -80,6 +84,7 @@ export function TeamPanel(props: TeamPanelProps) {
   const hours = working(member)
   const need = needs(member, props.rules)
   const partner = props.all.find((o) => o.id === member.partnerId)?.name
+  const now = nowOf(member, props.entries, props.away.get(member.id), props.nowMin, need)
   // Only the two quick actions that are about the hours: the rest are the switches below.
   const timeActions = quickActions(member, props.nowMin).filter(
     (a) => a.id === 'arrived' || a.id === 'early-out',
@@ -97,86 +102,33 @@ export function TeamPanel(props: TeamPanelProps) {
             {member.name}
           </Text>
         )}
-        <Text tone="graphite" data>
+        <span className="fx-selected__meta">
+          {centerName(member.workCenter)} · {formatRange(hours.startMin, hours.endMin)} ·{' '}
           {member.employeeId ? `ID ${member.employeeId}` : 'No ID'}
           {partner ? ` · with ${partner}` : ''}
-        </Text>
+        </span>
       </div>
-      <span className="fx-roster__tags fx-table__tags">
-        <MemberTags member={member} away={props.away.get(member.id)} nowMin={props.nowMin} />
-      </span>
-      <div role="group" aria-label={`${member.name}'s day`} className="fx-rows">
-        <div className="fx-row">
-          <span className="fx-row__label">Shift</span>
-          <span className="fx-row__value">{formatRange(hours.startMin, hours.endMin)}</span>
-          <Button
-            variant="quiet"
-            aria-label="Change shift"
-            onClick={() => props.onChangeShift(member)}
-          >
-            Change
-          </Button>
-        </div>
-        {/* Where they work today has its own line, so moving them is not a hunt: the same sheet. */}
-        <div className="fx-row">
-          <span className="fx-row__label">Works in</span>
-          <span className="fx-row__value fx-row__value--text">{centerName(member.workCenter)}</span>
-          <Button
-            variant="quiet"
-            aria-label="Change work center"
-            onClick={() => props.onChangeShift(member)}
-          >
-            Change
-          </Button>
-        </div>
-        {(['break', 'meal'] as const).map((kind) => {
-          const entry = props.entries.find((e) => e.shiftId === member.id && e.kind === kind)
-          const word = kind === 'break' ? 'Break' : 'Meal'
-          const done = entry
-            ? entry.takenAt !== null || (kind === 'break' && entry.skippedAt != null)
-            : false
-          // Someone who needs nothing has no row to change; one who needs it and has none can add it.
-          if (!entry && !need[kind])
-            return (
-              <div key={kind} className="fx-row" data-state="none">
-                <span className="fx-row__label">
-                  <Pill kind={kind} state="none">
-                    {word}
-                  </Pill>
-                </span>
-                <span className="fx-row__value">---</span>
-              </div>
-            )
-          return (
-            <div
-              key={kind}
-              className="fx-row"
-              data-state={done ? 'taken' : entry ? 'coming' : 'add'}
-            >
-              <span className="fx-row__label">
-                <Pill kind={kind} state={done ? 'taken' : entry ? 'coming' : 'add'}>
-                  {word}
-                </Pill>
-              </span>
-              <span className="fx-row__value">
-                {entry ? formatTime(entry.startMin) : 'Not planned'}
-                {done ? (
-                  <>
-                    <Icon name="check" size="sm" />
-                    <span className="fx-visually-hidden">done</span>
-                  </>
-                ) : null}
-              </span>
-              <Button
-                variant="quiet"
-                aria-label={`${entry ? 'Change' : 'Add'} ${kind}`}
-                onClick={() => props.onChangeEntry(member, kind, entry ?? null)}
-              >
-                {entry ? 'Change' : 'Add'}
+      <div className="fx-next" role="group" aria-label={now.eyebrow}>
+        <span className="fx-eyebrow" aria-hidden="true">
+          {now.eyebrow}
+        </span>
+        <p className="fx-next__line">
+          <span className="fx-next__text">{now.text}</span>{' '}
+          {now.sub ? <span className="fx-next__sub">{now.sub}</span> : null}
+        </p>
+        <span className="fx-roster__tags fx-table__tags">
+          <MemberTags member={member} nowMin={props.nowMin} part="status" />
+          <MemberTags member={member} nowMin={null} part="badges" />
+        </span>
+        {timeActions.length > 0 ? (
+          <div className="fx-next__acts">
+            {timeActions.map((a) => (
+              <Button key={a.id} variant="secondary" onClick={() => props.onQuick(member, a)}>
+                {a.label}
               </Button>
-            </div>
-          )
-        })}
+            ))}
+          </div>
+        ) : null}
       </div>
       <div role="group" aria-label="Today" className="fx-today">
         <Text as="h3" variant="caption" className="fx-panel__title">
@@ -203,31 +155,146 @@ export function TeamPanel(props: TeamPanelProps) {
           </Button>
         </div>
       </div>
-      <div className="fx-actions">
-        {timeActions.length > 0 ? (
-          <div className="fx-actions__pair">
-            {timeActions.map((a) => (
-              <Button key={a.id} variant="secondary" onClick={() => props.onQuick(member, a)}>
-                {a.label}
+      <div className="fx-more">
+        <button
+          type="button"
+          className="fx-more__toggle"
+          aria-expanded={more}
+          onClick={() => setMore((open) => !open)}
+        >
+          <span className="fx-more__title">More</span>
+          {more ? null : (
+            <span className="fx-more__hint" aria-hidden="true">
+              Change shift · Break and meal · Profile · Remove
+            </span>
+          )}
+          <Icon name={more ? 'chevron-up' : 'chevron-down'} size="sm" />
+        </button>
+        {more ? (
+          <div className="fx-actions">
+            <div role="group" aria-label={`${member.name}'s day`} className="fx-rows">
+              <div className="fx-row">
+                <span className="fx-row__label">Shift</span>
+                <span className="fx-row__value">{formatRange(hours.startMin, hours.endMin)}</span>
+                <Button
+                  variant="quiet"
+                  aria-label="Change shift"
+                  onClick={() => props.onChangeShift(member)}
+                >
+                  Change
+                </Button>
+              </div>
+              {/* Where they work today has its own line, so moving them is not a hunt: the same sheet. */}
+              <div className="fx-row">
+                <span className="fx-row__label">Works in</span>
+                <span className="fx-row__value fx-row__value--text">
+                  {centerName(member.workCenter)}
+                </span>
+                <Button
+                  variant="quiet"
+                  aria-label="Change work center"
+                  onClick={() => props.onChangeShift(member)}
+                >
+                  Change
+                </Button>
+              </div>
+              {(['break', 'meal'] as const).map((kind) => {
+                const entry = props.entries.find((e) => e.shiftId === member.id && e.kind === kind)
+                const word = kind === 'break' ? 'Break' : 'Meal'
+                const done = entry
+                  ? entry.takenAt !== null || (kind === 'break' && entry.skippedAt != null)
+                  : false
+                // Someone who needs nothing has no row to change; one who needs it and has none can add it.
+                if (!entry && !need[kind])
+                  return (
+                    <div key={kind} className="fx-row" data-state="none">
+                      <span className="fx-row__label">
+                        <Pill kind={kind} state="none">
+                          {word}
+                        </Pill>
+                      </span>
+                      <span className="fx-row__value">---</span>
+                    </div>
+                  )
+                return (
+                  <div
+                    key={kind}
+                    className="fx-row"
+                    data-state={done ? 'taken' : entry ? 'coming' : 'add'}
+                  >
+                    <span className="fx-row__label">
+                      <Pill kind={kind} state={done ? 'taken' : entry ? 'coming' : 'add'}>
+                        {word}
+                      </Pill>
+                    </span>
+                    <span className="fx-row__value">
+                      {entry ? formatTime(entry.startMin) : 'Not planned'}
+                      {done ? (
+                        <>
+                          <Icon name="check" size="sm" />
+                          <span className="fx-visually-hidden">done</span>
+                        </>
+                      ) : null}
+                    </span>
+                    <Button
+                      variant="quiet"
+                      aria-label={`${entry ? 'Change' : 'Add'} ${kind}`}
+                      onClick={() => props.onChangeEntry(member, kind, entry ?? null)}
+                    >
+                      {entry ? 'Change' : 'Add'}
+                    </Button>
+                  </div>
+                )
+              })}
+            </div>
+            <div className="fx-actions__pair">
+              <Button variant="secondary" onClick={() => props.onPerson(member)}>
+                Edit person
               </Button>
-            ))}
+              <Button variant="secondary" onClick={() => props.onProfile(member)}>
+                Open profile
+              </Button>
+            </div>
+            <Button variant="quiet" onClick={() => props.onRemove(member)}>
+              Remove from day
+            </Button>
           </div>
         ) : null}
-        <Text as="h3" variant="caption" className="fx-panel__title">
-          Person
-        </Text>
-        <div className="fx-actions__pair">
-          <Button variant="secondary" onClick={() => props.onPerson(member)}>
-            Edit person
-          </Button>
-          <Button variant="secondary" onClick={() => props.onProfile(member)}>
-            Open profile
-          </Button>
-        </div>
-        <Button variant="quiet" onClick={() => props.onRemove(member)}>
-          Remove from day
-        </Button>
       </div>
     </section>
   )
+}
+/** The one thing that is so about them now, or what comes next. */
+function nowOf(
+  member: Member,
+  entries: readonly EntryRow[],
+  away: 'break' | 'meal' | undefined,
+  nowMin: number | null,
+  need: ReturnType<typeof needs>,
+): { eyebrow: string; text: string; sub: string } {
+  const mine = entries
+    .filter((e) => e.shiftId === member.id)
+    .sort((a, b) => a.startMin - b.startMin)
+  const word = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
+  if (member.callOut) return { eyebrow: 'Now', text: 'Called out', sub: '' }
+  if (away) {
+    const on = mine.filter((e) => e.kind === away && e.takenAt !== null).pop()
+    const back = on?.takenAt != null ? minuteOfDay(on.takenAt) + on.lengthMin : null
+    return {
+      eyebrow: 'Now',
+      text: `On ${away}`,
+      sub: back !== null ? `back ${formatTime(back)}` : '',
+    }
+  }
+  const next = mine.find((e) => !isDone(e))
+  if (next)
+    return {
+      eyebrow: 'Next',
+      text: `${word(next.kind)} ${formatTime(next.startMin)}`,
+      sub: untilWords(next.startMin, nowMin),
+    }
+  if (mine.length > 0) return { eyebrow: 'Today', text: 'Break and meal done', sub: '' }
+  if (need.reason || (!need.break && !need.meal))
+    return { eyebrow: 'Today', text: 'No break or meal', sub: '' }
+  return { eyebrow: 'Next', text: 'Not planned yet', sub: '' }
 }

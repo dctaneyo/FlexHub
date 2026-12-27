@@ -111,10 +111,8 @@ export function ScheduleScreen() {
   const ignored = useMemo(() => readIgnored(day?.fields.ignoredWarnings), [day])
   const visible = warnings.filter((w) => !ignored.has(w.id))
   const ignoredCount = warnings.length - visible.length
-  // A long list would push the schedule off the screen: on a phone it is one line until tapped,
-  // and on a bigger screen three show and the rest are a tap away.
+  // A long list would push the schedule off the screen, so it is one line until tapped.
   const [allWarnings, setAllWarnings] = useState(false)
-  const FEW = 3
   const ignoreAll = () => {
     const before = writeIgnored(ignored)
     void setIgnoredWarnings(date, writeIgnored([...ignored, ...visible.map((w) => w.id)]))
@@ -225,16 +223,14 @@ export function ScheduleScreen() {
                   }
                 />
                 <div className="fx-schedule__switch">
-                  {roomy ? null : (
-                    <p className="fx-schedule__most">
-                      <span>
-                        <b>{most.breaks}</b> on break at most
-                      </span>{' '}
-                      <span>
-                        <b>{most.meals}</b> on meal at most
-                      </span>
-                    </p>
-                  )}
+                  <p className="fx-schedule__most">
+                    <span>
+                      <b>{most.breaks}</b> on break at most
+                    </span>{' '}
+                    <span>
+                      <b>{most.meals}</b> on meal at most
+                    </span>
+                  </p>
                   {/* Spikes shape every rebuild, so they are always in reach. */}
                   <Button onClick={() => setSpikesOpen(true)}>
                     {spikes.length === 0 ? 'Spikes' : `Spikes (${spikes.length})`}
@@ -272,7 +268,7 @@ export function ScheduleScreen() {
                   ? 'Nobody on this day needs a schedule.'
                   : `${planned} team ${planned === 1 ? 'member needs' : 'members need'} a break or meal.`}
               </Text>
-            ) : visible.length > 0 && !allWarnings && !roomy ? (
+            ) : visible.length > 0 && !allWarnings ? (
               // One line: how many, what they are, and the fix. The whole list is a tap away.
               <div className="fx-schedule__line" role="status">
                 <button
@@ -297,7 +293,7 @@ export function ScheduleScreen() {
             ) : visible.length > 0 ? (
               <div className="fx-schedule__nudge" role="status">
                 <ul className="fx-schedule__warnings">
-                  {(roomy && !allWarnings ? visible.slice(0, FEW) : visible).map((w) => (
+                  {visible.map((w) => (
                     <li key={w.id}>{w.text}</li>
                   ))}
                 </ul>
@@ -312,15 +308,9 @@ export function ScheduleScreen() {
                   <Button variant="quiet" onClick={ignoreAll}>
                     Ignore
                   </Button>
-                  {roomy && visible.length > FEW ? (
-                    <Button variant="quiet" onClick={() => setAllWarnings((v) => !v)}>
-                      {allWarnings ? 'Show fewer' : `Show all ${visible.length}`}
-                    </Button>
-                  ) : roomy ? null : (
-                    <Button variant="quiet" onClick={() => setAllWarnings(false)}>
-                      Show less
-                    </Button>
-                  )}
+                  <Button variant="quiet" onClick={() => setAllWarnings(false)}>
+                    Show less
+                  </Button>
                 </div>
               </div>
             ) : ignoredCount > 0 ? (
@@ -374,12 +364,9 @@ export function ScheduleScreen() {
               }
             />
           )}
-          {roomy && shownView !== 'plan' && !overnightOnly ? (
-            <Text tone="graphite" variant="label" data>
-              At most {most.breaks} on break and {most.meals} on meal at once
-              {roomy && shownView === 'time'
-                ? '. Click a block to edit it, or drag it to move it in 15 minute steps.'
-                : ''}
+          {roomy && shownView === 'time' && !overnightOnly ? (
+            <Text tone="graphite" variant="label" className="fx-schedule__hint">
+              Click a block to edit it, or drag it to move it in 15 minute steps.
             </Text>
           ) : null}
         </section>

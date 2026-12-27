@@ -226,6 +226,9 @@ test('someone in the wrong work center is moved from their shift, without taking
   // Kim is in Fulfillment; she works in Inbound today. Her panel says where she is.
   await person(page, /^Kim/).click()
   const panel = page.getByRole('dialog', { name: 'Kim' })
+  await expect(panel).toContainText('Fulfillment · 6a–2:30p')
+  // Changing where they work sits under More, with the rest of their day.
+  await panel.getByRole('button', { name: /^More/ }).click()
   await expect(panel.getByRole('group', { name: "Kim's day" })).toContainText('Works in')
   await expect(panel.getByRole('group', { name: "Kim's day" })).toContainText('Fulfillment')
   await panel.getByRole('button', { name: 'Change work center' }).click()

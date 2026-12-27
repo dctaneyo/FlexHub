@@ -6,11 +6,12 @@
     z-index: 100;
     display: flex;
     background: var(--scrim);
+    animation: fx-dim var(--dur-slide) var(--ease-out);
   }
-  /* The copy that plays the way out: the dim goes at once, and only the panel moves. */
+  /* The copy that plays the way out: the dim lifts while the panel slides away. */
   .fx-scrim[data-leaving] {
-    background: transparent;
     pointer-events: none;
+    animation: fx-dim var(--dur-slide) var(--ease-in) reverse forwards;
   }
 
   .fx-scrim[data-variant="sheet"] {
@@ -188,7 +189,12 @@
     outline-color: var(--paper);
   }
 
-  /* Every overlay slides; nothing fades. */
+  /* Every overlay slides; only the dim behind it fades. */
+  @keyframes fx-dim {
+    from {
+      background-color: transparent;
+    }
+  }
   @keyframes fx-slide-up {
     from {
       transform: translateY(100%);

@@ -238,9 +238,21 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* The table on one pane of frosted white. */
+  .fx-table__pane {
+    width: 100%;
+    padding: 0 var(--space-2);
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--tile);
+    box-shadow: var(--glass-lift);
+  }
   .fx-table {
     width: 100%;
     border-collapse: collapse;
+  }
+  .fx-table tbody tr:last-child > * {
+    border-bottom: 0;
   }
   .fx-table th,
   .fx-table td {
@@ -291,9 +303,14 @@
     color: var(--ink);
     font: inherit;
     font-size: var(--text-lead);
-    font-weight: var(--weight-label);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
     text-align: start;
     cursor: pointer;
+  }
+  .fx-table__name .fx-roster__badges {
+    margin-inline-start: var(--space-2);
+    vertical-align: middle;
   }
   .fx-table__with {
     display: block;
@@ -324,12 +341,20 @@
     gap: var(--space-2);
   }
   /* One tap to see a single work center. Only there when the day has more than one. */
+  /* One row that slides sideways, so the chips never push the team down. */
   .fx-chips {
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
+    flex-wrap: nowrap;
     align-self: stretch;
     gap: var(--space-2);
     min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .fx-chips .fx-chip {
+    flex: none;
   }
   /* On a phone the chips are one row that slides sideways, so they do not push the team down. */
   @media (max-width: 47.99rem) {
@@ -387,16 +412,15 @@
     font-stretch: var(--stretch-label);
     font-variant-numeric: tabular-nums;
   }
-  .fx-table__center {
-    color: var(--graphite);
-  }
-  .fx-table__time {
-    font-family: var(--font-data);
-    font-weight: var(--weight-data);
-    white-space: nowrap;
-  }
+  /* What supports the name is narrow and light. */
+  .fx-table__center,
+  .fx-table__time,
   .fx-table__id {
     color: var(--graphite);
+    font-size: var(--text-label);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+    white-space: nowrap;
   }
   .fx-table__menu {
     width: 3.5rem;
@@ -408,12 +432,14 @@
   .fx-table__none {
     color: var(--graphite);
   }
+  /* Break and meal on one line, the meal in red. */
   .fx-table__planned {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-family: var(--font-data);
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
     font-size: var(--text-label);
+    font-weight: var(--weight-label);
+    font-stretch: var(--stretch-label);
     white-space: nowrap;
   }
   .fx-table__planned > span {
@@ -425,9 +451,10 @@
     color: var(--graphite);
   }
   .fx-table__kind {
-    color: var(--graphite);
-    font-family: var(--font-ui);
-    font-size: var(--text-caption);
+    color: inherit;
+  }
+  .fx-table__planned > span[data-kind="meal"]:not([data-done]) {
+    color: var(--over);
   }
   .fx-table tr[data-pickable] {
     cursor: pointer;
@@ -435,12 +462,17 @@
   .fx-table tr[data-pickable]:active > * {
     background: var(--press);
   }
+  /* The person picked: their row is tinted, with a bar of ink at its start. */
   .fx-table tr[data-selected="true"] > * {
-    background: var(--rail-active);
+    background: var(--press);
+  }
+  .fx-table tr[data-selected="true"] > :first-child {
+    box-shadow: var(--picked-bar);
   }
   .fx-table tr[data-called-out] .fx-table__pick,
   .fx-table tr[data-called-out] .fx-table__time {
     color: var(--graphite);
+    text-decoration: line-through;
   }
   /* A wide screen: the table and one panel, each scrolling by itself, the panel flush to the edge
      and running to the bottom. */

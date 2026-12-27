@@ -52,6 +52,7 @@ async function addMember(page: Page, name: string, goesBy?: string) {
       .getByRole('button')
       .filter({ hasText: new RegExp(`^${name.split(', ')[1]}`) })
       .click()
+    await page.getByRole('dialog').getByRole('button', { name: /^More/ }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Edit person' }).click()
     await page.getByLabel('Goes by (optional)').fill(goesBy)
     await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -107,6 +108,7 @@ test('a person is edited apart from their shift, and the ID is checked', async (
         .filter((b) => b.h > 0 && b.h < 47.5),
     )
   expect(small).toEqual([])
+  await panel.getByRole('button', { name: /^More/ }).click()
   await panel.getByRole('button', { name: 'Edit person' }).click()
   const sheet = page.getByRole('dialog', { name: 'Edit Dee' })
   await sheet.getByLabel('Employee ID (optional)').fill('12')
@@ -137,6 +139,7 @@ test('a change on one device appears on another straight away, including edits a
   await other.page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
 
   await row(page, 'Kimmy').click()
+  await page.getByRole('dialog').getByRole('button', { name: /^More/ }).click()
   await page.getByRole('button', { name: 'Remove from day' }).click()
   await expect(row(other.page, 'Kimmy')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -200,6 +203,7 @@ test('one person on two profiles is merged by giving them the same ID', async ({
   await expect(row(page, /Georgine Kah #3006/)).toBeVisible()
   await expect(row(page, /Georgine Kah #6376/)).toBeVisible()
   await row(page, /#6376/).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^More/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Edit person' }).click()
   const sheet = page.getByRole('dialog', { name: /^Edit/ })
   await sheet.getByLabel('Employee ID (optional)').fill('3006')

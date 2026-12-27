@@ -79,6 +79,7 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
     (page.viewportSize()?.height ?? 0) - 12,
   )
   await page.getByRole('button', { name: /^Ren$/ }).click()
+  await teamPanel.getByRole('button', { name: /^More/ }).click()
   await expect(teamPanel.getByRole('button', { name: 'Change shift' })).toBeVisible()
   await noSidewaysScroll(page)
 

@@ -221,6 +221,8 @@ test('on a wide screen, people from another work center have a column on Team an
   // The panel says where they work, and the switches are there.
   await mel.click()
   const panel = page.getByRole('complementary', { name: 'Team details' })
+  await expect(panel).toContainText('Specialty › Tech')
+  await panel.getByRole('button', { name: /^More/ }).click()
   await expect(panel.getByRole('group', { name: "Mel's day" })).toContainText('Specialty › Tech')
   await expect(panel.getByRole('group', { name: "Mel's day" })).toContainText('---')
   // On the Floor they are timed from a group of their own.

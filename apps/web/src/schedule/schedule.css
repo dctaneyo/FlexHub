@@ -133,6 +133,31 @@
       margin-top: calc(var(--space-3) * -1);
     }
   }
+  /* A tablet or desktop: the views, the counts, Spikes and the menu in one row, the problems in
+     one line under it. */
+  @media (min-width: 48rem) {
+    .fx-schedule__side {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3) var(--space-4);
+      max-width: none;
+    }
+    .fx-schedule__switch {
+      flex: 1 1 auto;
+    }
+    .fx-schedule__most {
+      flex: 0 1 auto;
+    }
+    .fx-schedule__switch > .fx-button {
+      margin-inline-start: auto;
+    }
+    .fx-schedule__side > .fx-schedule__line,
+    .fx-schedule__side > .fx-schedule__nudge,
+    .fx-schedule__side > .fx-text {
+      flex: 1 1 100%;
+    }
+  }
   /* What is wrong, each in a line of its own, with the two ways to deal with it beside it: fix it,
      or say it is fine. */
   .fx-schedule__nudge {

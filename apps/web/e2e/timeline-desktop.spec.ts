@@ -215,12 +215,12 @@ test('the team is a table you can search, and on a wide screen tick, pick and ch
   expect(count?.x).toBeGreaterThan((buttons?.x ?? 0) + (buttons?.width ?? 0))
   if (tablet) {
     // Without a panel, tapping anywhere on a row opens the editor, as on a phone.
-    await page.getByRole('row').filter({ hasText: 'Ren' }).getByText('6:00a to 2:30p').click()
+    await page.getByRole('row').filter({ hasText: 'Ren' }).getByText('6a–2:30p').click()
     await expect(page.getByRole('dialog')).toBeVisible()
     return
   }
   // Anywhere on a row picks the person, not only the name.
-  await page.getByRole('row').filter({ hasText: 'Tia' }).getByText('6:00a to 2:30p').click()
+  await page.getByRole('row').filter({ hasText: 'Tia' }).getByText('6a–2:30p').click()
   await expect(page.getByRole('complementary', { name: 'Team details' })).toContainText('Tia')
   await expect(page.getByRole('row').filter({ hasText: 'Tia' })).toHaveAttribute(
     'data-selected',
@@ -288,13 +288,13 @@ test('a profile opens in a sheet over the team, and Notes keep an editor open be
   // Open profile: a sheet over the table, not a page of its own.
   if (tablet) {
     await page.getByRole('button', { name: /^Ren$/ }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^More/ }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Open profile' }).click()
   } else {
     await page.getByRole('button', { name: /^Ren$/ }).click()
-    await page
-      .getByRole('complementary', { name: 'Team details' })
-      .getByRole('button', { name: 'Open profile' })
-      .click()
+    const details = page.getByRole('complementary', { name: 'Team details' })
+    await details.getByRole('button', { name: /^More/ }).click()
+    await details.getByRole('button', { name: 'Open profile' }).click()
   }
   const sheet = page.getByRole('dialog', { name: 'Ren' })
   await expect(sheet).toBeVisible()
@@ -426,9 +426,10 @@ test('warnings name who and when, rebuild or ignore sit beside them, and the vie
   const one = await views.getByRole('radio').first().boundingBox()
   expect(one?.width).toBeLessThanOrEqual(64)
   await expect(page.getByRole('button', { name: 'Spikes' })).toBeVisible()
-  // The warning says who, and there is a link to fix it and one to ignore it.
+  // The warning says who in one line with Rebuild; tapping it shows the list and Ignore.
   const warning = page.getByText('Jo has no break or meal yet.')
   await expect(warning).toBeVisible()
+  await page.getByRole('button', { name: /^1 to look at/ }).click()
   await page.getByRole('button', { name: 'Ignore' }).click()
   await expect(warning).toHaveCount(0)
   await expect(page.getByText('1 warning ignored for this day.')).toBeVisible()

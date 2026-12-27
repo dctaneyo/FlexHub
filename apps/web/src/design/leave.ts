@@ -37,8 +37,14 @@ function playOut(node: HTMLElement, parent: HTMLElement) {
   ghost.dataset.leaving = 'true'
   parent.appendChild(ghost)
   const gone = () => ghost.remove()
-  // The slide is on the ghost itself or on its panel; either one ending is the end of it.
-  ghost.addEventListener('animationend', gone, { once: true })
+  // The dim and the slide each end on their own; the copy goes once nothing is still playing.
+  const ended = () => {
+    if (ghost.getAnimations({ subtree: true }).every((a) => a.playState !== 'running')) {
+      ghost.removeEventListener('animationend', ended)
+      gone()
+    }
+  }
+  ghost.addEventListener('animationend', ended)
   // If nothing is set to play (or this browser cannot say), no copy is left behind.
   if (typeof ghost.getAnimations !== 'function') return gone()
   ghost.getBoundingClientRect()

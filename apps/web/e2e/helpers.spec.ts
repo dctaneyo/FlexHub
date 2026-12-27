@@ -45,6 +45,7 @@ test('someone from another work center is marked trained on their profile, and b
     .click()
   // Mark Dee as trained.
   await page.getByRole('button').filter({ hasText: /^Dee/ }).click()
+  await page.getByRole('dialog', { name: 'Dee' }).getByRole('button', { name: /^More/ }).click()
   await page
     .getByRole('dialog', { name: 'Dee' })
     .getByRole('button', { name: 'Edit person' })

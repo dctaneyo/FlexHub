@@ -7,9 +7,16 @@
     flex-direction: column;
     gap: var(--space-3);
   }
+  /* The day on one pane: near-white and solid, so the names and hours that stay put cover what
+     scrolls under them. */
   .fx-timeline__scroll {
+    padding: 0 var(--space-3) 0 var(--space-4);
     overflow: auto;
     overscroll-behavior: contain;
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--sheet);
+    box-shadow: var(--glass-lift);
   }
   /* On a tablet or desktop the timeline fills what is left of the window and scrolls inside it, so
      the hours have something to stay at the top of. */
@@ -66,8 +73,8 @@
     top: 0;
     z-index: 6;
     min-height: 2.75rem;
-    border-bottom: var(--hairline) solid var(--edge);
-    background: var(--paper);
+    border-bottom: var(--hairline) solid var(--rule);
+    background: var(--sheet);
   }
   .fx-timeline__who {
     position: sticky;
@@ -76,9 +83,10 @@
     display: flex;
     align-items: center;
     padding-inline-end: var(--space-2);
-    background: var(--paper);
+    background: var(--sheet);
     font-size: var(--text-body);
-    font-weight: var(--weight-label);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
     overflow-wrap: anywhere;
   }
   .fx-timeline__track {
@@ -92,8 +100,9 @@
     left: var(--at);
     z-index: 5;
     color: var(--graphite);
-    font-family: var(--font-data);
     font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
     transform: translateX(-50%);
   }
   /* Behind each row: a line at every hour, and a much fainter one at the quarters. */
@@ -120,9 +129,9 @@
     top: 50%;
     left: var(--from);
     right: calc(100% - var(--to));
-    height: 1.25rem;
+    height: 0.75rem;
     border-radius: var(--radius-control);
-    background: var(--tile);
+    background: var(--strip-track);
     transform: translateY(-50%);
   }
   /* A shift cut at midnight is square where it is cut, and says when it really ends. */
@@ -185,8 +194,8 @@
     padding: 0 var(--space-1);
     border: var(--stroke) solid var(--ink);
     border-radius: var(--radius-control);
-    background: var(--sheet);
-    color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
     font: inherit;
     font-size: var(--text-caption);
     font-weight: var(--weight-title);
@@ -199,9 +208,10 @@
     background: var(--tile-over);
     color: var(--on-tile-over);
   }
+  /* Done: grey, with its check, so what is still to come stands out. */
   .fx-timeline__block[data-state="taken"] {
-    border-color: var(--tile-run);
-    background: var(--tile-run);
+    border-color: var(--graphite);
+    background: var(--graphite);
     color: var(--on-tile-run);
   }
   /* A meal that was taken keeps its red edge, so it still reads as a meal. */
@@ -266,11 +276,12 @@
     position: absolute;
     top: var(--space-1);
     left: 50%;
-    padding: 0 var(--space-1);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-control);
     background: var(--spruce);
     color: var(--on-spruce);
-    font-family: var(--font-data);
     font-size: var(--text-caption);
+    font-weight: var(--weight-title);
     white-space: nowrap;
     transform: translateX(-50%);
   }
@@ -281,23 +292,23 @@
     margin: 0;
     color: var(--graphite);
     font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
   }
   .fx-timeline__legend span::before {
     content: "";
     display: inline-block;
-    width: 0.75rem;
-    height: 0.75rem;
+    width: 0.875rem;
+    height: 0.5rem;
     margin-inline-end: var(--space-1);
-    border: var(--stroke) solid var(--ink);
-    border-radius: 0;
-    vertical-align: -1px;
+    border: var(--hairline) solid var(--ink);
+    border-radius: var(--radius-control);
+    background: var(--ink);
+    vertical-align: 1px;
   }
   .fx-timeline__legend [data-key="shift"]::before {
-    border-color: var(--tile);
-    background: var(--tile);
-  }
-  .fx-timeline__legend [data-key="break"]::before {
-    background: var(--sheet);
+    border-color: transparent;
+    background: var(--strip-track);
   }
   .fx-timeline__legend [data-key="meal"]::before {
     border-color: var(--tile-over);
@@ -308,8 +319,8 @@
     background: var(--over-tint);
   }
   .fx-timeline__legend [data-key="taken"]::before {
-    border-color: var(--tile-run);
-    background: var(--tile-run);
+    border-color: var(--graphite);
+    background: var(--graphite);
   }
   @media (pointer: coarse) {
     .fx-timeline__row {
