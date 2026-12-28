@@ -680,7 +680,7 @@ test('focus shows the timeline alone over the whole screen, with more people, an
   const before = await seen()
   await page.getByRole('button', { name: 'Focus' }).click()
   const timeline = page.getByRole('region', { name: 'Timeline' })
-  await expect(timeline).toBeVisible()
+  await expect(timeline).toHaveAttribute('data-focus', 'true')
   await page.waitForFunction(() => document.getAnimations().length === 0)
   // The whole screen, with the header, the tabs and the controls out of reach behind it.
   const box = await timeline.boundingBox()
@@ -691,7 +691,7 @@ test('focus shows the timeline alone over the whole screen, with more people, an
   // The arrows and blocks still work inside it.
   await page.getByRole('button', { name: 'Later hours' }).click()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('region', { name: 'Timeline' })).toHaveCount(0)
+  await expect(timeline).not.toHaveAttribute('data-focus', 'true')
   await expect(page.getByRole('navigation', { name: 'Main' })).not.toHaveAttribute('inert', '')
   await page.getByRole('button', { name: 'Focus' }).click()
   await page.getByRole('button', { name: 'Done' }).click()

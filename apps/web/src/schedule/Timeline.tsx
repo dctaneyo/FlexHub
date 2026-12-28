@@ -177,8 +177,8 @@ export function Timeline({
       className="fx-timeline"
       data-dragging={drag ? 'true' : undefined}
       data-focus={focus ? 'true' : undefined}
-      role={focus ? 'region' : undefined}
-      aria-label={focus ? 'Timeline' : undefined}
+      role="region"
+      aria-label="Timeline"
     >
       {/* The key is first: the list can be long, and the key is needed from the top. */}
       <div className="fx-timeline__head">
