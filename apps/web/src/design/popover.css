@@ -26,7 +26,8 @@
     overscroll-behavior: contain;
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
-    background: var(--glass-fill-strong);
+    /* Nearly solid: there is no blur, so what is behind must not show through the words. */
+    background: var(--menu-fill);
     box-shadow: var(--glass-shadow);
     color: var(--on-frame);
   }
@@ -105,5 +106,31 @@
   .fx-menu__item[data-destructive="true"] {
     background: var(--tile-over);
     color: var(--on-tile-over);
+  }
+  /* A drop-down of choices under a field, as on macOS and iPadOS: no dim behind it, a check
+     beside the current choice, and no lines between the choices. */
+  .fx-popover-scrim[data-choices="true"],
+  .fx-popover-scrim[data-choices="true"][data-leaving] {
+    background: transparent;
+    animation: none;
+  }
+  .fx-popover-scrim[data-choices="true"] .fx-menu {
+    padding: var(--space-1);
+    border-radius: var(--radius-control);
+  }
+  .fx-popover-scrim[data-choices="true"] .fx-menu__item {
+    gap: var(--space-2);
+    padding: 0 var(--space-4) 0 var(--space-2);
+    border-bottom: 0;
+    border-radius: var(--radius-mark);
+  }
+  .fx-popover-scrim[data-choices="true"] .fx-menu__item[aria-checked="true"] {
+    font-weight: var(--weight-label);
+  }
+  .fx-menu__check {
+    display: inline-flex;
+    justify-content: center;
+    width: 1.25rem;
+    color: var(--spruce);
   }
 }

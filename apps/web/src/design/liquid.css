@@ -139,6 +139,17 @@
   .fx-stepper__value {
     border: 0;
   }
+  /* A button that is only words, such as Remove in a list: red type, no capsule. */
+  .fx-button.fx-text-button[data-variant],
+  .fx-button.fx-text-button[data-variant]:active {
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    color: var(--over);
+  }
+  .fx-button.fx-text-button[data-variant]:active {
+    opacity: 0.6;
+  }
   /* The sidebar button, as on macOS: only the icon, blue while the sidebar is open. */
   .fx-icon-button.fx-side__toggle[data-variant],
   .fx-icon-button.fx-side__toggle[data-variant]:active {

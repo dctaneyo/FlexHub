@@ -12,6 +12,9 @@ export interface PickerTriggerProps {
   error?: string
   disabled?: boolean
   onOpen: () => void
+  /** What it opens: a sheet (a dialog) or a drop-down menu. */
+  popup?: 'dialog' | 'menu'
+  expanded?: boolean
   triggerRef?: Ref<HTMLButtonElement>
 }
 
@@ -27,6 +30,8 @@ export function PickerTrigger({
   error,
   disabled = false,
   onOpen,
+  popup = 'dialog',
+  expanded,
   triggerRef,
 }: PickerTriggerProps) {
   const id = useId()
@@ -38,7 +43,8 @@ export function PickerTrigger({
         id={id}
         type="button"
         className="fx-picker__trigger"
-        aria-haspopup="dialog"
+        aria-haspopup={popup}
+        aria-expanded={expanded}
         aria-labelledby={`${labelId(id)} ${valueId}`}
         aria-describedby={describedBy(id, hint, error)}
         aria-invalid={error ? true : undefined}

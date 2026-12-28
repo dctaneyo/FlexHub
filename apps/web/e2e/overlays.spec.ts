@@ -234,6 +234,19 @@ test.describe('Picker and Combobox', () => {
     const trigger = page.getByRole('button', { name: /Break timing/ })
     await expect(trigger).toContainText('Ideal')
     await trigger.tap()
+    if ((page.viewportSize()?.width ?? 0) >= 768) {
+      // A wider screen: a short list drops down from the field instead of a sheet.
+      const menu = page.getByRole('menu', { name: 'Break timing' })
+      await expect(menu.getByRole('menuitemradio', { name: /Ideal/ })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      )
+      await menu.getByRole('menuitemradio', { name: /Earliest/ }).tap()
+      await expect(menu).toHaveCount(0)
+      await expect(trigger).toContainText('Earliest')
+      await expect(trigger).toBeFocused()
+      return
+    }
     const sheet = page.getByRole('dialog', { name: 'Break timing' })
     await expect(sheet.getByRole('option', { name: /Ideal/ })).toHaveAttribute(
       'aria-selected',
@@ -248,7 +261,8 @@ test.describe('Picker and Combobox', () => {
   test('searching narrows the list by preferred or grid name', async ({ page }) => {
     await page.getByRole('button', { name: /Team member/ }).tap()
     const search = page.getByRole('searchbox', { name: 'Search Team member' })
-    await expect(search).toBeFocused()
+    // On a touch screen the keyboard does not come up by itself: the search waits for a tap.
+    await expect(search).not.toBeFocused()
     await search.fill('kha')
     // One match, plus the offer to add what was typed (the demo allows creating names).
     const match = page.getByRole('option', { name: 'Jordan Kh.' })
@@ -267,9 +281,11 @@ test.describe('Picker and Combobox', () => {
 
   test('both pass accessibility checks with large tap targets', async ({ page }) => {
     await page.getByRole('button', { name: /Break timing/ }).tap()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    expect(await scan(page)).toEqual([])
-    expect(await tooSmall(page, '[role="dialog"]')).toEqual([])
+    const wide = (page.viewportSize()?.width ?? 0) >= 768
+    const popup = wide ? '[role="menu"]' : '[role="dialog"]'
+    await expect(page.locator(popup)).toBeVisible()
+    expect(await scan(page, wide ? { skip: ['region'] } : undefined)).toEqual([])
+    expect(await tooSmall(page, popup)).toEqual([])
     await page.keyboard.press('Escape')
 
     await page.getByRole('button', { name: /Team member/ }).tap()

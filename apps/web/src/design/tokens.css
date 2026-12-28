@@ -119,6 +119,8 @@
     /* A highlight while it moves, or a knob while pressed: clear glass. */
     /* The sidebar button while the sidebar is open: the system blue of macOS. */
     --side-on: #007aff;
+    /* A menu or drop-down: nearly solid, so the page under it does not show through. */
+    --menu-fill: rgb(251 250 252 / 0.98);
     /* The grab handle at the top of a sheet on a phone. */
     --grab: rgb(20 16 22 / 0.22);
     --glass-moving: rgb(255 255 255 / 0.45);

@@ -81,7 +81,13 @@ export function Modal({
     lockPage()
 
     const el = panel.current
-    const target = el?.querySelector<HTMLElement>('[data-autofocus]') ?? el
+    // On a touch screen a text field is never focused for you: that would raise the keyboard
+    // over the sheet before anyone asked to type. The panel takes focus instead.
+    const marked = el?.querySelector<HTMLElement>('[data-autofocus]') ?? null
+    const typing = marked?.matches('input, textarea, [contenteditable="true"]') ?? false
+    const touch =
+      typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+    const target = marked && !(typing && touch) ? marked : el
     target?.focus()
 
     const onKeyDown = (event: KeyboardEvent) => {

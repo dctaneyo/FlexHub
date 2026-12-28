@@ -7,7 +7,7 @@ import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
 import { EmptyState } from '../shell/EmptyState'
-import { useLayout } from '../shell/useLayout'
+import { useDesktop } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import { useDayRoster } from '../team/useDayRoster'
 import { removeNote, restoreNote, saveNote, setDone } from './actions'
@@ -36,10 +36,11 @@ export function NotesScreen() {
   const noteRows = useRows('notes')
   const dayRows = useRows('days')
   const [editing, setEditing] = useState<Note | 'new' | null>(null)
-  // A tablet or desktop keeps the editor open beside the notes, so there is no "New note" to press.
-  const layout = useLayout()
-  const inline = layout !== 'phone'
-  const split = layout === 'wide'
+  // A computer keeps the editor open beside the notes, so there is no "New note" to press. A
+  // phone, a tablet and a Duo have New note, which opens the editor in a sheet.
+  const desktop = useDesktop()
+  const inline = desktop
+  const split = desktop
   const [pickedId, setPickedId] = useState<string | null>(null)
   // A new key makes the editor start again, blank, after a save.
   const [fresh, setFresh] = useState(0)
@@ -158,7 +159,6 @@ export function NotesScreen() {
       {inline ? (
         <>
           <div className="fx-notes__main">
-            {!split ? <div className="fx-notes__inline">{editor}</div> : null}
             {empty ? (
               <Text tone="graphite">No notes yet.</Text>
             ) : (

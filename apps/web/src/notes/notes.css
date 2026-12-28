@@ -26,10 +26,19 @@
     gap: var(--space-2);
     width: 100%;
   }
+  /* Each group of notes (still open, this day) sits on one pane, as a grouped list on iOS, so
+     the background stays out of the way of the words. */
   .fx-notes__list {
     margin: 0;
-    padding: 0;
+    padding: 0 var(--space-4);
     list-style: none;
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--glass-fill-strong);
+    box-shadow: var(--glass-shadow);
+  }
+  .fx-notes__item:last-child > .fx-notes__rule {
+    display: none;
   }
   .fx-notes__item {
     display: grid;
@@ -85,14 +94,6 @@
     gap: var(--space-6);
     width: 100%;
     min-width: 0;
-  }
-  /* The editor above the notes on a smaller screen: the same pane of glass. */
-  .fx-notes__inline {
-    padding: var(--space-6);
-    border: var(--hairline) solid var(--glass-edge);
-    border-radius: var(--radius-sheet);
-    background: var(--glass-fill-strong);
-    box-shadow: var(--glass-shadow);
   }
   .fx-notes__lists {
     display: flex;

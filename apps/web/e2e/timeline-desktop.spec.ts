@@ -315,8 +315,19 @@ test('a profile opens in a sheet over the team, and Notes keep an editor open be
   expect(meta?.y).toBeLessThan(body?.y ?? 0)
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  // Notes: the editor is open, so typing is the first step.
+  // Notes on a tablet: as on a phone, New note opens the editor in a sheet.
   await page.getByRole('link', { name: /^Notes/ }).click()
+  if (tablet) {
+    await page.getByRole('button', { name: 'New note' }).click()
+    await page.getByLabel('Note', { exact: true }).fill('Dock doors need a sweep')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Dock doors need a sweep/ })).toBeVisible()
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+    return
+  }
+  // Notes on a computer: the editor is open, so typing is the first step.
   await expect(page.getByRole('button', { name: 'New note' })).toHaveCount(0)
   await page.getByLabel('Note', { exact: true }).fill('Dock doors need a sweep')
   await page.getByRole('button', { name: 'Save', exact: true }).click()

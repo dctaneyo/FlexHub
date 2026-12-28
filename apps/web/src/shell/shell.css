@@ -140,7 +140,24 @@
       height: auto;
       overflow: visible;
       clip-path: none;
-      order: -1;
+    }
+    /* Three columns, the outer two always equal: the date sits at the exact middle whatever the
+       title's length, so it stays still when you change screens. */
+    .fx-shell__bar {
+      display: grid;
+      grid-template-areas: "title day tools";
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+    .fx-shell__bar > .fx-shell__title {
+      grid-area: title;
+      justify-self: start;
+    }
+    .fx-shell__bar > .fx-team__day {
+      grid-area: day;
+    }
+    .fx-shell__bar > .fx-shell__tools {
+      grid-area: tools;
+      justify-self: end;
     }
   }
 
@@ -433,6 +450,13 @@
     }
   }
 
+  /* Beside the sidebar: the sidebar already allows for the screen's side inset, so the page does
+     not add it again. Every screen starts its content the same distance from the sidebar. */
+  @media (min-width: 48rem) {
+    .fx-shell__main {
+      padding-left: var(--space-4);
+    }
+  }
   /* A desktop window: use the width. Content sits against the rail, with room to breathe. */
   @media (min-width: 64rem) {
     .fx-shell__main {

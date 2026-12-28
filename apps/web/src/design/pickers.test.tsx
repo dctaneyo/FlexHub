@@ -199,6 +199,43 @@ const breakRules = [
 ]
 
 describe('Picker', () => {
+  // A phone, where it opens a sheet. A wider screen is tested at the end.
+  const wide = (on: boolean) => {
+    window.matchMedia = ((query: string) => ({
+      matches: on && /min-width/.test(query),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+  }
+  const realMatch = window.matchMedia
+  beforeEach(() => wide(false))
+  afterEach(() => {
+    window.matchMedia = realMatch
+  })
+  it('drops down as a menu on a wider screen, with the current one checked', async () => {
+    wide(true)
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    mount(
+      <Picker
+        label="Type"
+        options={[
+          { value: 'a', label: 'General' },
+          { value: 'b', label: 'Safety' },
+        ]}
+        value="a"
+        onChange={onChange}
+      />,
+    )
+    const trigger = screen.getByRole('button', { name: /Type/ })
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+    await user.click(trigger)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.click(screen.getByRole('menuitemradio', { name: 'Safety' }))
+    expect(onChange).toHaveBeenCalledWith('b')
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
   it('shows the placeholder, then the chosen option, and keeps the label in its name', () => {
     const { rerender } = mount(
       <Picker

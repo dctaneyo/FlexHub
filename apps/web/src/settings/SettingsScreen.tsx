@@ -158,6 +158,7 @@ export function SettingsScreen() {
               {name === OWNED_CENTER ? null : (
                 <Button
                   variant="quiet"
+                  className="fx-text-button"
                   aria-label={`Remove ${name}`}
                   onClick={() => {
                     const before = settings.centers

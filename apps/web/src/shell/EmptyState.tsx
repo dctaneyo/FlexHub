@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
 import type { IconName } from '../design/icons'
@@ -11,12 +12,15 @@ export interface EmptyStateProps {
   /** A line under the title, only when the title alone does not say enough. */
   message?: string
   action?: { label: string; onClick: () => void; icon?: IconName; ariaLabel?: string }
+  /** Buttons of the screen's own, in the same place as the one action. */
+  lead?: ReactNode
 }
 
 /** An empty screen is an invitation to act. */
-export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
+export function EmptyState({ icon, title, message, action, lead }: EmptyStateProps) {
   return (
-    <section className="fx-empty" data-action={action ? 'true' : undefined}>
+    <section className="fx-empty" data-action={action || lead ? 'true' : undefined}>
+      {lead}
       {/* The button is first, where the buttons are on every other screen. */}
       {action ? (
         <Button

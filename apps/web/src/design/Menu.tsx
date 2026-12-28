@@ -22,6 +22,8 @@ export interface MenuItem {
   primary?: boolean
   /** Leave the menu open after this is chosen, for an item that swaps the list. */
   keepOpen?: boolean
+  /** For a list of choices: whether this is the current one, shown with a check. */
+  checked?: boolean
   onSelect: () => void
 }
 
@@ -63,7 +65,10 @@ export function MenuPopover({
   anchor,
   onClose,
   header,
+  choices = false,
 }: {
+  /** A drop-down of choices under a field: as wide as the field, no dim, a check by the current. */
+  choices?: boolean
   label: string
   items: readonly MenuItem[]
   /** Facts shown above the choices, for the thing the menu is about. Not a choice itself. */
@@ -81,6 +86,7 @@ export function MenuPopover({
     const el = menu.current
     if (!trigger || !el) return
     const a = trigger.getBoundingClientRect()
+    if (choices) el.style.minWidth = `${a.width}px`
     const size = { width: el.offsetWidth, height: el.scrollHeight }
     const placed = placePopover({
       anchor: a,
@@ -88,15 +94,21 @@ export function MenuPopover({
       viewport: { width: window.innerWidth, height: window.innerHeight },
     })
     // Hidden with opacity (not visibility) while measuring, so it can already take focus.
-    setStyle({ top: placed.top, left: placed.left, maxHeight: placed.maxHeight, opacity: 1 })
-  }, [anchor])
+    setStyle({
+      top: placed.top,
+      left: placed.left,
+      maxHeight: placed.maxHeight,
+      minWidth: choices ? a.width : undefined,
+      opacity: 1,
+    })
+  }, [anchor, choices])
 
   useEffect(() => {
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    menu.current?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')?.focus()
   }, [])
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const nodes = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const nodes = [...(menu.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
     const index = nodes.indexOf(document.activeElement as HTMLElement)
     let next: number | null = null
     if (event.key === 'ArrowDown') next = (index + 1) % nodes.length
@@ -123,6 +135,7 @@ export function MenuPopover({
       ref={scrim}
       role="presentation"
       className="fx-popover-scrim"
+      data-choices={choices ? 'true' : undefined}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -137,10 +150,12 @@ export function MenuPopover({
       >
         {header}
         {items.map((item) => (
+          // biome-ignore lint/a11y/useAriaPropsSupportedByRole: the role is menuitemradio whenever aria-checked is set
           <button
             key={item.label}
             type="button"
-            role="menuitem"
+            role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={item.checked}
             tabIndex={-1}
             data-destructive={item.destructive ? 'true' : undefined}
             data-primary={item.primary ? 'true' : undefined}
@@ -150,7 +165,13 @@ export function MenuPopover({
               if (!item.keepOpen) onClose()
             }}
           >
-            {item.icon ? <Icon name={item.icon} size="sm" /> : null}
+            {item.checked !== undefined ? (
+              <span className="fx-menu__check" aria-hidden="true">
+                {item.checked ? <Icon name="check" size="sm" /> : null}
+              </span>
+            ) : item.icon ? (
+              <Icon name={item.icon} size="sm" />
+            ) : null}
             {item.label}
           </button>
         ))}

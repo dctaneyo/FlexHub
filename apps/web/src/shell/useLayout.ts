@@ -22,3 +22,21 @@ function subscribe(listener: () => void): () => void {
 export function useLayout(): Layout {
   return useSyncExternalStore(subscribe, read, () => 'phone')
 }
+
+const DESKTOP = '(min-width: 64rem) and (pointer: fine)'
+
+function readDesktop(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(DESKTOP).matches
+}
+
+function subscribeDesktop(listener: () => void): () => void {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {}
+  const list = window.matchMedia(DESKTOP)
+  list.addEventListener('change', listener)
+  return () => list.removeEventListener('change', listener)
+}
+
+/** A wide window with a mouse or trackpad: a computer, not a tablet held sideways. */
+export function useDesktop(): boolean {
+  return useSyncExternalStore(subscribeDesktop, readDesktop, () => false)
+}

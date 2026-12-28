@@ -252,17 +252,14 @@ export function TeamScreen() {
             <Loading received={firstSync.received} />
           ) : null
         ) : members.length === 0 ? (
-          <>
-            {/* The same buttons in the same place as when there is a team: nothing above them. */}
-            <div className="fx-team__head">
-              <TeamActions onImport={() => setImporting(true)} onAdd={() => setAdding(true)} />
-            </div>
-            <EmptyState
-              icon="team"
-              title="No team added yet"
-              message="Import the grid or add people."
-            />
-          </>
+          // The same buttons in the same place as when there is a team, and the notice under them
+          // the same distance down as on every other empty screen.
+          <EmptyState
+            lead={<TeamActions onImport={() => setImporting(true)} onAdd={() => setAdding(true)} />}
+            icon="team"
+            title="No team added yet"
+            message="Import the grid or add people."
+          />
         ) : (
           <>
             <div className="fx-team__head">
