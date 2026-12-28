@@ -119,6 +119,14 @@
     /* A highlight while it moves, or a knob while pressed: clear glass. */
     /* The sidebar button while the sidebar is open: the system blue of macOS. */
     --side-on: #007aff;
+    /* The live card for meals about to be out of compliance: dark glass over the page. */
+    --live-fill: rgb(28 22 32 / 0.94);
+    --live-shadow: 0 10px 30px rgb(20 16 22 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --on-live: #ffffff;
+    --on-live-dim: rgb(255 255 255 / 0.72);
+    --live-track: rgb(255 255 255 / 0.18);
+    --live-red: #ff3b30;
+    --live-h: 4.5rem;
     /* A menu or drop-down: nearly solid, so the page under it does not show through. */
     --menu-fill: rgb(251 250 252 / 0.98);
     /* The grab handle at the top of a sheet on a phone. */

@@ -104,7 +104,7 @@ describe('needsYou', () => {
       member: { name: 'Ren' },
       action: 'send-meal',
       compliance: true,
-      text: 'MEAL COMPLIANCE! 12:00p',
+      text: 'Meal by 12:00p',
     })
   })
 })

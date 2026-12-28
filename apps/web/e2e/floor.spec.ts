@@ -331,15 +331,21 @@ test('a meal not taken at 5.75 hours shows on the Floor, quietly and in red, and
   await setup(page, 5)
   // Shifts start at 6:00a, so 5.75 hours in is 11:45a and the 6 hour mark is noon. It is 7:00 now.
   await page.clock.runFor('04:50:00')
-  // One still line on the Floor, with the 6 hour mark; nothing flashes.
+  // A live card floats over every screen: how many, by when, and the minutes left.
   await page.getByRole('link', { name: /^Floor/ }).click()
-  const banner = page.getByRole('alert').filter({ hasText: 'Meal compliance' })
-  await expect(banner).toBeVisible()
-  await expect(banner).toContainText('12:00p')
-  // Other screens do not carry the line: the Floor tab carries the number.
+  const live = page.getByRole('region', { name: 'Meal compliance' })
+  await expect(live).toBeVisible()
+  await expect(live).toContainText('3 meals by 12:00p')
+  await expect(live).toContainText('10 min left')
+  // It stays on other screens, and the Floor tab carries the number too.
   await page.getByRole('link', { name: /^Notes/ }).click()
-  await expect(banner).toHaveCount(0)
+  await expect(live).toBeVisible()
   await expect(page.getByRole('link', { name: /^Floor/ }).locator('.fx-tab__badge')).toBeVisible()
+  // Show lists them, each with Send Meal.
+  await live.getByRole('button', { name: 'Show' }).click()
+  const due = page.getByRole('dialog', { name: 'Meals due' })
+  await expect(due.getByRole('button', { name: /^Send Meal for/ })).toHaveCount(3)
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: /^Floor/ }).click()
   const hot = page.locator('.fx-tile[data-compliance="true"]')
   await expect(hot).toHaveCount(3)
@@ -363,7 +369,7 @@ test('a meal not taken at 5.75 hours shows on the Floor, quietly and in red, and
     await hot.first().click()
     await page.getByRole('dialog').getByRole('button', { name: 'Send Meal' }).click()
   }
-  await expect(banner).toHaveCount(0)
+  await expect(live).toHaveCount(0)
   await expect(hot).toHaveCount(0)
 })
 test('on a phone a name opens their day in a sheet, where the shift can be changed and undone', async ({

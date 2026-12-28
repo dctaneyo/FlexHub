@@ -210,7 +210,7 @@ describe('meal compliance on a tile', () => {
     const info = floorInfo(member(), [meal], h(11, 45), at(11, 45))
     expect(info.line).toMatchObject({
       kind: 'compliance',
-      label: 'MEAL COMPLIANCE!',
+      label: 'Meal by',
       time: '12:00p',
     })
     expect(info.compliance).toEqual({ markMin: h(12) })

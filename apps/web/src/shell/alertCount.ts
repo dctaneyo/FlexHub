@@ -15,7 +15,15 @@ export interface TabAlerts {
   /** Running batches that are over. */
   over: number
   /** Everyone past 5.75 hours into their shift with a meal not taken, with the 6 hour mark. */
-  compliance: { name: string; markMin: number }[]
+  compliance: ComplianceAlert[]
+}
+export interface ComplianceAlert {
+  name: string
+  markMin: number
+  /** Their shift, for sending them. */
+  shiftId: string
+  /** Their meal on the schedule that is not taken yet, or null when they have none. */
+  mealId: string | null
 }
 export const NO_ALERTS: TabAlerts = { due: 0, dueLate: 0, watch: 0, over: 0, compliance: [] }
 
@@ -52,6 +60,10 @@ export function countAlerts(args: {
     compliance: mealCompliance(members, entries, minutesNow, rules).map((c) => ({
       name: c.member.name,
       markMin: c.markMin,
+      shiftId: c.member.id,
+      mealId:
+        entries.find((e) => e.shiftId === c.member.id && e.kind === 'meal' && e.takenAt === null)
+          ?.id ?? null,
     })),
   }
 }

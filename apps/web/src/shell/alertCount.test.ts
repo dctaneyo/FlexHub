@@ -64,9 +64,10 @@ describe('countAlerts', () => {
       now: at(12, 50),
     })
     // c has no meal on the schedule at all, and needs one, so it is owed as well.
+    // With what Send Meal needs: their shift, and the meal to mark taken (none for c).
     expect(r.compliance).toEqual([
-      { name: 'a', markMin: 13 * 60 },
-      { name: 'c', markMin: 13 * 60 },
+      { name: 'a', markMin: 13 * 60, shiftId: 'a', mealId: 'm-a' },
+      { name: 'c', markMin: 13 * 60, shiftId: 'c', mealId: null },
     ])
   })
   it('counts breaks and meals that are due, and how many are well late', () => {

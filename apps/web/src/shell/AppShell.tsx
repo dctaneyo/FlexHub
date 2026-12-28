@@ -12,6 +12,7 @@ import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
 import { FpsMeter } from './FpsMeter'
+import { MealWatch } from './MealWatch'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
 import { useLayout } from './useLayout'
@@ -139,6 +140,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
         tabs
       )}
 
+      <MealWatch items={alerts.compliance} />
       <main id="main" tabIndex={-1} className="fx-shell__main">
         <div className="fx-shell__content">{children}</div>
       </main>

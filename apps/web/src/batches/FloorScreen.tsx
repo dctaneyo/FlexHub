@@ -43,7 +43,6 @@ import {
 } from './actions'
 import { BatchLog } from './BatchLog'
 import { useBigText } from './bigText'
-import { ComplianceLine } from './ComplianceLine'
 import { NeedsList, type SelectedActions, SelectedPanel } from './FloorInspector'
 import { FloorStats } from './FloorStats'
 import { bandOf, type FloorInfo, floorInfo } from './floor'
@@ -293,13 +292,6 @@ export function FloorScreen() {
       (runningById.has(m.id) || (minutesNow !== null && onDuty(working(m), minutesNow))) &&
       !infoById.get(m.id)?.away,
   ).length
-  // Who is about to be out of meal compliance, earliest 6 hour mark first.
-  const atRisk = ours
-    .flatMap((m) => {
-      const c = infoById.get(m.id)?.compliance
-      return c ? [{ name: m.name, markMin: c.markMin }] : []
-    })
-    .sort((a, b) => a.markMin - b.markMin || a.name.localeCompare(b.name))
   /** Sends someone on their break or meal, or records one that already happened, with Undo. */
   const sendOut = (
     member: Member,
@@ -539,7 +531,6 @@ export function FloorScreen() {
                   <span className="fx-needsbar__go">Show</span>
                 </button>
               ) : null}
-              {isToday ? <ComplianceLine items={atRisk} /> : null}
               <div className="fx-batches__top">
                 {isToday ? (
                   <FloorStats onFloor={onFloorNow} onBreak={onBreakNow} onMeal={onMealNow} />

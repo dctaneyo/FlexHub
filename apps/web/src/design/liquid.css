@@ -161,6 +161,10 @@
   .fx-schedule__picks .fx-button[data-variant]:active {
     opacity: 0.6;
   }
+  /* The live meal card's Show button: a red capsule. */
+  .fx-mealwatch__show {
+    border-radius: var(--radius-round);
+  }
   /* The sidebar button, as on macOS: only the icon, blue while the sidebar is open. */
   .fx-icon-button.fx-side__toggle[data-variant],
   .fx-icon-button.fx-side__toggle[data-variant]:active {

@@ -44,7 +44,7 @@ export function needsYou(args: {
       out.push({
         member,
         action: 'send-meal',
-        text: `MEAL COMPLIANCE! ${formatTime(info.compliance.markMin)}`,
+        text: `Meal by ${formatTime(info.compliance.markMin)}`,
         tone: 'over',
         entry: owed,
         compliance: true,

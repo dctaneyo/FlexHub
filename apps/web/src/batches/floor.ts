@@ -104,8 +104,7 @@ export function floorInfo(
     compliance,
   }
   // The one thing that outranks everything: a meal not taken at 5.75 hours.
-  if (compliance)
-    return { ...base, line: line('compliance', 'MEAL COMPLIANCE!', compliance.markMin) }
+  if (compliance) return { ...base, line: line('compliance', 'Meal by', compliance.markMin) }
   if (out)
     return {
       ...base,
