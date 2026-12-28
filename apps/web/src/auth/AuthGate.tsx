@@ -81,37 +81,58 @@ export function AuthGate({ children, client = defaultClient }: AuthGateProps) {
 
   return (
     <main className="fx-auth">
-      <div className="fx-auth__panel">
-        <img src="/favicon.svg" alt="" className="fx-auth__mark" width="48" height="48" />
-        {phase === 'checking' ? (
+      {phase === 'checking' ? (
+        <AuthFrame subtitle="Opening FlexHub">
           <Text role="status" tone="graphite">
             Opening FlexHub
           </Text>
-        ) : phase === 'unreachable' ? (
-          <Unreachable onRetry={() => void check()} />
-        ) : phase === 'login' ? (
-          <Login
-            client={client}
-            onSignedIn={() => setPhase('ready')}
-            onNeedsSetup={() => void check()}
-          />
-        ) : phase === 'setup-off' ? (
-          <SetupOff />
-        ) : (
-          <Setup
-            client={client}
-            onSignedIn={() => setPhase('ready')}
-            onAlreadySetUp={() => setPhase('login')}
-          />
-        )}
-      </div>
+        </AuthFrame>
+      ) : phase === 'unreachable' ? (
+        <Unreachable onRetry={() => void check()} />
+      ) : phase === 'login' ? (
+        <Login
+          client={client}
+          onSignedIn={() => setPhase('ready')}
+          onNeedsSetup={() => void check()}
+        />
+      ) : phase === 'setup-off' ? (
+        <SetupOff />
+      ) : (
+        <Setup
+          client={client}
+          onSignedIn={() => setPhase('ready')}
+          onAlreadySetUp={() => setPhase('login')}
+        />
+      )}
     </main>
+  )
+}
+/** The name on the red block, as on every sign-in screen. */
+const WORD = 'FlexHub'
+/**
+ * Every sign-in screen without a keypad: the red block with the name and a line under it, and what
+ * the screen is about below it.
+ */
+function AuthFrame({ subtitle, children }: { subtitle: string; children: ReactNode }) {
+  return (
+    <>
+      <section className="fx-auth__hero">
+        <p className="fx-auth__word" aria-hidden="true">
+          {WORD}
+        </p>
+        <p className="fx-auth__subtitle">{subtitle}</p>
+        <span className="fx-auth__team">Fulfillment</span>
+      </section>
+      <div className="fx-auth__body">
+        <div className="fx-auth__panel">{children}</div>
+      </div>
+    </>
   )
 }
 
 function Unreachable({ onRetry }: { onRetry: () => void }) {
   return (
-    <>
+    <AuthFrame subtitle="No connection right now.">
       <Text as="h1" variant="title2">
         Connect to sign in
       </Text>
@@ -122,13 +143,13 @@ function Unreachable({ onRetry }: { onRetry: () => void }) {
       <Button variant="primary" onClick={onRetry}>
         Try again
       </Button>
-    </>
+    </AuthFrame>
   )
 }
 
 function SetupOff() {
   return (
-    <>
+    <AuthFrame subtitle="One step before the first sign-in.">
       <Text as="h1" variant="title2">
         Setup is not switched on
       </Text>
@@ -136,7 +157,7 @@ function SetupOff() {
         This copy of FlexHub has no setup code yet. In Railway, add a SETUP_CODE variable of at
         least 12 characters to the web service, wait for it to redeploy, then reload this page.
       </Text>
-    </>
+    </AuthFrame>
   )
 }
 
@@ -205,10 +226,9 @@ function Login({ client, onSignedIn, onNeedsSetup }: LoginProps) {
 
   return (
     <>
-      <Text as="h1" variant="title2">
-        FlexHub
-      </Text>
       <PinPad
+        heading={<h1 className="fx-auth__word">{WORD}</h1>}
+        subtitle="Enter your PIN to start the day."
         label="Enter your PIN"
         onComplete={(pin) => void submit(pin)}
         error={shown}
@@ -262,43 +282,53 @@ function Setup({ client, onSignedIn, onAlreadySetUp }: SetupProps) {
 
   if (step === 'code') {
     return (
-      <form
-        className="fx-auth__form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!code.trim()) return setError('Enter the setup code.')
-          setError('')
-          setStep('choose')
-        }}
-      >
-        <Text as="h1" variant="title2">
-          Set up FlexHub
-        </Text>
-        <Text tone="graphite">Create the PIN you will use on your phone and tablet.</Text>
-        <TextField
-          label="Setup code"
-          hint="Find it in Railway: your web service, Variables, SETUP_CODE."
-          value={code}
-          onChange={setCode}
-          error={error || undefined}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-        />
-        <Button type="submit" variant="primary" size="primary" fullWidth>
-          Continue
-        </Button>
-      </form>
+      <AuthFrame subtitle="Set up the PIN for every device.">
+        <form
+          className="fx-auth__form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!code.trim()) return setError('Enter the setup code.')
+            setError('')
+            setStep('choose')
+          }}
+        >
+          <Text as="h1" variant="title2">
+            Set up FlexHub
+          </Text>
+          <Text tone="graphite">Create the PIN you will use on your phone and tablet.</Text>
+          <TextField
+            label="Setup code"
+            hint="Find it in Railway: your web service, Variables, SETUP_CODE."
+            value={code}
+            onChange={setCode}
+            error={error || undefined}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+          <Button type="submit" variant="primary" size="primary" fullWidth>
+            Continue
+          </Button>
+        </form>
+      </AuthFrame>
     )
   }
 
   return (
     <>
-      <Text as="h1" variant="title2">
-        Set up FlexHub
-      </Text>
       <PinPad
         key={step}
+        heading={
+          <>
+            <p className="fx-auth__word" aria-hidden="true">
+              {WORD}
+            </p>
+            <h1 className="fx-visually-hidden">Set up FlexHub</h1>
+          </>
+        }
+        subtitle={
+          step === 'choose' ? 'Choose a 6-digit PIN for every device.' : 'Enter the same PIN again.'
+        }
         label={step === 'choose' ? 'Choose a 6-digit PIN' : 'Enter the PIN again'}
         error={error}
         disabled={busy}

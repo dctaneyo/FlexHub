@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Icon } from '../design/Icon'
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import './auth.css'
 
 const LENGTH = 6
@@ -9,6 +8,17 @@ const ROWS = [
   ['4', '5', '6'],
   ['7', '8', '9'],
 ]
+/** The letters under each digit, as on a phone's keypad. */
+const LETTERS: Record<string, string> = {
+  '2': 'ABC',
+  '3': 'DEF',
+  '4': 'GHI',
+  '5': 'JKL',
+  '6': 'MNO',
+  '7': 'PQRS',
+  '8': 'TUV',
+  '9': 'WXYZ',
+}
 
 export interface PinPadProps {
   /** Names the group for screen readers, for example "Enter your PIN". */
@@ -19,6 +29,9 @@ export interface PinPadProps {
   disabled?: boolean
   /** The PIN is with the server: the marks move and it says so, so the wait is not a freeze. */
   checking?: boolean
+  /** The top of the red block: the name, as the page's heading or not, and a line under it. */
+  heading?: ReactNode
+  subtitle?: string
 }
 
 /**
@@ -32,6 +45,12 @@ export function PinPad({
   error,
   disabled = false,
   checking = false,
+  heading = (
+    <p className="fx-auth__word" aria-hidden="true">
+      FlexHub
+    </p>
+  ),
+  subtitle = 'Enter your PIN to start the day.',
 }: PinPadProps) {
   const [digits, setDigits] = useState('')
   // Keep the latest values for the keyboard listener without re-attaching it on every digit.
@@ -66,64 +85,78 @@ export function PinPad({
     return () => document.removeEventListener('keydown', onKey)
   }, [press, erase])
 
+  const filled = checking ? LENGTH : digits.length
+  const key = (digit: string) => (
+    <button
+      key={digit}
+      type="button"
+      className="fx-pin__key"
+      disabled={disabled}
+      onClick={() => press(digit)}
+    >
+      {digit}
+      <span className="fx-pin__letters" aria-hidden="true">
+        {LETTERS[digit] ?? ''}
+      </span>
+    </button>
+  )
   return (
     <div role="group" aria-label={label} className="fx-pin">
-      <div
-        className="fx-pin__marks"
-        aria-hidden="true"
-        data-checking={checking ? 'true' : undefined}
-      >
-        {MARKS.map((name, i) => (
-          <span
-            key={name}
-            className="fx-pin__mark"
-            data-filled={checking || i < digits.length ? 'true' : undefined}
-          />
-        ))}
-      </div>
-      <p role="status" className="fx-pin__count">
-        {checking ? 'Checking your PIN' : `${digits.length} of ${LENGTH} digits`}
-      </p>
-      {error ? (
-        <p role="alert" className="fx-pin__error">
-          {error}
-        </p>
-      ) : (
-        <p className="fx-pin__error" aria-hidden="true">
-          {'\u00a0'}
-        </p>
-      )}
-
-      <div className="fx-pin__keys">
-        {ROWS.flat().map((digit) => (
+      {/* The red block: the name, the shift strip that fills as digits go in, and the team. */}
+      <section className="fx-auth__hero">
+        {heading}
+        <p className="fx-auth__subtitle">{subtitle}</p>
+        <div
+          className="fx-pin__marks"
+          aria-hidden="true"
+          data-checking={checking ? 'true' : undefined}
+          style={{ '--at': `${(filled / LENGTH) * 100}%` } as CSSProperties}
+        >
+          {MARKS.map((name, i) => (
+            <span
+              key={name}
+              className="fx-pin__mark"
+              data-filled={i < filled ? 'true' : undefined}
+            />
+          ))}
+          <span className="fx-pin__tick" />
+        </div>
+        <div className="fx-pin__labels">
+          <span aria-hidden="true">Start</span>
+          <p role="status" className="fx-pin__count">
+            {checking ? 'Checking your PIN' : `${digits.length} of ${LENGTH} digits`}
+          </p>
+          <span aria-hidden="true">In</span>
+        </div>
+        {error ? (
+          <p role="alert" className="fx-pin__error">
+            {error}
+          </p>
+        ) : (
+          <p className="fx-pin__error" aria-hidden="true">
+            {'\u00a0'}
+          </p>
+        )}
+        <span className="fx-auth__team">Fulfillment</span>
+      </section>
+      <div className="fx-auth__body">
+        <div className="fx-pin__keys">
+          {ROWS.flat().map(key)}
+          <span className="fx-pin__key fx-pin__key--blank" aria-hidden="true" />
+          {key('0')}
           <button
-            key={digit}
             type="button"
-            className="fx-pin__key"
+            className="fx-pin__key fx-pin__key--delete"
+            aria-label="Delete last digit"
             disabled={disabled}
-            onClick={() => press(digit)}
+            onClick={erase}
           >
-            {digit}
+            Delete
           </button>
-        ))}
-        <span className="fx-pin__key fx-pin__key--blank" aria-hidden="true" />
-        <button
-          type="button"
-          className="fx-pin__key"
-          disabled={disabled}
-          onClick={() => press('0')}
-        >
-          0
-        </button>
-        <button
-          type="button"
-          className="fx-pin__key"
-          aria-label="Delete last digit"
-          disabled={disabled}
-          onClick={erase}
-        >
-          <Icon name="backspace" />
-        </button>
+        </div>
+        <p className="fx-pin__type" aria-hidden="true">
+          Or type it: <kbd>0</kbd>–<kbd>9</kbd>, <kbd>Backspace</kbd> to go back
+        </p>
       </div>
     </div>
   )

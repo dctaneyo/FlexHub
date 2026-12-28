@@ -85,6 +85,9 @@
     --glass-blur: blur(26px) saturate(160%);
     --glass-edge: rgb(255 255 255 / 0.9);
     --glass-shadow: inset 0 1px 0 #ffffff, 0 10px 26px rgb(80 20 40 / 0.1);
+    /* On the red block of the sign-in screen. */
+    --on-accent-track: rgb(255 255 255 / 0.24);
+    --on-tile-dim-dark: rgb(255 255 255 / 0.6);
     --picked-bar: inset 3px 0 0 #141016;
     --glass-lift: 0 2px 8px rgb(80 20 40 / 0.12);
     /* A pane that carries a signal: tinted glass for timers and the main action. */
@@ -108,6 +111,8 @@
     --text-title-2: 1.75rem;
     --text-title-1: 2.125rem;
     --text-numeral: 3rem;
+    /* The name on the sign-in screen of a tablet or computer. */
+    --text-display: 4.5rem;
     --leading-body: 1.5;
     --leading-title: 1.15;
     --leading-numeral: 1;

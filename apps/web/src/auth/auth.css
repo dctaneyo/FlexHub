@@ -52,104 +52,253 @@
     background: var(--frame-press);
   }
 
+  /* The page: the red block on top on a phone or upright tablet, and beside the keypad on a
+     computer or a tablet held sideways. */
+  .fx-auth {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    justify-content: stretch;
+    min-height: 100dvh;
+    padding: 0;
+  }
+  /* The keypad screen is one group for screen readers, laid out like the page itself. */
+  .fx-auth > .fx-pin {
+    display: grid;
+    grid-template-rows: inherit;
+    grid-template-columns: inherit;
+    grid-row: 1 / -1;
+    grid-column: 1 / -1;
+    gap: inherit;
+  }
+  .fx-auth__hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 21rem;
+    padding: calc(var(--space-16) + env(safe-area-inset-top))
+      calc(var(--space-6) + env(safe-area-inset-right)) var(--space-16)
+      calc(var(--space-6) + env(safe-area-inset-left));
+    border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
+    background: var(--fill-action);
+    color: var(--on-accent);
+  }
+  .fx-auth__word {
+    margin: 0;
+    font-size: var(--text-numeral);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+    letter-spacing: var(--tracking-title);
+    line-height: 1;
+  }
+  .fx-auth__subtitle {
+    margin: 0;
+    font-size: var(--text-body);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+    opacity: 0.88;
+  }
+  .fx-auth__team {
+    position: absolute;
+    bottom: var(--space-6);
+    left: calc(var(--space-6) + env(safe-area-inset-left));
+    font-size: var(--text-caption);
+    font-weight: var(--weight-label);
+    font-stretch: var(--stretch-label);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+  .fx-auth__body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    padding: var(--space-6) calc(var(--space-4) + env(safe-area-inset-right))
+      calc(var(--space-6) + env(safe-area-inset-bottom))
+      calc(var(--space-4) + env(safe-area-inset-left));
+  }
   .fx-auth__panel,
   .fx-auth__form {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
     width: 100%;
-    max-width: 22rem;
+    max-width: 24rem;
   }
-
-  .fx-auth__mark {
-    width: 3rem;
-    height: 3rem;
-    border-radius: var(--radius-control);
+  @media (min-width: 48rem) {
+    .fx-auth__hero {
+      min-height: 24rem;
+      padding-inline: var(--space-16);
+    }
+    .fx-pin__key {
+      min-height: 5.5rem;
+    }
+    .fx-auth__word {
+      font-size: var(--text-display);
+    }
+    .fx-auth__subtitle {
+      font-size: var(--text-lead);
+    }
+    .fx-auth__team {
+      left: var(--space-16);
+    }
   }
-
-  /* PIN entry: six marks, a status line, and a flat keypad separated by hairlines */
-  .fx-pin {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+  /* Wide and short: a tall red panel at the left, the keypad in the middle of the rest. */
+  @media (min-width: 48rem) and (orientation: landscape) {
+    .fx-auth {
+      grid-template-columns: minmax(20rem, 30rem) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      padding: var(--space-4);
+    }
+    .fx-auth__hero {
+      min-height: 0;
+      padding: var(--space-16) var(--space-12);
+      border-radius: var(--radius-sheet);
+    }
+    .fx-auth__team {
+      left: var(--space-12);
+    }
   }
-
+  /* The shift strip: six segments that turn white, and a tick that moves with them. */
   .fx-pin__marks {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: var(--space-2);
-    padding-top: var(--space-2);
-  }
-
-  .fx-pin__mark {
-    height: 0.75rem;
-    border: var(--stroke) solid var(--on-frame-dim);
+    position: relative;
+    display: flex;
+    gap: var(--space-1);
+    max-width: 26rem;
+    margin-top: var(--space-8);
+    padding: 3px;
     border-radius: var(--radius-control);
-    background: transparent;
+    background: var(--on-accent-track);
+  }
+  .fx-pin__mark {
+    flex: 1;
+    height: 0.625rem;
+    border-radius: var(--radius-control);
+    transition: background-color var(--dur-quick) var(--ease-out);
   }
   .fx-pin__mark[data-filled="true"] {
-    border-color: var(--accent);
-    background: var(--accent);
+    background: var(--on-accent);
+  }
+  .fx-pin__tick {
+    position: absolute;
+    top: calc(var(--space-2) * -1);
+    bottom: calc(var(--space-2) * -1);
+    left: var(--at);
+    width: 3px;
+    margin-left: -1px;
+    border-radius: 0;
+    background: var(--ink);
+    transition: left var(--dur-quick) var(--ease-out);
+  }
+  .fx-pin__labels {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    max-width: 26rem;
+    font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
   }
   .fx-pin__count {
     margin: 0;
-    color: var(--on-frame-dim);
-    font-size: var(--text-label);
+    font-weight: var(--weight-title);
   }
-
   .fx-pin__error {
-    min-height: 3rem;
+    min-height: 1.5em;
     margin: 0;
-    color: var(--on-frame);
+    max-width: 26rem;
     font-size: var(--text-label);
-    font-weight: var(--weight-label);
+    font-weight: var(--weight-title);
     line-height: var(--leading-body);
   }
-
+  /* The keys: Floor tiles with the digit heavy and wide, and the letters small in the corner. */
   .fx-pin__keys {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--space-2);
+    width: 100%;
+    max-width: 26rem;
   }
-
   .fx-pin__key {
     display: flex;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
     min-height: 4.5rem;
     margin: 0;
-    padding: 0;
-    /* Each key is a pane of glass, its digit wide and heavy. */
+    padding: var(--space-2) var(--space-3);
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
-    background: var(--glass-fill);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-    box-shadow: var(--glass-shadow);
-    color: var(--on-frame);
-    font-family: var(--font-data);
-    font-size: var(--text-title-1);
+    background: var(--tile);
+    box-shadow: var(--glass-lift);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-title-2);
     font-weight: var(--weight-title);
     font-stretch: var(--stretch-display);
+    line-height: 1;
     -webkit-user-select: none;
     user-select: none;
   }
-
+  .fx-pin__letters {
+    min-height: 1em;
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
+    letter-spacing: 0.12em;
+  }
   .fx-pin__key:active:not(:disabled) {
-    background: var(--rail-active);
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .fx-pin__key:active:not(:disabled) .fx-pin__letters {
+    color: var(--on-tile-dim-dark);
+  }
+  .fx-pin__key--delete {
+    align-items: center;
+    justify-content: center;
+    color: var(--graphite);
+    font-size: var(--text-body);
+    font-weight: var(--weight-label);
+    font-stretch: var(--stretch-body);
   }
   .fx-pin__key:disabled {
-    color: var(--on-frame-dim);
+    color: var(--graphite);
   }
   /* The blank corner of the keypad is not a key. */
   .fx-pin__key--blank {
-    background: transparent;
+    visibility: hidden;
   }
-
   .fx-pin__key:focus-visible {
     outline-offset: calc(var(--focus-width) * -1);
   }
-  /* The PIN is being checked: the marks light up one after another, left to right. */
+  /* Only where there is a keyboard to type on. */
+  .fx-pin__type {
+    display: none;
+    margin: 0;
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-stretch: var(--stretch-label);
+  }
+  .fx-pin__type kbd {
+    padding: 0 var(--space-1);
+    border: var(--hairline) solid var(--rule);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+    font: inherit;
+    font-weight: var(--weight-label);
+  }
+  @media (pointer: fine) {
+    .fx-pin__type {
+      display: block;
+    }
+  }
+  /* The PIN is being checked: the segments light up one after another, left to right. */
   .fx-pin__marks[data-checking="true"] .fx-pin__mark {
     animation: fx-pin-check 0.9s var(--ease-out) infinite;
   }
@@ -171,18 +320,16 @@
   @keyframes fx-pin-check {
     0%,
     100% {
-      opacity: 0.3;
-      transform: scale(0.85);
+      opacity: 0.35;
     }
     40% {
       opacity: 1;
-      transform: scale(1);
     }
   }
   @media (prefers-reduced-motion: reduce) {
     .fx-pin__marks[data-checking="true"] .fx-pin__mark {
       animation: none;
-      opacity: 0.6;
+      opacity: 0.7;
     }
   }
 }
