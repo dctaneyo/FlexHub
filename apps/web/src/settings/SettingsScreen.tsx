@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../design/Button'
 import { ConfirmDialog } from '../design/ConfirmDialog'
+import { setLiquidGlass, useLiquidGlass } from '../design/glass/glassSetting'
 import { NumberStepper } from '../design/NumberStepper'
 import { Picker } from '../design/Picker'
 import { Stack } from '../design/Stack'
@@ -141,6 +142,7 @@ export function SettingsScreen() {
           checked={settings.keepAwake}
           onChange={(on) => void saveSetting(KEEP_AWAKE, on)}
         />
+        <GlassSetting />
       </section>
       <section className="fx-settings__section" aria-label="Work centers">
         <Text as="h2" variant="title3">
@@ -220,5 +222,17 @@ export function SettingsScreen() {
         onCancel={() => setAsking(false)}
       />
     </div>
+  )
+}
+
+/** Liquid glass on this device only. Off, everything keeps its plain frosted look. */
+function GlassSetting() {
+  const on = useLiquidGlass()
+  return (
+    <Switch
+      label="Liquid glass on this device. Turn it off if this device feels slow."
+      checked={on}
+      onChange={setLiquidGlass}
+    />
   )
 }

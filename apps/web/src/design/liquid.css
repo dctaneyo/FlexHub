@@ -130,8 +130,8 @@
      swell past its edges. The tabs sit crisp on top of it. */
   .fx-choice-lens {
     position: absolute;
-    top: -14px;
-    left: -14px;
+    top: -30px;
+    left: -30px;
     z-index: 0;
     pointer-events: none;
   }
@@ -154,40 +154,33 @@
     box-shadow: none;
   }
 
-  /* A control with the library's glass for its face: the glass is drawn behind the icon or the
-     words, and does the press swell itself, so the control draws none of its own. */
+  /* Without the lens (liquid glass turned off on this device), the chosen tab is a white
+     capsule drawn by the tab itself. */
+  .fx-tabs:not(:has(> .fx-choice-lens)) .fx-tab[aria-current="page"] {
+    background: var(--glass-picked);
+    box-shadow: var(--glass-picked-lift);
+  }
+  /* Pressing any button in a group swells the whole capsule a little, as on macOS. */
+  :is(.fx-glass-group, .fx-team__day, .fx-timeline__steps) {
+    transition: transform var(--dur-slide) var(--ease-spring);
+  }
+  :is(.fx-glass-group, .fx-team__day, .fx-timeline__steps):has(:active) {
+    transform: scale(1.04);
+  }
+  .fx-chip {
+    transition: transform var(--dur-slide) var(--ease-spring);
+  }
+  .fx-chip:active {
+    transform: scale(1.06);
+  }
+  /* The lens a held timeline block turns into sits exactly over it. */
   .fx-face {
     position: absolute;
-    top: -10px;
-    left: -10px;
+    top: 0;
+    left: 0;
     z-index: -1;
+    transform-origin: center;
     pointer-events: none;
-  }
-  :is(.fx-button, .fx-icon-button, .fx-glass-group, .fx-team__day, .fx-timeline__steps):has(
-    > .fx-face
-  ),
-  .fx-chip:has(> .fx-face) {
-    position: relative;
-    isolation: isolate;
-  }
-  :is(.fx-button, .fx-icon-button, .fx-glass-group, .fx-team__day, .fx-timeline__steps):has(
-    > .fx-face
-  ),
-  :is(.fx-button, .fx-icon-button):has(> .fx-face):active,
-  :is(.fx-button, .fx-icon-button):has(> .fx-face):disabled {
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: none;
-    transform: none;
-  }
-  .fx-glass-group > :active,
-  .fx-team__day > .fx-icon-button:active,
-  .fx-timeline__steps > :active {
-    transform: none;
-  }
-  .fx-chip:has(> .fx-face)::before {
-    content: none;
   }
   /* The phone's bar is a capsule too, so its tabs are capsules inside it. */
   .fx-tab {
@@ -227,10 +220,6 @@
     background: transparent;
     box-shadow: none;
     outline: 0;
-  }
-  .fx-face--block {
-    top: -12px;
-    left: -12px;
   }
 
   /* Choices in one capsule: the chosen one is a white capsule lifted off the glass. */

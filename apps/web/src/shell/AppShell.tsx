@@ -1,5 +1,4 @@
 import type { ConnectionState } from '@flexhub/shared'
-import { Glass, type GlassOptics } from '@samasante/liquid-glass'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '../design/Button'
 import { GlassChoiceLens } from '../design/glass/GlassChoiceLens'
@@ -16,15 +15,6 @@ import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
 import { useLayout } from './useLayout'
 import './shell.css'
-
-/** The sidebar's glass: a light frost, so the grid behind it shows bending at the edge. */
-const SIDE_GLASS: Partial<GlassOptics> = {
-  frost: 22,
-  saturate: 1.7,
-  strength: 0.12,
-  brightness: 0.1,
-}
-const COLUMN = { display: 'flex' } as const
 
 export interface AppShellProps {
   status: ConnectionState
@@ -128,7 +118,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
 
       {wide ? (
         <div ref={side} className="fx-side" data-open={sideOpen ? 'true' : undefined}>
-          <Glass className="fx-side__glass" optics={SIDE_GLASS} style={COLUMN}>
+          <div className="fx-side__glass">
             <div className="fx-side__top">
               <IconButton
                 ref={sideButton}
@@ -143,7 +133,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
               </span>
             </div>
             {tabs}
-          </Glass>
+          </div>
         </div>
       ) : (
         tabs

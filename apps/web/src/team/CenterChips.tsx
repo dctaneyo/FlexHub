@@ -1,4 +1,3 @@
-import { GlassFace } from '../design/glass/GlassFace'
 import { OWNED_CENTER } from './centers'
 /** Who is on the day by work center: one tap to see just one center. Only shown when there is more than one. */
 export function CenterChips(props: {
@@ -10,7 +9,6 @@ export function CenterChips(props: {
   if (props.centers.length < 2) return null
   const chip = (label: string, count: number, on: boolean, pick: () => void) => (
     <button key={label} type="button" className="fx-chip" aria-pressed={on} onClick={pick}>
-      <GlassFace key={on ? 'on' : 'off'} tone={on ? 'red' : 'clear'} />
       {label} <span className="fx-chip__count">{count}</span>
     </button>
   )

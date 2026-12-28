@@ -13,6 +13,7 @@ import {
 } from '@samasante/liquid-glass'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SWITCH_BASE } from './GlassSwitch'
+import { useLiquidGlass } from './glassSetting'
 
 // The switch's motion: an overshoot for the move and the swell, a clean ease-out to settle.
 const EASE = cubicBezier(0.34, 1.36, 0.42, 1)
@@ -21,19 +22,27 @@ const MOVE = { ease: EASE, duration: 0.52 }
 const EXPAND = { ease: EASE, duration: 0.26 }
 const COLLAPSE = { ease: SETTLE, duration: 0.46 }
 /** Room around the tabs, so the lens can swell past the edge one without being cut off. */
-const PAD = 14
+const PAD = 30
+
+/** Resizes come in a burst while the sidebar slides open; the lens is placed once they stop. */
+const QUIET_MS = 90
+/** Lens sizes in 4px steps: a handful of shapes for the library to work out, not one a frame. */
+const step = (px: number) => Math.round(px / 4) * 4
 
 const LENS: Partial<GlassOptics> = {
   ...SWITCH_BASE,
+  // A smaller map than the switch's: it is redrawn when the lens swells.
+  mapSize: 128,
   depth: 0.4,
   curvature: 0.35,
   strength: 0.3,
   dispersion: 0.55,
   brightness: 0,
-  specular: 1.5,
+  // A soft highlight: a strong one shows the steps of the small map at the top edge.
+  specular: 0.6,
   sheenAngle: 30,
-  sheen: 1,
-  sheenWidth: 1.5,
+  sheen: 0.45,
+  sheenWidth: 1,
   glow: 0.35,
   edgeShadow: '0 4px 14px rgba(20, 16, 22, 0.16)',
   restEdgeShadow: '0 1px 4px rgba(20, 16, 22, 0.14), 0 0 0 0.5px rgba(20, 16, 22, 0.06)',
@@ -68,6 +77,7 @@ export function GlassChoiceLens({
   /** The tint the tabs sit on, laid over the copy of the background. */
   veil: string
 }) {
+  const on = useLiquidGlass()
   const [frame, setFrame] = useState<Frame>({ left: 0, top: 0, w: 0, h: 0, vw: 0, vh: 0 })
   const mv = useMemo(() => {
     const x = glassValue(0)
@@ -94,15 +104,13 @@ export function GlassChoiceLens({
       cx: deriveGlass([x, fullW], () => (x.get() + PAD) / fullW.get()),
       cy: deriveGlass([y, fullH], () => (y.get() + PAD) / fullH.get()),
       // Squash and stretch across the way it moves, as the switch's knob does.
-      lw: deriveGlass(
-        [w, grow, stretch],
-        () => w.get() * grow.get() * (vertical ? 1 + 0.4 * stretch.get() : 1 - 0.2 * stretch.get()),
+      lw: deriveGlass([w, grow, stretch], () =>
+        step(w.get() * grow.get() * (vertical ? 1 + 0.4 * stretch.get() : 1 - 0.2 * stretch.get())),
       ),
-      lh: deriveGlass(
-        [h, grow, stretch],
-        () => h.get() * grow.get() * (vertical ? 1 - 0.2 * stretch.get() : 1 + 0.4 * stretch.get()),
+      lh: deriveGlass([h, grow, stretch], () =>
+        step(h.get() * grow.get() * (vertical ? 1 - 0.2 * stretch.get() : 1 + 0.4 * stretch.get())),
       ),
-      radius: deriveGlass([w, h, grow], () => (Math.min(w.get(), h.get()) * grow.get()) / 2),
+      radius: deriveGlass([w, h, grow], () => step(Math.min(w.get(), h.get()) * grow.get()) / 2),
       restShadow: deriveGlass([shadow], () => 1 - shadow.get()),
     }
   }, [])
@@ -117,7 +125,7 @@ export function GlassChoiceLens({
 
   useLayoutEffect(() => {
     const bar = self.current?.parentElement
-    if (!bar) return
+    if (!bar || !on) return
     const measure = (animate: boolean) => {
       const link = bar.querySelectorAll<HTMLElement>(item)[index]
       const rect = bar.getBoundingClientRect()
@@ -169,18 +177,23 @@ export function GlassChoiceLens({
       }, 290)
     }
     measure(true)
-    const resize =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure(false))
+    let quiet: ReturnType<typeof setTimeout> | undefined
+    const onWindow = () => {
+      clearTimeout(quiet)
+      quiet = setTimeout(() => measure(false), QUIET_MS)
+    }
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onWindow)
     resize?.observe(bar)
-    const onWindow = () => measure(false)
     window.addEventListener('resize', onWindow)
     return () => {
+      clearTimeout(quiet)
       resize?.disconnect()
       window.removeEventListener('resize', onWindow)
     }
-  }, [index])
+  }, [index, on])
   useLayoutEffect(() => () => clearTimeout(collapseTimer.current), [])
 
+  if (!on) return null
   const fullW = frame.w + 2 * PAD
   // Off a tab (Settings), the lens is kept but not drawn, so it is there to slide from later.
   const fullH = frame.h + 2 * PAD
@@ -202,8 +215,7 @@ export function GlassChoiceLens({
           shadowOpacity: mv.shadow,
           restShadowOpacity: mv.restShadow,
         }}
-        filterResolution={2}
-        behind={veil}
+        behind="transparent"
         style={{ width: fullW, height: fullH, display: 'block' }}
         refract={
           // What is behind the tabs: the page's color field, lined up with the real one, under

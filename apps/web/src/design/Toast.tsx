@@ -1,4 +1,3 @@
-import { Glass } from '@samasante/liquid-glass'
 import {
   createContext,
   type ReactNode,
@@ -118,14 +117,10 @@ function ToastCard({ children }: { children: ReactNode }) {
   useSlideOut(ref, true, replaced)
   return (
     <div ref={ref} className="fx-toast">
-      {/* The library sets its own display inline, so the row layout goes through style. */}
-      <Glass className="fx-toast__glass" style={ROW}>
-        {children}
-      </Glass>
+      <div className="fx-toast__glass">{children}</div>
     </div>
   )
 }
-const ROW = { display: 'flex' } as const
 
 const replaced = (region: HTMLElement) =>
   region.querySelector('.fx-toast:not([data-leaving])') !== null

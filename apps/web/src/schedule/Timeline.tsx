@@ -2,7 +2,7 @@ import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } fr
 import { minuteOfDay } from '../batches/log'
 import { Button } from '../design/Button'
 import { addDays } from '../design/date'
-import { GlassGroupFace } from '../design/glass/group'
+import { useLiquidGlass } from '../design/glass/glassSetting'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'
 import { formatHourShort, formatTime } from '../design/time'
@@ -74,6 +74,7 @@ export function Timeline({
   const [drag, setDrag] = useState<Drag | null>(null)
   // The block being pressed: it is the library's lens until it settles after being let go.
   const [held, setHeld] = useState<string | null>(null)
+  const glass = useLiquidGlass()
   const origin = useRef<{ x: number; entry: EntryRow } | null>(null)
   const justDragged = useRef(false)
   const [from, setFrom] = useState(() => firstWindow(members, range, nowMin, carried))
@@ -202,40 +203,38 @@ export function Timeline({
         </p>
         {/* Earlier and later, two hours a tap, past midnight either way. */}
         <div className="fx-timeline__steps">
-          <GlassGroupFace>
+          <Button
+            ref={focusButton}
+            variant="quiet"
+            className="fx-timeline__focus"
+            aria-pressed={focus}
+            onClick={() => setFocus((on) => !on)}
+          >
+            {focus ? 'Done' : 'Focus'}
+          </Button>
+          {/* Back to where it opened, once the arrows have moved it away. */}
+          {nowMin !== null &&
+          start !== clampWindow(firstWindow(members, range, nowMin, carried), range) ? (
             <Button
-              ref={focusButton}
               variant="quiet"
-              className="fx-timeline__focus"
-              aria-pressed={focus}
-              onClick={() => setFocus((on) => !on)}
+              className="fx-timeline__now-button"
+              onClick={() => setFrom(firstWindow(members, range, nowMin, carried))}
             >
-              {focus ? 'Done' : 'Focus'}
+              Now
             </Button>
-            {/* Back to where it opened, once the arrows have moved it away. */}
-            {nowMin !== null &&
-            start !== clampWindow(firstWindow(members, range, nowMin, carried), range) ? (
-              <Button
-                variant="quiet"
-                className="fx-timeline__now-button"
-                onClick={() => setFrom(firstWindow(members, range, nowMin, carried))}
-              >
-                Now
-              </Button>
-            ) : null}
-            <IconButton
-              icon="chevron-left"
-              label="Earlier hours"
-              disabled={!earlier}
-              onClick={() => move(-WINDOW_STEP_MIN)}
-            />
-            <IconButton
-              icon="chevron-right"
-              label="Later hours"
-              disabled={!later}
-              onClick={() => move(WINDOW_STEP_MIN)}
-            />
-          </GlassGroupFace>
+          ) : null}
+          <IconButton
+            icon="chevron-left"
+            label="Earlier hours"
+            disabled={!earlier}
+            onClick={() => move(-WINDOW_STEP_MIN)}
+          />
+          <IconButton
+            icon="chevron-right"
+            label="Later hours"
+            disabled={!later}
+            onClick={() => move(WINDOW_STEP_MIN)}
+          />
         </div>
       </div>
       <div className="fx-timeline__pane">
@@ -379,7 +378,7 @@ export function Timeline({
                                 onOpen(e)
                               }}
                             >
-                              {held === e.id ? (
+                              {glass && held === e.id ? (
                                 <GlassBlock
                                   key={tintOf(e)}
                                   tint={tintOf(e)}

@@ -1,7 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { cx } from './cx'
-import { GlassFace } from './glass/GlassFace'
-import { useInGlassGroup } from './glass/group'
 import { Icon } from './Icon'
 import type { IconName } from './icons'
 import './button.css'
@@ -28,7 +26,6 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const grouped = useInGlassGroup()
   return (
     <button
       {...rest}
@@ -38,7 +35,6 @@ export function Button({
       data-size={size}
       data-full={fullWidth ? 'true' : undefined}
     >
-      {grouped ? null : <GlassFace tone={variant === 'primary' ? 'red' : 'clear'} />}
       {icon ? <Icon name={icon} size="sm" /> : null}
       {children}
     </button>

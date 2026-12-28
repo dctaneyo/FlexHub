@@ -17,11 +17,12 @@ const SETTLE = cubicBezier(0.36, 0, 0.18, 1)
 const EXPAND = { ease: EASE, duration: 0.26 }
 const COLLAPSE = { ease: SETTLE, duration: 0.46 }
 const HOLD_MS = 290
-/** Room around the block for the swell. */
-const PAD = 12
+const CENTER = { x: 0.5, y: 0.5 }
 
 const LENS: Partial<GlassOptics> = {
   ...SWITCH_BASE,
+  // A small map, drawn once: the swell and the stretch are a transform, not a new map.
+  mapSize: 128,
   depth: 0.5,
   curvature: 0.4,
   strength: 0.32,
@@ -74,27 +75,38 @@ export function GlassBlock({
   const settled = useRef(onSettled)
   settled.current = onSettled
   const mv = useMemo(() => {
-    const w = glassValue(1)
-    const h = glassValue(1)
     const grow = glassValue(1)
     const clear = glassValue(0)
     const stretch = glassValue(0)
     const shadow = glassValue(0)
+    // The size as motion values, so the library draws a lens; set once when it is measured.
+    const w = glassValue(1)
+    const h = glassValue(1)
     return {
       w,
       h,
+      radius: deriveGlass([h], () => h.get() / 2),
       grow,
       clear,
       stretch,
       shadow,
-      lw: deriveGlass(
-        [w, grow, stretch],
-        () => w.get() * (1 + (grow.get() - 1) * 0.6 + stretch.get()),
-      ),
-      lh: deriveGlass([h, grow, stretch], () => h.get() * grow.get() * (1 - 0.5 * stretch.get())),
-      radius: deriveGlass([h, grow], () => (h.get() * grow.get()) / 2),
       tintOpacity: deriveGlass([clear], () => t.rest * (1 - 0.6 * clear.get())),
       restShadow: deriveGlass([shadow], () => 1 - shadow.get()),
+    }
+  }, [])
+  // The swell and the stretch go straight to the element's transform, with no re-render.
+  useLayoutEffect(() => {
+    const apply = () => {
+      const el = self.current
+      if (!el) return
+      const g = mv.grow.get()
+      const st = mv.stretch.get()
+      el.style.transform = `scale(${(1 + (g - 1) * 0.6 + st).toFixed(4)}, ${(g * (1 - 0.5 * st)).toFixed(4)})`
+    }
+    const offs = [mv.grow, mv.stretch].map((v) => v.on('change', apply))
+    apply()
+    return () => {
+      for (const off of offs) off()
     }
   }, [])
   const measure = () => {
@@ -173,8 +185,8 @@ export function GlassBlock({
       {box.w > 0 ? (
         <Glass
           optics={LENS}
-          center={{ x: 0.5, y: 0.5 }}
-          size={[mv.lw, mv.lh]}
+          center={CENTER}
+          size={[mv.w, mv.h]}
           radius={mv.radius}
           unstable_lens={{
             tintColor: t.color,
@@ -185,14 +197,14 @@ export function GlassBlock({
           // While it is held and moving, Safari draws the bent line again each frame.
           live
           behind="var(--glass-plate)"
-          style={{ width: box.w + 2 * PAD, height: box.h + 2 * PAD, display: 'block' }}
+          style={{ width: box.w, height: box.h, display: 'block' }}
           refract={
             // The row as it is under the block: the pane's colour and the shift line.
             <div
               style={{
                 position: 'absolute',
-                left: PAD - box.x,
-                top: PAD - box.y,
+                left: -box.x,
+                top: -box.y,
                 width: box.tw,
                 height: box.th,
                 background: 'var(--glass-plate)',
