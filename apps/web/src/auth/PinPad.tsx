@@ -2,6 +2,8 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, use
 import './auth.css'
 
 const LENGTH = 6
+/** How long a typed key stays lit: a blink, long enough to see and too short to read. */
+const FLASH_MS = 120
 const MARKS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'] as const
 const ROWS = [
   ['1', '2', '3'],
@@ -75,15 +77,36 @@ export function PinPad({
     setDigits((current) => current.slice(0, -1))
   }, [])
 
+  // A key typed on a keyboard lights its tile for a blink, as a tap does, so there is something to
+  // see; it is gone before anyone looking over a shoulder could follow the digits.
+  const [lit, setLit] = useState<string | null>(null)
+  const unlight = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const flash = useCallback((which: string) => {
+    if (unlight.current) clearTimeout(unlight.current)
+    setLit(which)
+    unlight.current = setTimeout(() => setLit(null), FLASH_MS)
+  }, [])
+  useEffect(
+    () => () => {
+      if (unlight.current) clearTimeout(unlight.current)
+    },
+    [],
+  )
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (/^[0-9]$/.test(event.key)) press(event.key)
-      else if (event.key === 'Backspace') erase()
+      if (state.current.disabled) return
+      if (/^[0-9]$/.test(event.key)) {
+        flash(event.key)
+        press(event.key)
+      } else if (event.key === 'Backspace') {
+        flash('delete')
+        erase()
+      }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [press, erase])
+  }, [press, erase, flash])
 
   const filled = checking ? LENGTH : digits.length
   const key = (digit: string) => (
@@ -91,6 +114,7 @@ export function PinPad({
       key={digit}
       type="button"
       className="fx-pin__key"
+      data-lit={lit === digit ? 'true' : undefined}
       disabled={disabled}
       onClick={() => press(digit)}
     >
@@ -147,6 +171,7 @@ export function PinPad({
           <button
             type="button"
             className="fx-pin__key fx-pin__key--delete"
+            data-lit={lit === 'delete' ? 'true' : undefined}
             aria-label="Delete last digit"
             disabled={disabled}
             onClick={erase}

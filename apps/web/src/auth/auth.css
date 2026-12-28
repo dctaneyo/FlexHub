@@ -251,12 +251,15 @@
     font-stretch: var(--stretch-label);
     letter-spacing: 0.12em;
   }
-  .fx-pin__key:active:not(:disabled) {
+  /* Pressed with a finger or a mouse, or typed on a keyboard: the tile goes dark for a blink. */
+  .fx-pin__key:active:not(:disabled),
+  .fx-pin__key[data-lit]:not(:disabled) {
     border-color: var(--ink);
     background: var(--ink);
     color: var(--paper);
   }
-  .fx-pin__key:active:not(:disabled) .fx-pin__letters {
+  .fx-pin__key:active:not(:disabled) .fx-pin__letters,
+  .fx-pin__key[data-lit]:not(:disabled) .fx-pin__letters {
     color: var(--on-tile-dim-dark);
   }
   .fx-pin__key--delete {

@@ -10,7 +10,9 @@ let problems: string[] = []
 const watch = (page: Page) => {
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
   page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+    // A reconnect tried while a test has the device offline on purpose is the app working.
+    if (message.type() === 'error' && !/ERR_INTERNET_DISCONNECTED/.test(message.text()))
+      problems.push(`console: ${message.text()}`)
   })
 }
 test.beforeEach(({ page }, testInfo) => {

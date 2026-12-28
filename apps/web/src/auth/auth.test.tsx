@@ -24,6 +24,22 @@ function Pad(props: { onComplete?: (pin: string) => void; error?: string; disabl
 }
 
 describe('PinPad', () => {
+  it('lights a key typed on the keyboard for a blink only, so the digits cannot be followed', async () => {
+    vi.useFakeTimers()
+    render(<Pad />)
+    fireEvent.keyDown(document, { key: '5' })
+    expect(screen.getByRole('button', { name: '5' }).dataset.lit).toBe('true')
+    act(() => vi.advanceTimersByTime(130))
+    expect(screen.getByRole('button', { name: '5' }).dataset.lit).toBeUndefined()
+    // One at a time: the next key takes the light from the last.
+    fireEvent.keyDown(document, { key: '7' })
+    fireEvent.keyDown(document, { key: 'Backspace' })
+    expect(screen.getByRole('button', { name: '7' }).dataset.lit).toBeUndefined()
+    expect(screen.getByRole('button', { name: 'Delete last digit' }).dataset.lit).toBe('true')
+    act(() => vi.advanceTimersByTime(130))
+    expect(document.querySelectorAll('[data-lit]')).toHaveLength(0)
+    vi.useRealTimers()
+  })
   it('has the ten digits and a delete key, all large and labeled', () => {
     render(<Pad />)
     for (const digit of '0123456789') {
