@@ -13,10 +13,11 @@ import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
+import { useTabPill } from './tabPill'
 import { useLayout } from './useLayout'
 import './shell.css'
 
-/** The sidebar's glass: a deep frost and a soft bend at the edge, like a macOS sidebar. */
+/** The sidebar's glass: a light frost, so the grid behind it shows bending at the edge. */
 const SIDE_GLASS: Partial<GlassOptics> = {
   frost: 22,
   saturate: 1.7,
@@ -74,8 +75,17 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
       document.removeEventListener('keydown', onKey)
     }
   }, [sideOpen])
+  const navRef = useRef<HTMLElement | null>(null)
+  const pillRef = useRef<HTMLSpanElement | null>(null)
+  useTabPill(
+    navRef,
+    pillRef,
+    TABS.findIndex((t) => t.path === tab?.path),
+    wide ? 'side' : 'bar',
+  )
   const tabs = (
-    <nav className="fx-tabs" aria-label="Main" id="fx-side-tabs">
+    <nav ref={navRef} className="fx-tabs" aria-label="Main" id="fx-side-tabs">
+      <span ref={pillRef} className="fx-tabs__pill" aria-hidden="true" />
       {TABS.map((item) => (
         <Link
           key={item.path}

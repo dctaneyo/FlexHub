@@ -86,11 +86,15 @@
     width: 100%;
     min-width: 0;
   }
+  /* The editor above the notes on a smaller screen: the same pane of glass. */
   .fx-notes__inline {
-    padding: var(--space-4);
-    border: var(--hairline) solid var(--rule);
-    border-radius: var(--radius-control);
-    background: var(--sheet);
+    padding: var(--space-6);
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-sheet);
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
   }
   .fx-notes__lists {
     display: flex;
@@ -137,14 +141,20 @@
     .fx-notes--split .fx-notes__section:only-child {
       grid-column: 1 / -1;
     }
+    /* The same floating pane of glass as Floor's panel, so the two screens match. */
     .fx-notes__panel {
       display: flex;
       flex-direction: column;
       gap: var(--space-6);
       overflow-y: auto;
+      margin: var(--space-3) var(--space-3) var(--space-3) 0;
       padding: var(--space-6);
-      border-inline-start: var(--hairline) solid var(--rule);
-      background: var(--sheet);
+      border: var(--hairline) solid var(--glass-edge);
+      border-radius: var(--radius-sheet);
+      background: var(--glass-fill);
+      -webkit-backdrop-filter: var(--glass-blur);
+      backdrop-filter: var(--glass-blur);
+      box-shadow: var(--glass-shadow);
     }
   }
   @media (pointer: coarse) and (min-width: 64rem) {

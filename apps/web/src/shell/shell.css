@@ -180,23 +180,15 @@
   .fx-tab:active {
     background: var(--frame-press);
   }
-  /* The current screen: a white pane inside the bar, with red type. */
+  /* Tabs sit over the highlight. */
+  .fx-tab {
+    z-index: 1;
+  }
+  /* The current screen: red type, over the moving highlight. */
   .fx-tab[aria-current="page"] {
     color: var(--rail-active-ink);
     font-weight: var(--weight-title);
   }
-
-  /* The current tab carries a single ruler tick, not a stripe down the side. */
-  .fx-tab[aria-current="page"]::before {
-    content: "";
-    position: absolute;
-    inset: var(--space-1) var(--space-2);
-    z-index: -1;
-    border-radius: var(--radius-pane);
-    background: var(--rail-active);
-    box-shadow: var(--glass-lift);
-  }
-
   .fx-tab:focus-visible {
     outline-offset: calc(var(--focus-width) * -1);
   }
@@ -257,6 +249,7 @@
       white-space: nowrap;
     }
     .fx-tabs {
+      position: relative;
       flex-direction: column;
       gap: var(--space-1);
       padding: 0;
@@ -285,12 +278,8 @@
       background: var(--press);
     }
     .fx-tab[aria-current="page"] {
-      background: var(--side-current);
       color: var(--rail-active-ink);
       font-weight: var(--weight-title);
-    }
-    .fx-tab[aria-current="page"]::before {
-      content: none;
     }
     .fx-tab:focus-visible {
       outline-offset: calc(var(--focus-width) * -1);
@@ -414,12 +403,12 @@
       z-index: 10;
       isolation: isolate;
       padding: var(--space-1);
-      border: var(--hairline) solid var(--glass-edge);
+      border: 0;
       border-radius: var(--radius-sheet);
-      background: var(--glass-fill);
-      -webkit-backdrop-filter: var(--glass-blur);
-      backdrop-filter: var(--glass-blur);
-      box-shadow: var(--glass-shadow);
+      background: var(--tabbar-tint);
+      -webkit-backdrop-filter: var(--glass-btn-blur);
+      backdrop-filter: var(--glass-btn-blur);
+      box-shadow: var(--glass-btn-rim);
     }
     .fx-shell__main {
       padding-bottom: calc(var(--space-12) + var(--tabbar-h) + env(safe-area-inset-bottom));

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { type FilterableOption, filterOptions } from './filterOptions'
 import { OptionList } from './OptionList'
 import { PickerTrigger } from './PickerTrigger'
+import { SearchBox } from './SearchBox'
 import { Sheet } from './Sheet'
 import './picker.css'
 
@@ -82,25 +83,33 @@ export function Combobox({
       />
       <Sheet open={open} title={label} onClose={close}>
         <div className="fx-combobox">
-          <input
-            ref={search}
-            type="search"
-            data-autofocus=""
-            aria-label={`Search ${label}`}
-            className="fx-field__control"
-            placeholder={placeholder}
+          <SearchBox
             value={query}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowDown') {
-                event.preventDefault()
-                document.querySelector<HTMLElement>('.fx-combobox [role="option"]')?.focus()
-              }
+            onClear={() => {
+              setQuery('')
+              search.current?.focus()
             }}
-          />
+          >
+            <input
+              ref={search}
+              type="search"
+              data-autofocus=""
+              aria-label={`Search ${label}`}
+              className="fx-field__control"
+              placeholder={placeholder}
+              value={query}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  document.querySelector<HTMLElement>('.fx-combobox [role="option"]')?.focus()
+                }
+              }}
+            />
+          </SearchBox>
           {visible.length > 0 ? (
             <OptionList
               label={label}

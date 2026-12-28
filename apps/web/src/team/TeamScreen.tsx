@@ -5,6 +5,7 @@ import { Button } from '../design/Button'
 import { ConfirmDialog } from '../design/ConfirmDialog'
 import { cx } from '../design/cx'
 import { formatLong, todayIso } from '../design/date'
+import { IconButton } from '../design/IconButton'
 import { Menu } from '../design/Menu'
 import { Sheet } from '../design/Sheet'
 import { Switch } from '../design/Switch'
@@ -254,19 +255,7 @@ export function TeamScreen() {
           <>
             {/* The same buttons in the same place as when there is a team: nothing above them. */}
             <div className="fx-team__head">
-              <div className="fx-team__actions">
-                <Button
-                  variant="primary"
-                  icon="import"
-                  aria-label="Import the grid"
-                  onClick={() => setImporting(true)}
-                >
-                  Import
-                </Button>
-                <Button variant="secondary" icon="plus" onClick={() => setAdding(true)}>
-                  Add TM
-                </Button>
-              </div>
+              <TeamActions onImport={() => setImporting(true)} onAdd={() => setAdding(true)} />
             </div>
             <EmptyState
               icon="team"
@@ -277,20 +266,7 @@ export function TeamScreen() {
         ) : (
           <>
             <div className="fx-team__head">
-              <div className="fx-team__actions">
-                {/* The daily start is reading the grid, so that is the main button. */}
-                <Button
-                  variant="primary"
-                  icon="import"
-                  aria-label="Import the grid"
-                  onClick={() => setImporting(true)}
-                >
-                  Import
-                </Button>
-                <Button variant="secondary" icon="plus" onClick={() => setAdding(true)}>
-                  Add TM
-                </Button>
-              </div>
+              <TeamActions onImport={() => setImporting(true)} onAdd={() => setAdding(true)} />
               <h2 className="fx-team__count">
                 <CountLine members={members} />
               </h2>
@@ -588,6 +564,16 @@ export function TeamScreen() {
         />
       ) : null}
       {edits.sheets}
+    </div>
+  )
+}
+
+/** Import and Add TM: one glass capsule with only their icons, Import in red as the daily start. */
+function TeamActions({ onImport, onAdd }: { onImport: () => void; onAdd: () => void }) {
+  return (
+    <div className="fx-team__actions fx-glass-group" role="group" aria-label="Add people">
+      <IconButton icon="import" label="Import the grid" variant="primary" onClick={onImport} />
+      <IconButton icon="plus" label="Add TM" onClick={onAdd} />
     </div>
   )
 }

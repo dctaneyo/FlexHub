@@ -64,12 +64,15 @@ export function Planned({ entries }: { entries: readonly EntryRow[] }) {
           <span key={e.id} data-kind={e.kind} data-done={done ? 'true' : undefined}>
             <span className="fx-table__kind">{e.kind === 'break' ? 'Break' : 'Meal'}</span>{' '}
             {formatTime(e.startMin)}
-            {done ? (
-              <>
-                <Icon name="check" size="sm" />
-                <span className="fx-visually-hidden">done</span>
-              </>
-            ) : null}
+            {/* The mark's place is kept when there is none, so every row's times line up. */}
+            <span className="fx-table__mark">
+              {done ? (
+                <>
+                  <Icon name="check" size="sm" />
+                  <span className="fx-visually-hidden">done</span>
+                </>
+              ) : null}
+            </span>
           </span>
         )
       })}

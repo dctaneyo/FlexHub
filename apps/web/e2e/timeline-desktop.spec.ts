@@ -331,9 +331,12 @@ test('a profile opens in a sheet over the team, and Notes keep an editor open be
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('button', { name: /sweep before 10/ })).toBeVisible()
   if (!tablet) {
-    // On a wide screen the editor is a panel that runs to the bottom, level with Floor's.
+    // On a wide screen the editor is a floating pane that runs to 12px above the bottom, level
+    // with Floor's.
     const editor = await page.getByRole('complementary', { name: 'Note editor' }).boundingBox()
-    expect(Math.round((editor?.y ?? 0) + (editor?.height ?? 0))).toBe(page.viewportSize()?.height)
+    expect(Math.round((editor?.y ?? 0) + (editor?.height ?? 0))).toBe(
+      (page.viewportSize()?.height ?? 0) - 12,
+    )
   }
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])

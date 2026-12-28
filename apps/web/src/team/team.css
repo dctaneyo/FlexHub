@@ -470,10 +470,18 @@
     font-stretch: var(--stretch-label);
     white-space: nowrap;
   }
+  /* Each entry is the same width, with same-width digits and a kept place for the done mark,
+     so breaks and meals line up down the table whether or not they are done. */
   .fx-table__planned > span {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
+    min-width: 7.25rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .fx-table__mark {
+    display: inline-flex;
+    width: 1rem;
   }
   .fx-table__planned > span[data-done="true"] {
     color: var(--graphite);

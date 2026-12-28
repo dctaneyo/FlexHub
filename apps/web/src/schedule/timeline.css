@@ -7,7 +7,8 @@
     flex-direction: column;
     gap: var(--space-3);
   }
-  /* The day on one near-white pane: the hours along the top, then the people. */
+  /* The day on one pane of frosted glass, clear enough to read at a glance: the hours along
+     the top, then the people. */
   .fx-timeline__pane {
     display: flex;
     flex-direction: column;
@@ -16,8 +17,10 @@
     overflow: hidden;
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
-    background: var(--sheet);
-    box-shadow: var(--glass-lift);
+    background: var(--glass-fill-strong);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
   }
   /* The hours along the top, with the arrows that move them at its end. */
   .fx-timeline__axis {
@@ -169,8 +172,8 @@
   .fx-timeline__shift[data-away="true"] {
     background: repeating-linear-gradient(
       135deg,
-      var(--tile-away-a) 0 6px,
-      var(--tile-away-b) 6px 12px
+      var(--away-stripe-a) 0 6px,
+      var(--away-stripe-b) 6px 12px
     );
   }
   /* A see-through mark the height of a thumb's tip, so the shift and the line for now show

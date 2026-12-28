@@ -103,7 +103,14 @@ test.describe('/system style guide', () => {
   test('segmented controls never leave dead space inside their border', async ({ page }) => {
     const gaps = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('.fx-segmented')].map((group) => {
-        const inner = group.clientWidth
+        // The glass capsule's own padding and the gaps between options are part of the design.
+        const style = getComputedStyle(group)
+        const kids = group.children.length
+        const inner =
+          group.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight) -
+          Math.max(0, kids - 1) * (Number.parseFloat(style.columnGap) || 0)
         const used = [...group.children].reduce(
           (sum, el) => sum + (el as HTMLElement).offsetWidth,
           0,

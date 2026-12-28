@@ -1,5 +1,6 @@
-import { type InputHTMLAttributes, useId } from 'react'
+import { type InputHTMLAttributes, useId, useRef } from 'react'
 import { describedBy, FieldFrame } from './FieldFrame'
+import { SearchBox } from './SearchBox'
 
 export interface TextFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'size'> {
@@ -26,18 +27,35 @@ export function TextField({
 }: TextFieldProps) {
   const generated = useId()
   const id = idProp ?? generated
+  const input = useRef<HTMLInputElement | null>(null)
+  const control = (
+    <input
+      {...rest}
+      ref={input}
+      id={id}
+      type={type}
+      value={value}
+      className={`fx-field__control${className ? ` ${className}` : ''}`}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedBy(id, hint, error)}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  )
   return (
     <FieldFrame id={id} label={label} hint={hint} error={error}>
-      <input
-        {...rest}
-        id={id}
-        type={type}
-        value={value}
-        className={`fx-field__control${className ? ` ${className}` : ''}`}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, hint, error)}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      {type === 'search' ? (
+        <SearchBox
+          value={value}
+          onClear={() => {
+            onChange('')
+            input.current?.focus()
+          }}
+        >
+          {control}
+        </SearchBox>
+      ) : (
+        control
+      )}
     </FieldFrame>
   )
 }
