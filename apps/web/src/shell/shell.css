@@ -330,8 +330,11 @@
       color: var(--on-over);
     }
 
+    /* Every screen starts at the same place beside the sidebar: content is never centred, so a
+       screen with a capped width lines up with one that uses the whole window. */
     .fx-shell__content {
       max-width: 52rem;
+      margin: 0;
     }
   }
 
