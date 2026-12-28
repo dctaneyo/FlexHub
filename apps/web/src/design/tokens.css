@@ -94,6 +94,8 @@
     /* The sidebar: a white veil over the frost, a hairline at its right edge, and a shadow
        when it is open over the page. The current screen is a grey pill. */
     --side-tint: rgb(251 250 252 / 0.92);
+    /* Collapsed, the slim sidebar lets more of the page background through. */
+    --side-tint-slim: rgb(251 250 252 / 0.7);
     --side-edge: inset -1px 0 0 rgb(20 16 22 / 0.08), inset 1px 0 0 rgb(255 255 255 / 0.9);
     --side-edge-open:
       inset -1px 0 0 rgb(20 16 22 / 0.08), inset 1px 0 0 rgb(255 255 255 / 0.9),

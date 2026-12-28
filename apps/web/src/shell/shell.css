@@ -395,14 +395,16 @@
       overflow: hidden;
       display: flex;
       /* No blur: it changes width as it opens, and a blur would be redrawn every frame. */
-      background: var(--side-tint);
+      background: var(--side-tint-slim);
       box-shadow: var(--side-edge);
       transition:
         width var(--dur-slide) var(--ease-out),
+        background-color var(--dur-slide) var(--ease-out),
         box-shadow var(--dur-slide) var(--ease-out);
     }
     .fx-side[data-open="true"] .fx-side__glass {
       width: calc(var(--side-w) + env(safe-area-inset-left));
+      background: var(--side-tint);
       box-shadow: var(--side-edge-open);
     }
     /* The name is clipped by the slim sidebar like the tab names, and slides into view. */
