@@ -38,25 +38,32 @@
     flex-direction: column;
     gap: var(--space-3);
   }
-  /* A tablet or desktop: the sections are cards in columns, each one under the one above it, so
-     there is no gap where a neighbour is taller. */
+  .fx-settings__columns,
+  .fx-settings__column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  /* Set apart from the last card: it is rare and hard to undo. */
+  .fx-settings__reset {
+    padding-top: var(--space-4);
+  }
+  /* A tablet or desktop: two stacks of cards side by side, each card under the one above it,
+     so a taller neighbour leaves no gap. Plain columns, not CSS multi-column, which Safari
+     draws with stray shadows at the top of a column. */
   @media (min-width: 48rem) {
     .fx-shell__content:has(.fx-settings) {
       max-width: none;
     }
     .fx-settings {
-      display: block;
-      columns: 21rem;
-      column-gap: var(--space-4);
-      max-width: none;
+      max-width: 60rem;
     }
-    .fx-settings > :not(.fx-settings__section) {
-      column-span: all;
-      margin-bottom: var(--space-4);
+    .fx-settings__columns {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr));
+      align-items: start;
     }
     .fx-settings__section {
-      break-inside: avoid;
-      margin-bottom: var(--space-4);
       padding: var(--space-4) var(--space-6) var(--space-6);
     }
   }

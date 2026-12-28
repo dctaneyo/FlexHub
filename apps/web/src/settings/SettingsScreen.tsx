@@ -119,91 +119,103 @@ export function SettingsScreen() {
   return (
     <div className="fx-settings">
       <Text tone="graphite">Applies at the next rebuild, on every device.</Text>
-      {SECTIONS.map((section) => (
-        <section key={section.title} className="fx-settings__section" aria-label={section.title}>
-          <Text as="h2" variant="title3">
-            {section.title}
-          </Text>
-          {section.note ? (
-            <Text tone="graphite" variant="label">
-              {section.note}
-            </Text>
-          ) : null}
-          {section.ids.map((id) => control(FIELDS.find((f) => f.id === id) as Field))}
-        </section>
-      ))}
-      <section className="fx-settings__section" aria-label="Screen">
-        <Text as="h2" variant="title3">
-          Screen
-        </Text>
-        <Switch
-          label="Keep the screen on while a batch is being timed"
-          checked={settings.keepAwake}
-          onChange={(on) => void saveSetting(KEEP_AWAKE, on)}
-        />
-      </section>
-      <section className="fx-settings__section" aria-label="Work centers">
-        <Text as="h2" variant="title3">
-          Work centers
-        </Text>
-        <Text tone="graphite" variant="label">
-          Only {OWNED_CENTER} is scheduled. Use Specialty{' > '}Tech for a sub-center.
-        </Text>
-        <ul className="fx-settings__centers">
-          {settings.centers.map((name) => (
-            <li key={name} className="fx-settings__center">
-              <span data-sub={name.includes(SEPARATOR) ? 'true' : undefined}>
-                {name.includes(SEPARATOR) ? leafName(name) : name}
-              </span>
-              {name === OWNED_CENTER ? null : (
-                <Button
-                  variant="quiet"
-                  className="fx-text-button"
-                  aria-label={`Remove ${name}`}
-                  onClick={() => {
-                    const before = settings.centers
-                    void saveCenters(removeCenter(before, name))
-                    toast({
-                      message: `Removed ${name}. People already in it keep it.`,
-                      actionLabel: 'Undo',
-                      onAction: () => void saveCenters(before),
-                    })
-                  }}
-                >
-                  Remove
-                </Button>
-              )}
-            </li>
+      {/* Two stacks side by side on a wider screen: the rules, then this screen and the work
+          centers. One stack on a phone. */}
+      <div className="fx-settings__columns">
+        <div className="fx-settings__column">
+          {SECTIONS.map((section) => (
+            <section
+              key={section.title}
+              className="fx-settings__section"
+              aria-label={section.title}
+            >
+              <Text as="h2" variant="title3">
+                {section.title}
+              </Text>
+              {section.note ? (
+                <Text tone="graphite" variant="label">
+                  {section.note}
+                </Text>
+              ) : null}
+              {section.ids.map((id) => control(FIELDS.find((f) => f.id === id) as Field))}
+            </section>
           ))}
-        </ul>
-        <form
-          className="fx-settings__add"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const result = addCenter(settings.centers, newCenter)
-            if ('error' in result) return setCenterError(result.error)
-            void saveCenters(result.list)
-            setNewCenter('')
-            setCenterError(undefined)
-          }}
-        >
-          <TextField
-            label="New work center"
-            value={newCenter}
-            onChange={(v) => {
-              setNewCenter(v)
-              setCenterError(undefined)
-            }}
-            error={centerError}
-            autoComplete="off"
-            autoCapitalize="words"
-          />
-          <Button type="submit" disabled={newCenter.trim() === ''}>
-            Add work center
-          </Button>
-        </form>
-      </section>
-      <div>
+        </div>
+        <div className="fx-settings__column">
+          <section className="fx-settings__section" aria-label="Screen">
+            <Text as="h2" variant="title3">
+              Screen
+            </Text>
+            <Switch
+              label="Keep the screen on while a batch is being timed"
+              checked={settings.keepAwake}
+              onChange={(on) => void saveSetting(KEEP_AWAKE, on)}
+            />
+          </section>
+          <section className="fx-settings__section" aria-label="Work centers">
+            <Text as="h2" variant="title3">
+              Work centers
+            </Text>
+            <Text tone="graphite" variant="label">
+              Only {OWNED_CENTER} is scheduled. Use Specialty{' > '}Tech for a sub-center.
+            </Text>
+            <ul className="fx-settings__centers">
+              {settings.centers.map((name) => (
+                <li key={name} className="fx-settings__center">
+                  <span data-sub={name.includes(SEPARATOR) ? 'true' : undefined}>
+                    {name.includes(SEPARATOR) ? leafName(name) : name}
+                  </span>
+                  {name === OWNED_CENTER ? null : (
+                    <Button
+                      variant="quiet"
+                      className="fx-text-button"
+                      aria-label={`Remove ${name}`}
+                      onClick={() => {
+                        const before = settings.centers
+                        void saveCenters(removeCenter(before, name))
+                        toast({
+                          message: `Removed ${name}. People already in it keep it.`,
+                          actionLabel: 'Undo',
+                          onAction: () => void saveCenters(before),
+                        })
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <form
+              className="fx-settings__add"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const result = addCenter(settings.centers, newCenter)
+                if ('error' in result) return setCenterError(result.error)
+                void saveCenters(result.list)
+                setNewCenter('')
+                setCenterError(undefined)
+              }}
+            >
+              <TextField
+                label="New work center"
+                value={newCenter}
+                onChange={(v) => {
+                  setNewCenter(v)
+                  setCenterError(undefined)
+                }}
+                error={centerError}
+                autoComplete="off"
+                autoCapitalize="words"
+              />
+              <Button type="submit" disabled={newCenter.trim() === ''}>
+                Add work center
+              </Button>
+            </form>
+          </section>
+        </div>
+      </div>
+      <div className="fx-settings__reset">
         <Button variant="destructive" onClick={() => setAsking(true)}>
           Put everything back to usual
         </Button>
