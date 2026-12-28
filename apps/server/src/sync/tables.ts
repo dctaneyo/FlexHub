@@ -6,6 +6,8 @@ import { syncedTables } from '../db/schema'
 /** Columns that only the server sets. A device may never write them. */
 const SERVER_ONLY = new Set(['id', 'userId', 'clocks', 'seq'])
 const MAX_TEXT = 20_000
+/** A whole store's grid as pasted: far longer than any other text, still well under a message. */
+const MAX_PASTE = 300_000
 
 export const tableFor = (name: TableName): PgTable => syncedTables[name]
 const columnsOf = (name: TableName): Record<string, PgColumn> =>
@@ -20,7 +22,7 @@ function acceptable(key: string, column: PgColumn, value: unknown): boolean {
     case 'PgText':
       return (
         typeof value === 'string' &&
-        value.length <= MAX_TEXT &&
+        value.length <= (key === 'text' ? MAX_PASTE : MAX_TEXT) &&
         (column.enumValues === undefined || column.enumValues.includes(value))
       )
     case 'PgInteger':

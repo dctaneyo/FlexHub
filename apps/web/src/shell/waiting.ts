@@ -10,6 +10,7 @@ const KINDS: Record<TableName, [string, string]> = {
   spikes: ['spike', 'spikes'],
   days: ['day', 'days'],
   settings: ['setting', 'settings'],
+  imports: ['grid import', 'grid imports'],
 }
 /** "3 breaks and meals", "1 note", most first. */
 export function waitingWords(counts: Partial<Record<TableName, number>>): string[] {

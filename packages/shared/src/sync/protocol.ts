@@ -12,6 +12,7 @@ export const TABLE_NAMES = [
   'batchEvents',
   'notes',
   'settings',
+  'imports',
 ] as const
 export type TableName = (typeof TABLE_NAMES)[number]
 

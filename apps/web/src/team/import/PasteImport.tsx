@@ -116,7 +116,7 @@ export function PasteImport(props: {
             variant="primary"
             disabled={chosen.length === 0}
             onClick={() => {
-              rememberImport({ date: props.date, people: chosen.length, text })
+              void rememberImport({ date: props.date, people: chosen.length, text })
               props.onApply(chosen)
             }}
           >

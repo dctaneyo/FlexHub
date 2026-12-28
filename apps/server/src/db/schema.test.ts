@@ -36,6 +36,7 @@ describe('every synced table is ready to sync', () => {
       'batchEvents',
       'dayTms',
       'days',
+      'imports',
       'notes',
       'people',
       'scheduleEntries',

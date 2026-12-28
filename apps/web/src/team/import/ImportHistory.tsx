@@ -7,7 +7,7 @@ import { Stack } from '../../design/Stack'
 import { Text } from '../../design/Text'
 import { TextArea } from '../../design/TextArea'
 import { formatTime } from '../../design/time'
-import { type ImportRecord, readImports } from './history'
+import { type ImportRecord, useImports } from './history'
 
 const clock = (at: number) => {
   const d = new Date(at)
@@ -81,9 +81,11 @@ function Detail({ record }: { record: ImportRecord }) {
     </Stack>
   )
 }
-/** The last few pastes, kept on this device, to look back on what was pasted and how it was read. */
+/**
+ * Every paste for the account, on every device: what was pasted, exactly, and how it was read.
+ */
 export function ImportHistory(props: { onClose: () => void }) {
-  const records = useMemo(readImports, [])
+  const { records, ready } = useImports()
   const [open, setOpen] = useState<ImportRecord | null>(null)
   return (
     <Sheet
@@ -98,7 +100,7 @@ export function ImportHistory(props: { onClose: () => void }) {
           </Button>
           <Detail record={open} />
         </Stack>
-      ) : records.length === 0 ? (
+      ) : !ready ? null : records.length === 0 ? (
         <Text tone="graphite">No imports yet.</Text>
       ) : (
         <Stack gap="2">

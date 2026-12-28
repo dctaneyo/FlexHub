@@ -1,4 +1,9 @@
-/** What was pasted into Import, kept on this device so it can be looked at again. */
+import { uuidv7 } from '@flexhub/shared'
+import { useEffect, useMemo } from 'react'
+import { openEngine } from '../../sync/runtime'
+import { useRows } from '../../sync/useRows'
+
+/** What was pasted into Import, kept for the account so any device can look at it again. */
 export interface ImportRecord {
   id: string
   /** When it was added to the day, in epoch milliseconds. */
@@ -10,35 +15,74 @@ export interface ImportRecord {
   /** The text, exactly as it was pasted. */
   text: string
 }
-const KEY = 'flexhub.imports'
-const KEEP = 8
-const MAX_CHARS = 1_500_000
-export function readImports(): ImportRecord[] {
+
+/** Where the last few pastes were kept on one device, before they were kept for the account. */
+const OLD_KEY = 'flexhub.imports'
+
+/** Saves a paste for the account. It reaches the other devices on the next sync. */
+export async function rememberImport(
+  record: Omit<ImportRecord, 'id' | 'at'>,
+  now = Date.now(),
+): Promise<void> {
+  const engine = await openEngine()
+  if (!engine) return
+  await engine.update('imports', uuidv7(), {
+    date: record.date,
+    people: record.people,
+    text: record.text,
+    importedAt: now,
+    deletedAt: null,
+  })
+}
+
+/** Pastes kept on this device by an earlier version move to the account, once. */
+export async function moveDeviceImports(): Promise<void> {
+  let old: unknown
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (r): r is ImportRecord =>
-        typeof r === 'object' &&
-        r !== null &&
-        typeof (r as ImportRecord).text === 'string' &&
-        typeof (r as ImportRecord).at === 'number' &&
-        typeof (r as ImportRecord).date === 'string',
-    )
+    old = JSON.parse(localStorage.getItem(OLD_KEY) ?? 'null')
   } catch {
-    return []
+    old = null
+  }
+  if (!Array.isArray(old) || old.length === 0) return
+  const engine = await openEngine()
+  if (!engine) return
+  for (const r of old as Partial<ImportRecord>[]) {
+    if (typeof r?.text !== 'string' || typeof r.at !== 'number' || typeof r.date !== 'string')
+      continue
+    await engine.update('imports', uuidv7(), {
+      date: r.date,
+      people: typeof r.people === 'number' ? r.people : 0,
+      text: r.text,
+      importedAt: r.at,
+      deletedAt: null,
+    })
+  }
+  try {
+    localStorage.removeItem(OLD_KEY)
+  } catch {
+    // Left behind; it is not read again.
   }
 }
-/** Keeps the last few. If the device is full, the oldest go first, and failing that it is not kept. */
-export function rememberImport(record: Omit<ImportRecord, 'id' | 'at'>, now = Date.now()): void {
-  const next = [{ ...record, id: String(now), at: now }, ...readImports()].slice(0, KEEP)
-  while (next.length > 1 && next.reduce((n, r) => n + r.text.length, 0) > MAX_CHARS) next.pop()
-  for (let keep = next.length; keep > 0; keep--) {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next.slice(0, keep)))
-      return
-    } catch {
-      // Full: try with fewer.
-    }
-  }
+
+/** Every paste for the account, newest first. */
+export function useImports(): { records: ImportRecord[]; ready: boolean } {
+  const { rows, ready } = useRows('imports')
+  useEffect(() => {
+    void moveDeviceImports()
+  }, [])
+  const records = useMemo(
+    () =>
+      rows
+        .filter((r) => !r.fields.deletedAt && typeof r.fields.text === 'string')
+        .map((r) => ({
+          id: r.id,
+          at: Number(r.fields.importedAt),
+          date: String(r.fields.date),
+          people: Number(r.fields.people),
+          text: String(r.fields.text),
+        }))
+        .sort((a, b) => b.at - a.at),
+    [rows],
+  )
+  return { records, ready }
 }

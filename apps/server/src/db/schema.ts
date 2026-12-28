@@ -252,6 +252,25 @@ export const settings = pgTable(
   ],
 )
 
+/**
+ * A grid as it was pasted into Import: the raw text, the day it was added to and how many were
+ * added. Kept for the account, so any device can look back at what was imported.
+ */
+export const imports = pgTable(
+  'imports',
+  {
+    ...sync,
+    date: text('date').notNull(),
+    people: integer('people').notNull(),
+    text: text('text').notNull(),
+    importedAt: bigint('imported_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    index('imports_seq_idx').on(t.userId, t.seq),
+    index('imports_user_idx').on(t.userId, t.importedAt),
+  ],
+)
+
 /** Every table the sync engine copies to devices. */
 export const syncedTables = {
   people,
@@ -262,6 +281,7 @@ export const syncedTables = {
   batchEvents,
   notes,
   settings,
+  imports,
 } as const
 
 export type SyncedTableName = keyof typeof syncedTables

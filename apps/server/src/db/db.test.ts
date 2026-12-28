@@ -19,6 +19,7 @@ describe('database migrations', () => {
       'batch_events',
       'day_tms',
       'days',
+      'imports',
       'notes',
       'people',
       'schedule_entries',
