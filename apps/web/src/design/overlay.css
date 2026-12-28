@@ -159,8 +159,10 @@
     align-items: center;
     gap: var(--space-3);
     min-height: var(--target-min);
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-    border-radius: var(--radius-sheet);
+    /* The button sits the same distance from the top, right and bottom edges, and the toast's
+       corners are the button's plus that distance, so the two curves run side by side. */
+    padding: var(--toast-inset) var(--toast-inset) var(--toast-inset) var(--space-4);
+    border-radius: var(--radius-toast);
     background: var(--toast-tint);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
@@ -174,28 +176,31 @@
     line-height: var(--leading-body);
   }
 
+  /* The action is a capsule like every other button: clear glass with a bright rim, swelling a
+     little on a spring when pressed. A long message makes the toast taller; the button then stays
+     tucked into the bottom corner, where its curve still follows the toast's. */
   .fx-toast__action {
+    align-self: flex-end;
     min-width: var(--target-min);
     min-height: var(--target-min);
     margin: 0;
     padding: 0 var(--space-4);
-    border: var(--hairline) solid var(--ink);
-    border-radius: var(--radius-control);
-    background: transparent;
+    border: 0;
+    border-radius: var(--radius-toast-action);
+    background: var(--glass-btn);
+    box-shadow: var(--glass-btn-rim);
     color: var(--ink);
     font-family: var(--font-ui);
     font-size: var(--text-label);
     font-weight: var(--weight-title);
+    transition:
+      transform var(--dur-slide) var(--ease-spring),
+      background-color var(--dur-quick) var(--ease-out);
   }
-
   .fx-toast__action:active {
-    background: var(--graphite);
+    background: var(--glass-btn-press);
+    transform: scale(1.06);
   }
-
-  .fx-toast__action:focus-visible {
-    outline-color: var(--paper);
-  }
-
   /* Every overlay slides; only the dim behind it fades. */
   @keyframes fx-dim {
     from {

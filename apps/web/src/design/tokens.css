@@ -129,6 +129,10 @@
       0 0 0 0.5px rgb(20 16 22 / 0.2), 0 2px 6px rgb(20 16 22 / 0.16);
     /* What a button's glass bends when it is not over the color field: a light plate. */
     --glass-plate: #fbfafc;
+    /* A toast's corners follow its button's: the button's half-height plus the gap around it. */
+    --toast-inset: var(--space-2);
+    --radius-toast-action: calc(var(--target-min) / 2);
+    --radius-toast: calc(var(--target-min) / 2 + var(--toast-inset));
     /* The tint of a glass toast: light enough to see through, solid enough to read. */
     --toast-tint: rgb(255 255 255 / 0.62);
     /* The track of a glass switch when off. Opaque, because the lens bends it. */
