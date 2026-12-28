@@ -59,29 +59,71 @@ async function ready(page: Page, path = '/schedule') {
 const tabs = ['Floor', 'Schedule', 'Notes', 'Team']
 
 test.describe('navigation layout', () => {
-  test('is a floating bar at the bottom of a phone and a full-height rail beside the header and content on a tablet or desktop', async ({
+  test('is a floating bar at the bottom of a phone and a slim full-height sidebar beside the header and content on a tablet or desktop', async ({
     page,
   }) => {
     await ready(page)
-    const nav = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
     const view = page.viewportSize()
-    if (!nav || !view) throw new Error('no geometry')
-    // A pane of glass held 12px clear of the screen edges.
-    const inset = 12
-    expect(Math.round(nav.x)).toBe(inset)
-    expect(Math.round(nav.y + nav.height)).toBe(view.height - inset)
+    if (!view) throw new Error('no viewport')
     if (view.width < 768) {
+      const nav = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
+      if (!nav) throw new Error('no geometry')
+      // A pane of glass held 12px clear of the screen edges.
+      const inset = 12
+      expect(Math.round(nav.x)).toBe(inset)
+      expect(Math.round(nav.y + nav.height)).toBe(view.height - inset)
       expect(Math.round(nav.x + nav.width)).toBe(view.width - inset)
-    } else {
-      // The rail runs the whole height; the header sits beside it, never above it.
-      expect(Math.round(nav.y)).toBe(inset)
-      const header = await page.locator('.fx-shell__header').boundingBox()
-      expect(header?.x ?? 0).toBeGreaterThanOrEqual(nav.x + nav.width)
-      expect(Math.round((header?.x ?? 0) + (header?.width ?? 0))).toBe(view.width)
-      expect(nav.width).toBeGreaterThanOrEqual(64)
-      const main = await page.getByRole('main').boundingBox()
-      expect(main?.x).toBeGreaterThanOrEqual(nav.x + nav.width)
+      return
     }
+    // Flush with the left, top and bottom edges, as in a macOS app, and slim to start with.
+    const side = await page.locator('.fx-side__glass').boundingBox()
+    if (!side) throw new Error('no geometry')
+    expect(Math.round(side.x)).toBe(0)
+    expect(Math.round(side.y)).toBe(0)
+    expect(Math.round(side.height)).toBe(view.height)
+    expect(side.width).toBeLessThanOrEqual(80)
+    await expect(page.getByRole('button', { name: 'Sidebar' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    // The header sits beside it, never above it, and so does the content.
+    const header = await page.locator('.fx-shell__header').boundingBox()
+    expect(header?.x ?? 0).toBeGreaterThanOrEqual(side.x + side.width)
+    expect(Math.round((header?.x ?? 0) + (header?.width ?? 0))).toBe(view.width)
+    const main = await page.getByRole('main').boundingBox()
+    expect(main?.x).toBeGreaterThanOrEqual(side.x + side.width)
+  })
+  test('the sidebar opens over the page, and touching the page, Escape or a tab slides it shut', async ({
+    page,
+  }) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, 'phones have the tab bar')
+    await ready(page)
+    const toggle = page.getByRole('button', { name: 'Sidebar' })
+    const before = await page.getByRole('main').boundingBox()
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    const side = await page.locator('.fx-side__glass').boundingBox()
+    expect(side?.width ?? 0).toBeGreaterThanOrEqual(200)
+    // Over the page, not pushing it aside.
+    expect(await page.getByRole('main').boundingBox()).toEqual(before)
+    // A touch anywhere on the page shuts it.
+    const view = page.viewportSize() as { width: number; height: number }
+    await page.mouse.click(view.width - 40, view.height - 40)
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // So does Escape, which hands focus back to the button.
+    await toggle.click()
+    await page.keyboard.press('Escape')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(toggle).toBeFocused()
+    // Choosing a screen shuts it too.
+    await toggle.click()
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Notes' })
+      .click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Notes')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
   test('the color behind the browser bar is the page paper, never grey or see-through', async ({
     page,
@@ -106,9 +148,11 @@ test.describe('navigation layout', () => {
       .getByRole('link')
       .evaluateAll((links) => links.map((l) => l.getBoundingClientRect().toJSON()))
     expect(boxes).toHaveLength(4)
+    // The phone's bar has big tabs; the slim sidebar's are the usual 48px square or more.
+    const least = view.width < 768 ? 63.5 : 47.5
     for (const box of boxes) {
-      expect(box.height).toBeGreaterThanOrEqual(63.5)
-      expect(box.width).toBeGreaterThanOrEqual(63.5)
+      expect(box.height).toBeGreaterThanOrEqual(least)
+      expect(box.width).toBeGreaterThanOrEqual(least)
     }
     if (view.width < 768) {
       const widths = boxes.map((b) => Math.round(b.width))

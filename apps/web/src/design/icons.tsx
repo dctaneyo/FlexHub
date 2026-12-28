@@ -52,6 +52,13 @@ export const icons = {
       <path d="M4 10h16M10 10v10" />
     </>
   ),
+  // The sidebar: a window with its left column marked off.
+  sidebar: (
+    <>
+      <path d="M3 5h18v14H3z" />
+      <path d="M9 5v14" />
+    </>
+  ),
   settings: (
     <>
       <path d="M3 7h18M3 17h18" />

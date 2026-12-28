@@ -211,42 +211,94 @@
       grid-template-columns: var(--rail-w) minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr);
     }
-    /* A light rail under the red bar: the two are never one block of red. The current screen is
-       a tinted pill with red type, not a color swap of the whole rail. */
+    /* The sidebar, as in a macOS app: flush with the left, top and bottom edges, frosted glass
+       with a hairline at its right edge. Slim with icons only until it is opened; open, it lies
+       over the page instead of pushing it aside. */
+    .fx-side {
+      grid-area: nav;
+      position: relative;
+      z-index: 40;
+    }
+    .fx-side__glass {
+      position: absolute;
+      inset: 0 auto 0 0;
+      flex-direction: column;
+      gap: var(--space-2);
+      width: calc(var(--rail-w) + env(safe-area-inset-left));
+      padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-3) var(--space-3)
+        calc(var(--space-3) + env(safe-area-inset-left));
+      overflow: hidden;
+      background: var(--side-tint);
+      box-shadow: var(--side-edge);
+      transition:
+        width var(--dur-slide) var(--ease-out),
+        box-shadow var(--dur-slide) var(--ease-out);
+    }
+    .fx-side[data-open="true"] .fx-side__glass {
+      width: calc(var(--side-w) + env(safe-area-inset-left));
+      box-shadow: var(--side-edge-open);
+    }
+    /* The name is clipped by the slim sidebar like the tab names, and slides into view. */
+    .fx-side__top {
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-height: var(--header-h);
+    }
+    .fx-side__top .fx-icon-button {
+      flex: none;
+      color: var(--graphite);
+    }
+    .fx-side__name {
+      font-size: var(--text-lead);
+      font-weight: var(--weight-title);
+      font-stretch: var(--stretch-display);
+      white-space: nowrap;
+    }
     .fx-tabs {
       flex-direction: column;
-      align-items: stretch;
-      align-self: stretch;
       gap: var(--space-1);
-      margin: calc(var(--space-3) + env(safe-area-inset-top)) 0 var(--space-3)
-        calc(var(--space-3) + env(safe-area-inset-left));
-      padding: var(--space-3) var(--space-2);
-      border: var(--hairline) solid var(--glass-edge);
-      border-radius: var(--radius-sheet);
-      background: var(--glass-fill);
-      -webkit-backdrop-filter: var(--glass-blur);
-      backdrop-filter: var(--glass-blur);
-      box-shadow: var(--glass-shadow);
+      padding: 0;
     }
+    /* A row: the icon in a fixed slot at the left, then the name. The row grows with the
+       sidebar, so in the slim sidebar the current screen is a rounded square around its icon. */
     .fx-tab {
       flex: none;
-      min-height: 4.5rem;
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: var(--space-4);
+      width: 100%;
+      min-height: var(--target-min);
+      padding: 0 var(--space-3);
+      overflow: hidden;
       border-radius: var(--radius-control);
-      color: var(--graphite);
+      color: var(--ink);
+      font-size: var(--text-body);
+      font-weight: var(--weight-regular);
+      white-space: nowrap;
+    }
+    .fx-tab .fx-icon {
+      flex: none;
     }
     .fx-tab:active {
       background: var(--press);
     }
     .fx-tab[aria-current="page"] {
-      background: var(--rail-active);
+      background: var(--side-current);
       color: var(--rail-active-ink);
-      box-shadow: var(--glass-lift);
+      font-weight: var(--weight-title);
     }
     .fx-tab[aria-current="page"]::before {
       content: none;
     }
     .fx-tab:focus-visible {
-      outline-offset: 0;
+      outline-offset: calc(var(--focus-width) * -1);
+    }
+    /* The count sits on the icon's corner, so it shows in the slim sidebar too. */
+    .fx-tabs .fx-tab__badge {
+      top: 0.25rem;
+      left: 1.75rem;
     }
     .fx-tabs .fx-tab__badge[data-tone="over"] {
       border-color: var(--over);

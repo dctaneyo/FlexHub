@@ -88,6 +88,14 @@
     /* On the red block of the sign-in screen. */
     --on-accent-track: rgb(255 255 255 / 0.24);
     --on-tile-dim-dark: rgb(255 255 255 / 0.6);
+    /* The sidebar: a white veil over the frost, a hairline at its right edge, and a shadow
+       when it is open over the page. The current screen is a grey pill. */
+    --side-tint: rgb(255 255 255 / 0.55);
+    --side-edge: inset -1px 0 0 rgb(20 16 22 / 0.08), inset 1px 0 0 rgb(255 255 255 / 0.9);
+    --side-edge-open:
+      inset -1px 0 0 rgb(20 16 22 / 0.08), inset 1px 0 0 rgb(255 255 255 / 0.9),
+      12px 0 32px rgb(80 20 40 / 0.14);
+    --side-current: rgb(20 16 22 / 0.07);
     /* The tint of a glass toast: light enough to see through, solid enough to read. */
     --toast-tint: rgb(255 255 255 / 0.5);
     /* The track of a glass switch when off. Opaque, because the lens bends it. */
@@ -156,7 +164,8 @@
     /* App frame */
     --header-h: 3.5rem;
     --tabbar-h: 4rem;
-    --rail-w: 6rem;
+    --rail-w: 4.5rem;
+    --side-w: 15rem;
     /* Icons */
     --icon-sm: 1.25rem;
     --icon-md: 1.5rem;

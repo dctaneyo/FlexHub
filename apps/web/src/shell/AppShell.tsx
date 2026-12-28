@@ -1,5 +1,6 @@
 import type { ConnectionState } from '@flexhub/shared'
-import { type ReactNode, useState } from 'react'
+import { Glass, type GlassOptics } from '@samasante/liquid-glass'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'
@@ -12,7 +13,17 @@ import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
+import { useLayout } from './useLayout'
 import './shell.css'
+
+/** The sidebar's glass: a deep frost and a soft bend at the edge, like a macOS sidebar. */
+const SIDE_GLASS: Partial<GlassOptics> = {
+  frost: 22,
+  saturate: 1.7,
+  strength: 0.12,
+  brightness: 0.1,
+}
+const COLUMN = { display: 'flex' } as const
 
 export interface AppShellProps {
   status: ConnectionState
@@ -38,6 +49,48 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
   const personPage = /^\/team\/[0-9a-f-]{36}$/.test(normalizePath(path))
   const showDay = tab !== null && !settingsPage && !personPage
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // On a tablet or desktop the tabs are a sidebar: slim, with icons only, until it is opened.
+  // Open, it lies over the page, and touching anything outside it slides it shut again.
+  const wide = useLayout() !== 'phone'
+  const [sideOpen, setSideOpen] = useState(false)
+  const side = useRef<HTMLDivElement | null>(null)
+  const sideButton = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (!sideOpen) return
+    const outside = (event: Event) => {
+      if (!side.current?.contains(event.target as Node)) setSideOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setSideOpen(false)
+      sideButton.current?.focus()
+    }
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [sideOpen])
+  const tabs = (
+    <nav className="fx-tabs" aria-label="Main" id="fx-side-tabs">
+      {TABS.map((item) => (
+        <Link
+          key={item.path}
+          href={item.path}
+          match="prefix"
+          className="fx-tab"
+          onClick={() => setSideOpen(false)}
+        >
+          <Icon name={item.icon} />
+          <span className="fx-tab__label">{item.label}</span>
+          <TabBadge path={item.path} alerts={alerts} />
+        </Link>
+      ))}
+    </nav>
+  )
   return (
     <div className="fx-shell">
       <a className="fx-skip" href="#main">
@@ -64,15 +117,28 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
         {showDay ? <DayBanner date={date} onChange={setDate} /> : null}
       </header>
 
-      <nav className="fx-tabs" aria-label="Main">
-        {TABS.map((item) => (
-          <Link key={item.path} href={item.path} match="prefix" className="fx-tab">
-            <Icon name={item.icon} />
-            <span className="fx-tab__label">{item.label}</span>
-            <TabBadge path={item.path} alerts={alerts} />
-          </Link>
-        ))}
-      </nav>
+      {wide ? (
+        <div ref={side} className="fx-side" data-open={sideOpen ? 'true' : undefined}>
+          <Glass className="fx-side__glass" optics={SIDE_GLASS} style={COLUMN}>
+            <div className="fx-side__top">
+              <IconButton
+                ref={sideButton}
+                icon="sidebar"
+                label="Sidebar"
+                aria-expanded={sideOpen}
+                aria-controls="fx-side-tabs"
+                onClick={() => setSideOpen((open) => !open)}
+              />
+              <span className="fx-side__name" aria-hidden="true">
+                FlexHub
+              </span>
+            </div>
+            {tabs}
+          </Glass>
+        </div>
+      ) : (
+        tabs
+      )}
 
       <main id="main" tabIndex={-1} className="fx-shell__main">
         <div className="fx-shell__content">{children}</div>

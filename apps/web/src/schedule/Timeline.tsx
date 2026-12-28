@@ -81,7 +81,7 @@ export function Timeline({
     // Everything behind it is out of reach while it is open, and Escape brings it all back.
     const behind = [
       ...document.querySelectorAll<HTMLElement>(
-        '.fx-shell__header, .fx-tabs, .fx-schedule__side, .fx-schedule__hint, .fx-skip',
+        '.fx-shell__header, .fx-side, .fx-tabs, .fx-schedule__side, .fx-schedule__hint, .fx-skip',
       ),
     ]
     for (const el of behind) el.inert = true
