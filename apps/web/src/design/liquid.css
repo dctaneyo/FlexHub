@@ -98,6 +98,8 @@
   .fx-glass-group > .fx-icon-button,
   .fx-team__day > .fx-icon-button,
   .fx-timeline__steps > .fx-icon-button,
+  .fx-timeline__steps > .fx-button,
+  .fx-stepper__row > .fx-icon-button,
   .fx-team__day .fx-picker__trigger {
     background: transparent;
     -webkit-backdrop-filter: none;
@@ -106,7 +108,8 @@
   }
   .fx-glass-group > :active,
   .fx-team__day > .fx-icon-button:active,
-  .fx-timeline__steps > .fx-icon-button:active,
+  .fx-timeline__steps > :active,
+  .fx-stepper__row > .fx-icon-button:active,
   .fx-team__day .fx-picker__trigger:active {
     background: var(--glass-btn-press);
     transform: scale(1.08);
@@ -117,6 +120,41 @@
   }
   .fx-team__day {
     width: auto;
+  }
+  /* Words in a group (Focus, Now, Done) are plain red type in the shared capsule. */
+  .fx-timeline__steps > .fx-button {
+    color: var(--spruce);
+  }
+  /* The batch timer steppers: minus, the number and plus in one capsule, with no lines between. */
+  .fx-stepper__row {
+    display: inline-flex;
+    border: 0;
+    border-radius: var(--radius-round);
+    background: var(--glass-btn);
+    box-shadow: var(--glass-btn-rim);
+  }
+  .fx-stepper__row > .fx-icon-button {
+    border-radius: var(--radius-round);
+  }
+  .fx-stepper__value {
+    border: 0;
+  }
+  /* The sidebar button, as on macOS: only the icon, blue while the sidebar is open. */
+  .fx-icon-button.fx-side__toggle[data-variant],
+  .fx-icon-button.fx-side__toggle[data-variant]:active {
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+  .fx-icon-button.fx-side__toggle[data-variant] {
+    color: var(--graphite);
+    transition: color var(--dur-quick) var(--ease-out);
+  }
+  .fx-icon-button.fx-side__toggle[data-variant]:active {
+    opacity: 0.6;
+  }
+  .fx-icon-button.fx-side__toggle[aria-expanded="true"] {
+    color: var(--side-on);
   }
   .fx-team__day .fx-picker__trigger {
     border: 0;

@@ -117,6 +117,10 @@
     --glass-picked: #ffffff;
     --glass-picked-lift: 0 1px 4px rgb(20 16 22 / 0.14), 0 0 0 0.5px rgb(20 16 22 / 0.06);
     /* A highlight while it moves, or a knob while pressed: clear glass. */
+    /* The sidebar button while the sidebar is open: the system blue of macOS. */
+    --side-on: #007aff;
+    /* The grab handle at the top of a sheet on a phone. */
+    --grab: rgb(20 16 22 / 0.22);
     --glass-moving: rgb(255 255 255 / 0.45);
     --block-lift: 0 6px 16px rgb(20 16 22 / 0.22);
     --ease-spring: cubic-bezier(0.34, 1.36, 0.42, 1);

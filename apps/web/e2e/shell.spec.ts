@@ -93,7 +93,7 @@ test.describe('navigation layout', () => {
     const main = await page.getByRole('main').boundingBox()
     expect(main?.x).toBeGreaterThanOrEqual(side.x + side.width)
   })
-  test('the sidebar opens over the page, and touching the page, Escape or a tab slides it shut', async ({
+  test('the sidebar opens over the page, stays open across screens, and touching the page or Escape slides it shut', async ({
     page,
   }) => {
     test.skip((page.viewportSize()?.width ?? 0) < 768, 'phones have the tab bar')
@@ -116,13 +116,15 @@ test.describe('navigation layout', () => {
     await page.keyboard.press('Escape')
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await expect(toggle).toBeFocused()
-    // Choosing a screen shuts it too.
+    // Choosing a screen leaves it open, even when the new screen focuses its first field.
     await toggle.click()
     await page
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'Notes' })
       .click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Notes')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await page.mouse.click(view.width - 40, view.height - 40)
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
   test('the color behind the browser bar is the page paper, never grey or see-through', async ({

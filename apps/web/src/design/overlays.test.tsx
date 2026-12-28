@@ -91,18 +91,23 @@ describe('Sheet', () => {
     expect(document.activeElement).toBe(opener)
   })
 
-  it('closes with the close button and with a tap on the scrim', async () => {
+  it('closes with the close button, the grab handle, and a tap on the scrim', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     mountInRoot(<SheetHarness onClose={onClose} />)
+    // Both are named Close; the screen size decides which one shows (the handle on a phone).
     await user.click(screen.getByRole('button', { name: 'Open sheet' }))
-    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(document.querySelector('.fx-sheet__close') as Element)
     expect(onClose).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Open sheet' }))
+    await user.click(document.querySelector('.fx-sheet__grab') as Element)
+    expect(onClose).toHaveBeenCalledTimes(2)
 
     await user.click(screen.getByRole('button', { name: 'Open sheet' }))
     fireEvent.pointerDown(document.querySelector('.fx-scrim') as Element)
     fireEvent.click(document.querySelector('.fx-scrim') as Element)
-    expect(onClose).toHaveBeenCalledTimes(2)
+    expect(onClose).toHaveBeenCalledTimes(3)
   })
 
   it('keeps Tab inside the sheet, wrapping at both ends', async () => {

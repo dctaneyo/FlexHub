@@ -42,7 +42,8 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
   const showDay = tab !== null && !settingsPage && !personPage
   const [settingsOpen, setSettingsOpen] = useState(false)
   // On a tablet or desktop the tabs are a sidebar: slim, with icons only, until it is opened.
-  // Open, it lies over the page, and touching anything outside it slides it shut again.
+  // Open, it lies over the page and stays open while you move between screens. Touching the
+  // page, Escape, or the sidebar button slides it shut again.
   const wide = useLayout() !== 'phone'
   const [sideOpen, setSideOpen] = useState(false)
   const side = useRef<HTMLDivElement | null>(null)
@@ -52,17 +53,24 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
     const outside = (event: Event) => {
       if (!side.current?.contains(event.target as Node)) setSideOpen(false)
     }
+    // Focus leaving it closes it only when the Tab key moved it: a screen that focuses its own
+    // first field when it opens (Notes does) is not someone touching the page.
+    let tabbing = false
+    const focusOutside = (event: Event) => {
+      if (tabbing) outside(event)
+    }
     const onKey = (event: KeyboardEvent) => {
+      tabbing = event.key === 'Tab'
       if (event.key !== 'Escape') return
       setSideOpen(false)
       sideButton.current?.focus()
     }
     document.addEventListener('pointerdown', outside, true)
-    document.addEventListener('focusin', outside)
+    document.addEventListener('focusin', focusOutside)
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('pointerdown', outside, true)
-      document.removeEventListener('focusin', outside)
+      document.removeEventListener('focusin', focusOutside)
       document.removeEventListener('keydown', onKey)
     }
   }, [sideOpen])
@@ -72,13 +80,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
     <nav ref={navRef} className="fx-tabs" aria-label="Main" id="fx-side-tabs">
       <ChoicePill key={wide ? 'side' : 'bar'} index={tabIndex} item=".fx-tab" vertical={wide} />
       {TABS.map((item) => (
-        <Link
-          key={item.path}
-          href={item.path}
-          match="prefix"
-          className="fx-tab"
-          onClick={() => setSideOpen(false)}
-        >
+        <Link key={item.path} href={item.path} match="prefix" className="fx-tab">
           <Icon name={item.icon} />
           <span className="fx-tab__label">{item.label}</span>
           <TabBadge path={item.path} alerts={alerts} />
@@ -119,6 +121,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
             <div className="fx-side__top">
               <IconButton
                 ref={sideButton}
+                className="fx-side__toggle"
                 icon="sidebar"
                 label="Sidebar"
                 aria-expanded={sideOpen}

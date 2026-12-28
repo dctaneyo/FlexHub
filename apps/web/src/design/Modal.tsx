@@ -92,7 +92,10 @@ export function Modal({
         return
       }
       if (event.key !== 'Tab' || !el) return
-      const stops = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)]
+      // Only what is shown: the sheet's grab handle is hidden on a wider screen.
+      const stops = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (stop) => stop.getClientRects().length > 0,
+      )
       const first = stops[0]
       const last = stops[stops.length - 1]
       if (!first || !last) {

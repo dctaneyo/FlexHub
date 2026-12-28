@@ -48,12 +48,56 @@
   }
 
   .fx-sheet__header {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
     border-bottom: var(--hairline) solid var(--frame-rule);
+  }
+  /* On a phone: the grab handle at the top, as on iOS, and the top of the sheet drags it away.
+     The close button is only on a wider screen. */
+  .fx-sheet__grab {
+    display: none;
+  }
+  @media (max-width: 47.99rem) {
+    .fx-sheet__header {
+      min-height: calc(var(--target-min) + var(--space-4));
+      padding: var(--space-6) var(--space-4) var(--space-3);
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .fx-sheet__close {
+      display: none;
+    }
+    .fx-sheet__grab {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      display: grid;
+      place-items: start center;
+      width: 4.5rem;
+      height: var(--target-min);
+      margin: 0 0 0 -2.25rem;
+      padding: var(--space-2) 0 0;
+      border: 0;
+      background: none;
+    }
+    .fx-sheet__grab > span {
+      width: 2.25rem;
+      height: 5px;
+      border-radius: var(--radius-control);
+      background: var(--grab);
+    }
+    .fx-sheet__grab:active > span {
+      background: var(--graphite);
+    }
+  }
+  /* A sheet swiped away is already off the bottom: its copy only lifts the dim. */
+  .fx-scrim[data-leaving] .fx-panel[data-swiped] {
+    animation: none;
   }
   .fx-sheet__body {
     flex: 1 1 auto;
