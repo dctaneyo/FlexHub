@@ -4,6 +4,7 @@ import { ChoicePill } from '../design/ChoicePill'
 import { todayIso } from '../design/date'
 import { buzz } from '../design/haptics'
 import { Menu } from '../design/Menu'
+import { OptionList } from '../design/OptionList'
 import { Sheet } from '../design/Sheet'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
@@ -24,10 +25,11 @@ import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
-import { quickUpdate, saveMember, setHelping } from '../team/actions'
-import { type Center, isOwned, toStored } from '../team/centers'
+import { quickUpdate, saveMember, setHelping, setSupport } from '../team/actions'
+import { type Center, isOwned, leafName, OWNED_CENTER, toStored } from '../team/centers'
 import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
 import { type Member, working } from '../team/roster'
+import { endSupport, startSupport, supportingNow } from '../team/support'
 import { useDayRoster } from '../team/useDayRoster'
 import { useQuickRun } from '../team/useQuickRun'
 import { useShiftEdits } from '../team/useShiftEdits'
@@ -104,6 +106,8 @@ export function FloorScreen() {
   const carriedIds = useMemo(() => new Set(carried.members.map((m) => m.id)), [carried.members])
   const [adding, setAdding] = useState(false)
   const [bringing, setBringing] = useState(false)
+  // The team member a work center is being chosen for, to go and support it.
+  const [supportFor, setSupportFor] = useState<Member | null>(null)
   const [showOthers, setShowOthers] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const [showHint, hintUsed] = useFadingHint('flexhub.floorHint', 6)
@@ -287,11 +291,32 @@ export function FloorScreen() {
     ours.filter((m) => infoById.get(m.id)?.away?.kind === kind).length
   const onBreakNow = outOf('break')
   const onMealNow = outOf('meal')
+  // Someone supporting another work center is not on our floor until they are back.
   const onFloorNow = ours.filter(
     (m) =>
       (runningById.has(m.id) || (minutesNow !== null && onDuty(working(m), minutesNow))) &&
-      !infoById.get(m.id)?.away,
+      !infoById.get(m.id)?.away &&
+      !supportingNow(m.support ?? []),
   ).length
+  /** Off to support a work center from now, with Undo. Supporting somewhere else first ends there. */
+  const goSupport = (m: Member, center: string) => {
+    const before = m.support ?? []
+    void setSupport(m.id, startSupport(before, center, Date.now()))
+    toast({
+      message: `${m.name} is supporting ${leafName(center)}`,
+      actionLabel: 'Undo',
+      onAction: () => void setSupport(m.id, before),
+    })
+  }
+  const backFromSupport = (m: Member) => {
+    const before = m.support ?? []
+    void setSupport(m.id, endSupport(before, Date.now()))
+    toast({
+      message: `${m.name} is back to Fulfillment`,
+      actionLabel: 'Undo',
+      onAction: () => void setSupport(m.id, before),
+    })
+  }
   /** Sends someone on their break or meal, or records one that already happened, with Undo. */
   const sendOut = (
     member: Member,
@@ -434,6 +459,9 @@ export function FloorScreen() {
               })
             }
           : null,
+      // Only Fulfillment's own go to support, only today, and not in the middle of a batch.
+      support: isToday && isOwned(m.workCenter) && !r ? () => setSupportFor(m) : null,
+      endSupport: isToday && supportingNow(m.support ?? []) ? () => backFromSupport(m) : null,
     }
     if (!after) return base
     // In a sheet, doing something is the end of it.
@@ -456,6 +484,8 @@ export function FloorScreen() {
       later: base.later,
       discard: wrap(base.discard),
       stopHelping: base.stopHelping ? wrap(base.stopHelping) : null,
+      support: base.support ? wrap(base.support) : null,
+      endSupport: base.endSupport ? wrap(base.endSupport) : null,
     }
   }
   const edits = useShiftEdits({
@@ -661,6 +691,26 @@ export function FloorScreen() {
           {sheetMember ? panelFor(sheetMember, { sheet: true }) : null}
         </Sheet>
         {edits.sheets}
+        <Sheet
+          open={supportFor !== null}
+          title={supportFor ? `${supportFor.name} supports` : 'Support'}
+          onClose={() => setSupportFor(null)}
+        >
+          {supportFor ? (
+            <OptionList
+              label="Work center to support"
+              options={settings.centers
+                .filter((c) => c !== OWNED_CENTER && c !== supportingNow(supportFor.support ?? []))
+                .map((c) => ({ value: c, label: c }))}
+              value={null}
+              onSelect={(center) => {
+                const m = supportFor
+                setSupportFor(null)
+                goSupport(m, center)
+              }}
+            />
+          ) : null}
+        </Sheet>
         {bringing ? (
           <HelperSheet
             people={dayMembers.filter(

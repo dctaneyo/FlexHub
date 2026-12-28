@@ -65,6 +65,31 @@
   .fx-tile:active {
     filter: brightness(0.93);
   }
+  /* Supporting another work center: a sash across the top corner names where. The name and
+     shift keep clear of it. */
+  .fx-tile__sash {
+    position: absolute;
+    top: 0.85rem;
+    right: -2.25rem;
+    width: 8rem;
+    padding: 0.125rem 1.75rem;
+    overflow: hidden;
+    background: var(--sash);
+    box-shadow: var(--sash-shadow);
+    color: var(--on-sash);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-label);
+    line-height: 1.3;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: rotate(40deg);
+    pointer-events: none;
+  }
+  .fx-tile[data-supporting] .fx-tile__head {
+    padding-right: 2.5rem;
+  }
   .fx-tile__head {
     display: flex;
     flex-wrap: wrap;
@@ -547,6 +572,34 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 var(--space-2);
+  }
+  /* Supporting another work center: where and since when, with the way back. */
+  .fx-support {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: var(--hairline) solid var(--sash);
+    border-radius: var(--radius-pane);
+    background: var(--glass-fill-strong);
+    box-shadow: var(--glass-lift);
+  }
+  .fx-support__line {
+    margin: 0;
+    color: var(--sash);
+    font-size: var(--text-title-3);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+    line-height: var(--leading-title);
+  }
+  .fx-support .fx-button {
+    min-height: var(--panel-target, var(--target-min));
+  }
+  .fx-day__support {
+    margin: 0;
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-stretch: var(--stretch-label);
   }
   /* Their day as a strip, with the times under it. */
   .fx-day {

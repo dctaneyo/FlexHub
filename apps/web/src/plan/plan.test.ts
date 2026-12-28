@@ -168,6 +168,7 @@ describe('fillPlan', () => {
     selfScheduled: 0,
     sfs: ['Sam', 'Pat'],
     training: ['Ren'],
+    support: [],
     spikes: [{ time: '10:00a', delta: '+15' }],
     callOuts: ['Out'],
   })

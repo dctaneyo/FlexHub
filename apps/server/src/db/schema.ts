@@ -143,6 +143,11 @@ export const dayTms = pgTable(
     workCenter: text('work_center'),
     /** Brought in to help Fulfillment today, from another work center. Empty means the usual rule: hand-added people are helping, people read from the grid are not. */
     helping: boolean('helping'),
+    /**
+     * Times this Fulfillment team member went to support another work center today, oldest first.
+     * Times are milliseconds since 1970; an open stint (no end) means they are there now.
+     */
+    support: jsonb('support').$type<Array<{ center: string; from: number; to: number | null }>>(),
     source: text('source', { enum: ['import', 'manual'] }).notNull(),
   },
   (t) => [

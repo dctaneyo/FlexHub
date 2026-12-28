@@ -6,6 +6,7 @@ import { formatTime } from '../design/time'
 import type { EntryRow } from '../schedule/model'
 import { centerName } from '../team/centers'
 import type { Member } from '../team/roster'
+import { stintText, supportingNow } from '../team/support'
 import type { FloorInfo } from './floor'
 import { useLimits } from './limits'
 import type { NeedItem } from './needs'
@@ -78,6 +79,10 @@ export interface SelectedActions {
   discard: () => void
   /** For someone brought in from another work center: send them back. */
   stopHelping: (() => void) | null
+  /** For a Fulfillment team member: choose a work center to go and support. */
+  support: (() => void) | null
+  /** For someone supporting another work center now: bring them back to Fulfillment. */
+  endSupport: (() => void) | null
 }
 /**
  * The person picked on the grid, most important first: what comes next with the button that does
@@ -125,11 +130,24 @@ export function SelectedPanel(props: {
       : { text: view.range, sub: '' }
   const primary = !running && !(due || out) && !(sendTarget && due)
   const entryFor = (kind: 'break' | 'meal') => info.entries.find((e) => e.kind === kind) ?? null
+  const stints = member.support ?? []
+  const supporting = supportingNow(stints)
+  const pastStints = stints.filter((s) => s.to !== null)
+  // Supporting with nothing to do here yet: no empty pane under the way back.
+  const nextEmpty =
+    supporting !== null &&
+    !running &&
+    !out &&
+    !head.text &&
+    !sendTarget &&
+    !actions.addMeal &&
+    open.length === 0
   const changeable = props.editable
     ? view.slots.filter((slot) => slot.state !== 'none').map((slot) => slot.kind)
     : []
   const moreWords = [
     props.editable ? 'Change shift' : '',
+    actions.support ? 'Support' : '',
     actions.earlyOut ? 'Early Out' : '',
     actions.calledOut ? 'Called out' : '',
     running ? 'Adjust the timer' : '',
@@ -150,72 +168,87 @@ export function SelectedPanel(props: {
           {centerName(member.workCenter)} · {view.range}
         </span>
       </div>
-      <div
-        className="fx-next"
-        role="group"
-        aria-label={running || out ? 'Now' : 'Next'}
-        data-status={status ?? undefined}
-        data-tone={!running ? (view.next.tone ?? undefined) : undefined}
-      >
-        {head.text ? (
-          <>
-            <span className="fx-eyebrow" aria-hidden="true">
-              {running || out ? 'Now' : props.today ? 'Next' : 'Shift'}
-            </span>
-            <p className="fx-next__line">
-              <span className="fx-next__text">{head.text}</span>{' '}
-              {head.sub ? <span className="fx-next__sub">{head.sub}</span> : null}
-            </p>
-          </>
-        ) : null}
-        <div className="fx-next__acts">
-          {running ? (
-            <Button variant="primary" onClick={actions.stop}>
-              Stop timer
-            </Button>
-          ) : null}
-          {!running && out ? (
-            <Button variant="primary" onClick={() => actions.back(out)}>
-              Back from {out.kind}
-            </Button>
-          ) : null}
-          {!running && !out && sendTarget ? (
-            <Button
-              variant={due ? 'primary' : 'secondary'}
-              onClick={() => actions.send(sendTarget)}
-            >
-              Send {kindWord(sendTarget.kind)}
-            </Button>
-          ) : null}
-          {!running && !out && actions.addMeal ? (
-            <Button
-              variant={info.compliance ? 'primary' : 'secondary'}
-              onClick={() => actions.addMeal?.(false)}
-            >
-              Send Meal
-            </Button>
-          ) : null}
-          {!running ? (
-            <Button variant={primary ? 'primary' : 'secondary'} onClick={actions.start}>
-              Start timer
-            </Button>
-          ) : null}
+      {supporting && actions.endSupport ? (
+        <div className="fx-support" role="group" aria-label="Supporting">
+          <span className="fx-eyebrow" aria-hidden="true">
+            Supporting
+          </span>
+          <p className="fx-support__line">
+            {stintText(stints[stints.length - 1] as (typeof stints)[number])}
+          </p>
+          <Button variant="primary" onClick={actions.endSupport}>
+            Back to Fulfillment
+          </Button>
         </div>
-        {open.length > 0 || actions.addMeal ? (
-          <div className="fx-next__also">
-            {open.map((e) => (
-              <Button key={`${e.id}-a`} variant="quiet" onClick={() => actions.already(e)}>
-                {e.kind === 'break' ? `Break${when(e)} done` : `Meal${when(e)} already taken`}
+      ) : null}
+      {nextEmpty ? null : (
+        <div
+          className="fx-next"
+          role="group"
+          aria-label={running || out ? 'Now' : 'Next'}
+          data-status={status ?? undefined}
+          data-tone={!running ? (view.next.tone ?? undefined) : undefined}
+        >
+          {head.text ? (
+            <>
+              <span className="fx-eyebrow" aria-hidden="true">
+                {running || out ? 'Now' : props.today ? 'Next' : 'Shift'}
+              </span>
+              <p className="fx-next__line">
+                <span className="fx-next__text">{head.text}</span>{' '}
+                {head.sub ? <span className="fx-next__sub">{head.sub}</span> : null}
+              </p>
+            </>
+          ) : null}
+          <div className="fx-next__acts">
+            {running ? (
+              <Button variant="primary" onClick={actions.stop}>
+                Stop timer
               </Button>
-            ))}
-            {actions.addMeal ? (
-              <Button variant="quiet" onClick={() => actions.addMeal?.(true)}>
-                Meal already taken
+            ) : null}
+            {!running && out ? (
+              <Button variant="primary" onClick={() => actions.back(out)}>
+                Back from {out.kind}
+              </Button>
+            ) : null}
+            {!running && !out && sendTarget ? (
+              <Button
+                variant={due ? 'primary' : 'secondary'}
+                onClick={() => actions.send(sendTarget)}
+              >
+                Send {kindWord(sendTarget.kind)}
+              </Button>
+            ) : null}
+            {!running && !out && actions.addMeal ? (
+              <Button
+                variant={info.compliance ? 'primary' : 'secondary'}
+                onClick={() => actions.addMeal?.(false)}
+              >
+                Send Meal
+              </Button>
+            ) : null}
+            {!running && !supporting ? (
+              <Button variant={primary ? 'primary' : 'secondary'} onClick={actions.start}>
+                Start timer
               </Button>
             ) : null}
           </div>
-        ) : null}
-      </div>
+          {open.length > 0 || actions.addMeal ? (
+            <div className="fx-next__also">
+              {open.map((e) => (
+                <Button key={`${e.id}-a`} variant="quiet" onClick={() => actions.already(e)}>
+                  {e.kind === 'break' ? `Break${when(e)} done` : `Meal${when(e)} already taken`}
+                </Button>
+              ))}
+              {actions.addMeal ? (
+                <Button variant="quiet" onClick={() => actions.addMeal?.(true)}>
+                  Meal already taken
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      )}
       <div className="fx-day" role="group" aria-label={`${member.name}'s day`}>
         <span className="fx-eyebrow">Today</span>
         <ShiftStrip
@@ -243,6 +276,11 @@ export function SelectedPanel(props: {
           ) : null}
           <li>{formatTime(view.endMin)}</li>
         </ul>
+        {pastStints.length > 0 ? (
+          <p className="fx-day__support">
+            Supported {pastStints.map((s) => stintText(s)).join(', ')}
+          </p>
+        ) : null}
       </div>
       {moreWords.length > 0 || changeable.length > 0 || actions.stopHelping ? (
         <div className="fx-more">
@@ -287,6 +325,11 @@ export function SelectedPanel(props: {
               {actions.stopHelping ? (
                 <Button variant="secondary" onClick={actions.stopHelping}>
                   Stop helping
+                </Button>
+              ) : null}
+              {actions.support ? (
+                <Button variant="secondary" onClick={actions.support}>
+                  {supporting ? 'Support another' : 'Support a work center'}
                 </Button>
               ) : null}
               {actions.earlyOut ? (

@@ -1,6 +1,7 @@
 import { displayName, type NamedPerson } from '@flexhub/shared'
 import type { StoredRow } from '../sync/db'
 import { toStored } from './centers'
+import { parseSupport, type SupportStint } from './support'
 
 export interface Member {
   /** The row for this team member on this day. */
@@ -37,6 +38,8 @@ export interface Member {
   helping?: boolean
   /** Trained to work in Fulfillment, from their profile. */
   trained?: boolean
+  /** Times today they went to support another work center, oldest first. */
+  support?: SupportStint[]
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -94,6 +97,7 @@ export function rosterFor(
           ? row.fields.helping
           : row.fields.source === 'manual',
       trained: trained,
+      support: parseSupport(row.fields.support),
       arrivedMin: typeof row.fields.arrivedMin === 'number' ? row.fields.arrivedMin : null,
       leftMin: typeof row.fields.leftMin === 'number' ? row.fields.leftMin : null,
       // A link to someone who is no longer on the day is no link.

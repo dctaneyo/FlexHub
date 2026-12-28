@@ -38,6 +38,22 @@ function acceptable(key: string, column: PgColumn, value: unknown): boolean {
           value.length <= 20 &&
           value.every((b) => typeof b === 'string' && b.length <= 40)
         )
+      if (key === 'support')
+        return (
+          Array.isArray(value) &&
+          value.length <= 20 &&
+          value.every(
+            (v) =>
+              typeof v === 'object' &&
+              v !== null &&
+              Object.keys(v).length === 3 &&
+              typeof v.center === 'string' &&
+              v.center.length > 0 &&
+              v.center.length <= 80 &&
+              Number.isSafeInteger(v.from) &&
+              (v.to === null || (Number.isSafeInteger(v.to) && v.to >= v.from)),
+          )
+        )
       return true
     default:
       return false

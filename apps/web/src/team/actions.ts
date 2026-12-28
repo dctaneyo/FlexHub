@@ -3,6 +3,7 @@ import { openEngine } from '../sync/runtime'
 import { toStored } from './centers'
 import { relink } from './links'
 import { type Member, type MemberForm, parseBadges } from './roster'
+import type { SupportStint } from './support'
 
 export const dayIdFor = (date: string) => stableUuid(`day:${date}`)
 
@@ -121,6 +122,12 @@ export async function setHelping(shiftId: string, helping: boolean): Promise<voi
   const engine = await openEngine()
   if (!engine) throw new Error('This browser cannot store data on the device.')
   await engine.update('dayTms', shiftId, { helping })
+}
+/** Where a Fulfillment team member has been supporting today, as a whole list (so Undo is a set). */
+export async function setSupport(shiftId: string, support: readonly SupportStint[]): Promise<void> {
+  const engine = await openEngine()
+  if (!engine) throw new Error('This browser cannot store data on the device.')
+  await engine.update('dayTms', shiftId, { support: [...support] })
 }
 /** Badges and who to take breaks and meals with, for one person on one day. */
 export async function saveToday(args: {

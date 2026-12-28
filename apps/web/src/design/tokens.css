@@ -54,6 +54,11 @@
     --on-tile-over: #ffffff;
     --tile-away-a: #ffffff99;
     --tile-away-b: #ffffff40;
+    /* The sash across a tile for someone supporting another work center: blue, apart from the
+       red and amber that mean something needs doing. */
+    --sash: #0062cc;
+    --on-sash: #ffffff;
+    --sash-shadow: 0 1px 2px rgb(20 16 22 / 0.2);
     /* The shift strip on a tile and in a person's panel. */
     --strip-track: rgb(20 16 22 / 0.12);
     --strip-break: #141016;

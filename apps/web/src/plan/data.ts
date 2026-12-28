@@ -3,6 +3,7 @@ import { parseIso } from '../design/date'
 import { formatTime } from '../design/time'
 import { type EntryRow, type SpikeRow, toShift } from '../schedule/model'
 import { type Member, working } from '../team/roster'
+import { stintText } from '../team/support'
 
 export interface PlanRow {
   name: string
@@ -26,6 +27,8 @@ export interface PlanData {
   sfs: string[]
   /** Names for the Workday Training box. */
   training: string[]
+  /** Who supported another work center, where and when: "Ren: Grocery 10:15a–12:00p". */
+  support: string[]
   spikes: Array<{ time: string; delta: string }>
   callOuts: string[]
 }
@@ -97,6 +100,9 @@ export function buildPlan(args: {
     selfScheduled,
     sfs: args.members.filter((m) => m.sfs && !m.isTl && !m.callOut).map((m) => m.name),
     training: args.members.filter((m) => m.training && !m.isTl && !m.callOut).map((m) => m.name),
+    support: args.members
+      .filter((m) => (m.support ?? []).length > 0)
+      .map((m) => `${m.name}: ${(m.support ?? []).map(stintText).join(', ')}`),
     spikes: spikeWindows(args.spikes, rules.spikeLength).map((w) => ({
       time: formatTime(w.from),
       delta: `+${w.delta}`,

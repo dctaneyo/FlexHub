@@ -4,7 +4,9 @@ import { Icon } from '../design/Icon'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
+import { leafName } from '../team/centers'
 import type { Member } from '../team/roster'
+import { supportingNow } from '../team/support'
 import type { FloorInfo } from './floor'
 import { useLimits } from './limits'
 import { ShiftStrip, type StripSpan } from './ShiftStrip'
@@ -84,9 +86,12 @@ function Tile({
         .join(' · ')
     : (next?.sub ?? '')
   const out = !running && view?.out ? view.out : null
+  // Supporting another work center: a sash across the corner names where.
+  const supporting = supportingNow(member.support ?? [])
   // The name says exactly what is on the tile, in the same order.
   const said = [
     member.name,
+    supporting ? `Supporting ${leafName(supporting)}` : '',
     view ? view.range : '',
     running ? formatElapsed(running.ms) : (next?.text ?? ''),
     sub,
@@ -104,6 +109,7 @@ function Tile({
       data-next={!running && next?.tone ? next.tone : undefined}
       data-selected={selected ? 'true' : undefined}
       data-compliance={info?.compliance ? 'true' : undefined}
+      data-supporting={supporting ? 'true' : undefined}
       aria-pressed={onSelect ? Boolean(selected) : undefined}
       // The name starts with what is shown, so saying what you see (for voice control) works.
       aria-label={`${said}. ${running ? (onSelect ? 'Show details' : 'Stop timer') : onSelect ? 'Show details' : 'Choose an action'}`}
@@ -122,6 +128,11 @@ function Tile({
         else onOpen(event.currentTarget)
       }}
     >
+      {supporting ? (
+        <span className="fx-tile__sash" aria-hidden="true">
+          {leafName(supporting)}
+        </span>
+      ) : null}
       <span className="fx-tile__head" aria-hidden="true">
         <span className="fx-tile__name">{member.name}</span>{' '}
         {view ? <span className="fx-tile__shift">{view.range}</span> : null}
