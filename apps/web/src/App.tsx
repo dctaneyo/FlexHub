@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useSignOut } from './auth/AuthGate'
 import { FloorScreen } from './batches/FloorScreen'
 import { ConfirmDialog } from './design/ConfirmDialog'
@@ -15,6 +15,10 @@ import { useSync, wipeLocalData } from './sync/runtime'
 import { useDayRollover } from './team/selectedDay'
 import { TeamScreen } from './team/TeamScreen'
 
+// The liquid glass test bench and its library load only when the bench is opened.
+const GlassLab = lazy(() =>
+  import('./design/glass/GlassLab').then((m) => ({ default: m.GlassLab })),
+)
 const screens: Record<string, () => React.ReactElement> = {
   '/schedule': ScheduleScreen,
   '/floor': FloorScreen,
@@ -44,6 +48,12 @@ export function App() {
   }, [path, navigate])
 
   if (path === '/system') return <StyleGuide />
+  if (path === '/glass')
+    return (
+      <Suspense fallback={null}>
+        <GlassLab />
+      </Suspense>
+    )
 
   const tab = tabFor(path)
   const settingsPage = normalizePath(path) === '/settings'

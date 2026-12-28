@@ -133,7 +133,7 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   const note = async (text: string, task: boolean) => {
     // The editor is already open beside the notes: no button to press first.
     await page.getByLabel('Note', { exact: true }).fill(text)
-    if (task) await page.getByRole('switch', { name: /Task/ }).click()
+    if (task) await page.getByRole('switch', { name: /Task/ }).locator('..').click()
     await page.getByRole('button', { name: 'Save', exact: true }).click()
   }
   await note('Order more tape', true)

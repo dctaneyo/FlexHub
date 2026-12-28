@@ -126,7 +126,7 @@
     flex: 1;
   }
 
-  /* Toast: inverted so it reads as separate from the page in either theme */
+  /* Toast: a liquid-glass panel. The rim and the float set it apart from the page. */
   .fx-toast-region {
     position: fixed;
     right: var(--space-4);
@@ -139,16 +139,8 @@
   }
 
   .fx-toast {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
     width: 100%;
     max-width: 28rem;
-    min-height: var(--target-min);
-    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-    border-radius: var(--radius-control);
-    background: var(--ink);
-    color: var(--paper);
     pointer-events: auto;
     animation: fx-slide-up-far var(--dur-slide) var(--ease-out);
   }
@@ -160,6 +152,19 @@
     animation-timing-function: var(--ease-in);
   }
 
+  .fx-toast__glass {
+    box-sizing: border-box;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border-radius: var(--radius-sheet);
+    background: var(--toast-tint);
+    box-shadow: var(--glass-rim);
+    color: var(--ink);
+  }
   .fx-toast__message {
     flex: 1;
     padding: var(--space-2) 0;
@@ -172,10 +177,10 @@
     min-height: var(--target-min);
     margin: 0;
     padding: 0 var(--space-4);
-    border: var(--hairline) solid var(--paper);
+    border: var(--hairline) solid var(--ink);
     border-radius: var(--radius-control);
     background: transparent;
-    color: var(--paper);
+    color: var(--ink);
     font-family: var(--font-ui);
     font-size: var(--text-label);
     font-weight: var(--weight-title);

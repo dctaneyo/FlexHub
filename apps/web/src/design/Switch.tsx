@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
+import { GlassSwitch } from './glass/GlassSwitch'
 import './switch.css'
 
 export interface SwitchProps {
@@ -8,21 +9,29 @@ export interface SwitchProps {
   disabled?: boolean
 }
 
-/** An on/off setting that takes effect immediately. */
+/**
+ * An on/off setting that takes effect immediately. The knob is liquid glass: pressed, dragged
+ * or tapped, it swells into a lens that bends the track under it, then settles back.
+ */
 export function Switch({ label, checked, onChange, disabled = false }: SwitchProps) {
+  const id = useId()
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      className="fx-switch"
-      onClick={() => onChange(!checked)}
-    >
-      <span className="fx-switch__label">{label}</span>
-      <span className="fx-switch__track" aria-hidden="true">
-        <span className="fx-switch__knob" />
-      </span>
-    </button>
+    <div className="fx-switch" data-disabled={disabled ? 'true' : undefined}>
+      {/* Tapping the words reaches the switch, so they toggle it with the same animation. */}
+      <label htmlFor={id} className="fx-switch__label">
+        {label}
+      </label>
+      <GlassSwitch
+        id={id}
+        checked={checked}
+        onCheckedChange={onChange}
+        disabled={disabled}
+        trackColor="var(--switch-track)"
+        activeColor="var(--spruce)"
+        surface="var(--sheet)"
+        width={64}
+        height={30}
+      />
+    </div>
   )
 }

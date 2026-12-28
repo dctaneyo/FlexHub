@@ -20,8 +20,8 @@ async function writeNote(
     await page.getByRole('button', { name: /^Type/ }).click()
     await page.getByRole('option', { name: options.kind }).click()
   }
-  if (options.task) await page.getByRole('switch', { name: /Task/ }).click()
-  if (options.pin) await page.getByRole('switch', { name: /Pin/ }).click()
+  if (options.task) await page.getByRole('switch', { name: /Task/ }).locator('..').click()
+  if (options.pin) await page.getByRole('switch', { name: /Pin/ }).locator('..').click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 const item = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text })

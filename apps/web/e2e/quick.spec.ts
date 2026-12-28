@@ -62,7 +62,7 @@ const quick = async (page: Page, who: string, item: string) => {
     .click()
   const sheet = page.getByRole('dialog', { name: who })
   if (item === 'Called out' || item === 'Back in, not called out')
-    await sheet.getByRole('switch', { name: 'Called out' }).click()
+    await sheet.getByRole('switch', { name: 'Called out' }).locator('..').click()
   else await sheet.getByRole('button', { name: item }).click()
   if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Close' }).click()
 }

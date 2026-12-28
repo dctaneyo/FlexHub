@@ -88,7 +88,8 @@ describe('Switch', () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<Switch label="Offline mode" checked={false} onChange={onChange} />)
-    await user.click(screen.getByRole('switch'))
+    // The real button is hidden under the glass; a tap lands on the words or the track.
+    await user.click(screen.getByText('Offline mode'))
     expect(onChange).toHaveBeenLastCalledWith(true)
     screen.getByRole('switch').focus()
     await user.keyboard(' ')
@@ -98,7 +99,7 @@ describe('Switch', () => {
   it('does nothing when disabled', async () => {
     const onChange = vi.fn()
     render(<Switch label="Offline mode" checked disabled onChange={onChange} />)
-    await userEvent.setup().click(screen.getByRole('switch'))
+    await userEvent.setup().click(screen.getByText('Offline mode'))
     expect(onChange).not.toHaveBeenCalled()
   })
 })

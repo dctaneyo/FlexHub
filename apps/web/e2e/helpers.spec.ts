@@ -51,7 +51,7 @@ test('someone from another work center is marked trained on their profile, and b
     .getByRole('button', { name: 'Edit person' })
     .click()
   const edit = page.getByRole('dialog', { name: 'Edit Dee' })
-  await edit.getByRole('switch', { name: 'Fulfillment trained' }).click()
+  await edit.getByRole('switch', { name: 'Fulfillment trained' }).locator('..').click()
   await edit.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button').filter({ hasText: /^Dee/ })).toContainText(
     'Fulfillment trained',
@@ -68,7 +68,7 @@ test('someone from another work center is marked trained on their profile, and b
   await expect(picks.first()).toContainText('Fulfillment trained')
   await expect(picks.first()).toContainText('Style')
   await expect(picks).toHaveCount(3)
-  await sheet.getByRole('switch', { name: 'Fulfillment trained only' }).click()
+  await sheet.getByRole('switch', { name: 'Fulfillment trained only' }).locator('..').click()
   await expect(picks).toHaveCount(1)
   await picks.first().click()
   await expect(page.getByText('Dee is on the Floor')).toBeVisible()
@@ -92,6 +92,6 @@ test('with nobody marked trained, the list says so', async ({ page }) => {
   await page.getByRole('button', { name: 'Floor options' }).click()
   await page.getByRole('menuitem', { name: 'Bring someone to the Floor' }).click()
   const sheet = page.getByRole('dialog', { name: 'Bring someone to the Floor' })
-  await sheet.getByRole('switch', { name: 'Fulfillment trained only' }).click()
+  await sheet.getByRole('switch', { name: 'Fulfillment trained only' }).locator('..').click()
   await expect(sheet).toContainText('No one is Fulfillment trained yet.')
 })

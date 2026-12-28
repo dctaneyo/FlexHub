@@ -136,9 +136,9 @@ test.describe('touch interactions', () => {
   test('tapping a switch turns it on and off', async ({ page }) => {
     const sw = page.getByRole('switch', { name: 'Include team leaders' })
     await expect(sw).toHaveAttribute('aria-checked', 'false')
-    await sw.tap()
+    await sw.locator('..').tap()
     await expect(sw).toHaveAttribute('aria-checked', 'true')
-    await sw.tap()
+    await sw.locator('..').tap()
     await expect(sw).toHaveAttribute('aria-checked', 'false')
   })
 

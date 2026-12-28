@@ -136,7 +136,11 @@ test('a change on one device appears on another straight away, including edits a
 
   await row(other.page, 'Kimmy').click()
   // A switch does its job when it is flipped: there is no Save.
-  await other.page.getByRole('dialog').getByRole('switch', { name: 'Called out' }).click()
+  await other.page
+    .getByRole('dialog')
+    .getByRole('switch', { name: 'Called out' })
+    .locator('..')
+    .click()
   await expect(row(page, 'Kimmy')).toContainText('Called out')
   await other.page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
 

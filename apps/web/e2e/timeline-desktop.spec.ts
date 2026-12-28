@@ -243,7 +243,7 @@ test('the team is a table you can search, and on a wide screen tick, pick and ch
   // Picking one shows their day and what can be done.
   // Tia was picked by the row click above, and is still the one shown.
   await expect(panel.getByRole('switch', { name: 'Called out' })).toBeVisible()
-  await panel.getByRole('switch', { name: 'Called out' }).click()
+  await panel.getByRole('switch', { name: 'Called out' }).locator('..').click()
   await expect(page.getByRole('row').filter({ hasText: 'Tia' })).toContainText('Called out')
 })
 
@@ -356,7 +356,7 @@ test('By person marks what has happened with an icon, and quiets it', async ({
     .getByRole('button', { name: /^Break/ })
     .first()
     .click()
-  await page.getByRole('switch', { name: 'Taken' }).click()
+  await page.getByRole('switch', { name: 'Taken' }).locator('..').click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const done = page.locator('.fx-schedule__pick[data-done="true"]')
   await expect(done).toHaveCount(1)

@@ -132,6 +132,7 @@ test('someone who called out stays on the page, struck through, and is not count
   await page
     .getByRole('dialog', { name: 'Ren' })
     .getByRole('switch', { name: 'Called out' })
+    .locator('..')
     .click()
   await page.getByRole('dialog', { name: 'Ren' }).getByRole('button', { name: 'Close' }).click()
   const sheet = await openPrint(page)

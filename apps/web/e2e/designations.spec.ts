@@ -82,7 +82,11 @@ test('links a pair, marks the SFS team and Workday training, and the schedule fo
 
   // Wes is in Workday training today.
   await person(page, 'Wes').click()
-  await page.getByRole('dialog').getByRole('switch', { name: 'In Workday training' }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('switch', { name: 'In Workday training' })
+    .locator('..')
+    .click()
   await expect(person(page, 'Wes')).toContainText('Training')
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
 

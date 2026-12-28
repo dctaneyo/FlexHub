@@ -88,6 +88,15 @@
     /* On the red block of the sign-in screen. */
     --on-accent-track: rgb(255 255 255 / 0.24);
     --on-tile-dim-dark: rgb(255 255 255 / 0.6);
+    /* The tint of a glass toast: light enough to see through, solid enough to read. */
+    --toast-tint: rgb(255 255 255 / 0.5);
+    /* The track of a glass switch when off. Opaque, because the lens bends it. */
+    --switch-track: #dcd8de;
+    /* The edge of a liquid-glass panel: a white inner rim, a hairline, a float. */
+    --glass-rim:
+      inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 0 0 1px rgb(255 255 255 / 0.5), inset 0 0 24px rgb(
+        255 255 255 / 0.45
+      ), 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 14px 36px rgb(80 20 40 / 0.18);
     --picked-bar: inset 3px 0 0 #141016;
     --glass-lift: 0 2px 8px rgb(80 20 40 / 0.12);
     /* A pane that carries a signal: tinted glass for timers and the main action. */

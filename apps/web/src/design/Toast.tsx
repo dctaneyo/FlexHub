@@ -1,3 +1,4 @@
+import { Glass } from '@samasante/liquid-glass'
 import {
   createContext,
   type ReactNode,
@@ -107,16 +108,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     </ToastContext.Provider>
   )
 }
-/** One toast: it slides up into place, and slides back down when it goes. */
+/**
+ * One toast: it slides up into place, and slides back down when it goes. It is liquid glass:
+ * Chrome and Edge bend the page under it; Safari frosts it, with the same bright rim.
+ */
 function ToastCard({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement | null>(null)
   // A new toast in its place slides in by itself; only the last one slides away.
   useSlideOut(ref, true, replaced)
   return (
     <div ref={ref} className="fx-toast">
-      {children}
+      {/* The library sets its own display inline, so the row layout goes through style. */}
+      <Glass className="fx-toast__glass" style={ROW}>
+        {children}
+      </Glass>
     </div>
   )
 }
+const ROW = { display: 'flex' } as const
+
 const replaced = (region: HTMLElement) =>
   region.querySelector('.fx-toast:not([data-leaving])') !== null
