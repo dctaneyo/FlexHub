@@ -1,7 +1,7 @@
 import type { ConnectionState } from '@flexhub/shared'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '../design/Button'
-import { GlassChoiceLens } from '../design/glass/GlassChoiceLens'
+import { ChoicePill } from '../design/ChoicePill'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'
 import { Sheet } from '../design/Sheet'
@@ -11,6 +11,7 @@ import { DayBanner, DayControl } from '../team/DayBar'
 import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
+import { FpsMeter } from './FpsMeter'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
 import { useLayout } from './useLayout'
@@ -69,12 +70,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
   const tabIndex = TABS.findIndex((t) => t.path === tab?.path)
   const tabs = (
     <nav ref={navRef} className="fx-tabs" aria-label="Main" id="fx-side-tabs">
-      <GlassChoiceLens
-        key={wide ? 'side' : 'bar'}
-        index={tabIndex}
-        vertical={wide}
-        veil={wide ? 'var(--side-tint)' : 'var(--tabbar-tint)'}
-      />
+      <ChoicePill key={wide ? 'side' : 'bar'} index={tabIndex} item=".fx-tab" vertical={wide} />
       {TABS.map((item) => (
         <Link
           key={item.path}
@@ -92,6 +88,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
   )
   return (
     <div className="fx-shell">
+      <FpsMeter />
       <a className="fx-skip" href="#main">
         Skip to content
       </a>

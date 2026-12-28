@@ -18,8 +18,6 @@
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
     background: var(--glass-fill-strong);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
     box-shadow: var(--glass-shadow);
   }
   /* The hours along the top, with the arrows that move them at its end. */

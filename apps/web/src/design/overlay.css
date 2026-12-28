@@ -164,8 +164,6 @@
     padding: var(--toast-inset) var(--toast-inset) var(--toast-inset) var(--space-4);
     border-radius: var(--radius-toast);
     background: var(--toast-tint);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
     box-shadow: var(--glass-rim);
     color: var(--ink);
   }

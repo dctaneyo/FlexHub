@@ -91,9 +91,7 @@
     padding: var(--space-6);
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-sheet);
-    background: var(--glass-fill);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
+    background: var(--glass-fill-strong);
     box-shadow: var(--glass-shadow);
   }
   .fx-notes__lists {
@@ -151,9 +149,7 @@
       padding: var(--space-6);
       border: var(--hairline) solid var(--glass-edge);
       border-radius: var(--radius-sheet);
-      background: var(--glass-fill);
-      -webkit-backdrop-filter: var(--glass-blur);
-      backdrop-filter: var(--glass-blur);
+      background: var(--glass-fill-strong);
       box-shadow: var(--glass-shadow);
     }
   }

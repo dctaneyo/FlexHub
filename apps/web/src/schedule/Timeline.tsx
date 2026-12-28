@@ -2,12 +2,10 @@ import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } fr
 import { minuteOfDay } from '../batches/log'
 import { Button } from '../design/Button'
 import { addDays } from '../design/date'
-import { useLiquidGlass } from '../design/glass/glassSetting'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'
 import { formatHourShort, formatTime } from '../design/time'
 import { type Member, working } from '../team/roster'
-import { type BlockTint, GlassBlock } from './GlassBlock'
 import type { EntryRow } from './model'
 import {
   byArrival,
@@ -72,9 +70,6 @@ export function Timeline({
 }: TimelineProps) {
   const track = useRef<HTMLDivElement | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
-  // The block being pressed: it is the library's lens until it settles after being let go.
-  const [held, setHeld] = useState<string | null>(null)
-  const glass = useLiquidGlass()
   const origin = useRef<{ x: number; entry: EntryRow } | null>(null)
   const justDragged = useRef(false)
   const [from, setFrom] = useState(() => firstWindow(members, range, nowMin, carried))
@@ -174,12 +169,6 @@ export function Timeline({
     }${e.takenAt === null && stateOf(e) === 'taken' ? '. Done' : ''}${
       stateOf(e) === 'out' ? '. Out now' : ''
     }${e.locked ? '. Kept' : ''}`
-  const tintOf = (e: EntryRow): BlockTint => {
-    const state = stateOf(e)
-    if (state === 'out') return 'out'
-    if (state === 'taken') return e.kind === 'meal' ? 'meal-taken' : 'taken'
-    return e.kind === 'meal' ? 'meal' : 'break'
-  }
   const marker = (e: EntryRow) => (stateOf(e) === 'taken' ? <Icon name="check" size="sm" /> : null)
   const people = byArrival(members)
 
@@ -363,10 +352,7 @@ export function Timeline({
                               data-state={stateOf(e)}
                               data-dragging={dragging ? 'true' : undefined}
                               style={place(s, e.lengthMin) as CSSProperties}
-                              onPointerDown={(ev) => {
-                                setHeld(e.id)
-                                startDrag(ev, e)
-                              }}
+                              onPointerDown={(ev) => startDrag(ev, e)}
                               onPointerMove={moveDrag}
                               onPointerUp={endDrag}
                               onPointerCancel={endDrag}
@@ -378,20 +364,6 @@ export function Timeline({
                                 onOpen(e)
                               }}
                             >
-                              {glass && held === e.id ? (
-                                <GlassBlock
-                                  key={tintOf(e)}
-                                  tint={tintOf(e)}
-                                  shift={
-                                    inView(hours.startMin, hours.endMin - hours.startMin)
-                                      ? bar(hours.startMin, hours.endMin)
-                                      : null
-                                  }
-                                  away={m.callOut}
-                                  at={s}
-                                  onSettled={() => setHeld((id) => (id === e.id ? null : id))}
-                                />
-                              ) : null}
                               <span className="fx-visually-hidden">{said(m.name, e, s)}</span>
                               {marker(e)}
                               {dragging ? (

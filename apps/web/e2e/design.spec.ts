@@ -105,8 +105,8 @@ test.describe('/system style guide', () => {
       [...document.querySelectorAll<HTMLElement>('.fx-segmented')].map((group) => {
         // The glass capsule's own padding and the gaps between options are part of the design.
         const style = getComputedStyle(group)
-        // The glass lens behind the chosen option is not an option.
-        const options = [...group.children].filter((el) => !el.classList.contains('fx-choice-lens'))
+        // The white capsule behind the chosen option is not an option.
+        const options = [...group.children].filter((el) => !el.classList.contains('fx-choice-pill'))
         const kids = options.length
         const inner =
           group.clientWidth -

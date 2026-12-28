@@ -1,4 +1,5 @@
-/* Liquid-glass controls, one look for every button in the app, as on macOS and iOS.
+/* Glass controls, one look for every button in the app, as on macOS and iOS. All of it is drawn
+   once and moved by the graphics chip: no blur here, and only moves and scales are animated.
    - A button with words is a capsule; a button with only an icon is a circle.
    - Clear glass for most, red glass for the one main action.
    - Related buttons share one capsule (a group), with only their icons.
@@ -11,15 +12,13 @@
     border: 0;
     border-radius: var(--radius-round);
     background: var(--glass-btn);
-    -webkit-backdrop-filter: var(--glass-btn-blur);
-    backdrop-filter: var(--glass-btn-blur);
     box-shadow: var(--glass-btn-rim);
     color: var(--ink);
   }
   .fx-button,
   .fx-icon-button {
     transition:
-      transform var(--dur-slide) var(--ease-spring),
+      transform var(--dur-press) var(--ease-spring),
       background-color var(--dur-quick) var(--ease-out);
   }
   .fx-button {
@@ -32,7 +31,7 @@
   .fx-button:active,
   .fx-icon-button:active {
     background: var(--glass-btn-press);
-    transform: scale(1.06);
+    transform: scale(1.08);
   }
   .fx-button[data-variant="quiet"],
   .fx-icon-button[data-variant="quiet"],
@@ -93,8 +92,6 @@
     padding: 0;
     border-radius: var(--radius-round);
     background: var(--glass-btn);
-    -webkit-backdrop-filter: var(--glass-btn-blur);
-    backdrop-filter: var(--glass-btn-blur);
     box-shadow: var(--glass-btn-rim);
   }
   .fx-glass-group > .fx-button,
@@ -112,7 +109,7 @@
   .fx-timeline__steps > .fx-icon-button:active,
   .fx-team__day .fx-picker__trigger:active {
     background: var(--glass-btn-press);
-    transform: scale(1.06);
+    transform: scale(1.08);
   }
   /* The main action in a group keeps its red, as a red icon. */
   .fx-glass-group > [data-variant="primary"] {
@@ -126,61 +123,44 @@
     border-radius: var(--radius-round);
   }
 
-  /* The lens behind the current tab: the library's glass, laid over the tabs' box with room to
-     swell past its edges. The tabs sit crisp on top of it. */
-  .fx-choice-lens {
+  /* The white capsule behind the chosen tab or option. It slides between them on the graphics
+     chip, clear while it moves. The labels sit on top of it. */
+  .fx-choice-pill {
     position: absolute;
-    top: -30px;
-    left: -30px;
+    top: 0;
+    left: 0;
     z-index: 0;
+    border-radius: var(--radius-round);
+    background-color: var(--glass-picked);
+    box-shadow: var(--glass-picked-lift);
+    transform-origin: center;
     pointer-events: none;
+    will-change: transform;
+    transition: background-color var(--dur-quick) var(--ease-out);
   }
-  .fx-choice-lens[data-off="true"] {
-    visibility: hidden;
+  .fx-choice-pill[data-moving="true"] {
+    background-color: var(--glass-moving);
+    box-shadow: var(--glass-btn-rim);
   }
-  /* With the lens behind it, a chosen option draws no capsule of its own. */
+  .fx-choice-pill[hidden] {
+    display: none;
+  }
+  /* The tab bar places itself (fixed on a phone, beside the page on a wider screen). */
   .fx-segmented,
   .fx-ptabs {
     position: relative;
   }
+  .fx-tab,
   .fx-segmented__option,
   .fx-ptabs__tab {
     position: relative;
     z-index: 1;
   }
-  .fx-segmented:has(> .fx-choice-lens) .fx-segmented__option[aria-checked="true"],
-  .fx-ptabs:has(> .fx-choice-lens) .fx-ptabs__tab[aria-selected="true"] {
-    background: transparent;
-    box-shadow: none;
-  }
-
-  /* Without the lens (liquid glass turned off on this device), the chosen tab is a white
-     capsule drawn by the tab itself. */
-  .fx-tabs:not(:has(> .fx-choice-lens)) .fx-tab[aria-current="page"] {
-    background: var(--glass-picked);
-    box-shadow: var(--glass-picked-lift);
-  }
-  /* Pressing any button in a group swells the whole capsule a little, as on macOS. */
-  :is(.fx-glass-group, .fx-team__day, .fx-timeline__steps) {
-    transition: transform var(--dur-slide) var(--ease-spring);
-  }
-  :is(.fx-glass-group, .fx-team__day, .fx-timeline__steps):has(:active) {
-    transform: scale(1.04);
-  }
   .fx-chip {
-    transition: transform var(--dur-slide) var(--ease-spring);
+    transition: transform var(--dur-press) var(--ease-spring);
   }
   .fx-chip:active {
-    transform: scale(1.06);
-  }
-  /* The lens a held timeline block turns into sits exactly over it. */
-  .fx-face {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: -1;
-    transform-origin: center;
-    pointer-events: none;
+    transform: scale(1.08);
   }
   /* The phone's bar is a capsule too, so its tabs are capsules inside it. */
   .fx-tab {
@@ -192,12 +172,15 @@
     }
   }
 
-  /* Timeline blocks: capsules of tinted glass. Picked up, the library's lens takes over for
-     as long as it is held, and does the swell and stretch, so the block draws no fill then. */
+  /* Timeline blocks: capsules of tinted glass. Pressed, a block swells into clearer glass of
+     its colour; dragged, it stays swollen; let go, it settles back on a spring. */
   .fx-timeline__block {
     border-radius: var(--radius-round);
     background: var(--block-break);
     box-shadow: var(--block-rim);
+    transition:
+      scale var(--dur-press) var(--ease-spring),
+      opacity var(--dur-quick) var(--ease-out);
   }
   .fx-timeline__block[data-kind="meal"] {
     background: var(--block-meal);
@@ -211,14 +194,14 @@
   .fx-timeline__block[data-state="out"] {
     background: var(--block-out);
   }
+  .fx-timeline__block:active,
   .fx-timeline__block[data-dragging="true"] {
-    outline: 0;
-  }
-  .fx-timeline__block:has(> .fx-face) {
     z-index: 3;
-    isolation: isolate;
-    background: transparent;
-    box-shadow: none;
+    scale: 1.12 1.3;
+    opacity: 0.72;
+    box-shadow: var(--block-lift);
+  }
+  .fx-timeline__block[data-dragging="true"] {
     outline: 0;
   }
 
@@ -230,8 +213,6 @@
     border: 0;
     border-radius: var(--radius-round);
     background: var(--glass-btn);
-    -webkit-backdrop-filter: var(--glass-btn-blur);
-    backdrop-filter: var(--glass-btn-blur);
     box-shadow: var(--glass-btn-rim);
   }
   .fx-segmented__option,
@@ -241,7 +222,7 @@
     border-radius: var(--radius-round);
     background: transparent;
     color: var(--ink);
-    transition: transform var(--dur-slide) var(--ease-spring);
+    transition: transform var(--dur-press) var(--ease-spring);
   }
   .fx-segmented__option + .fx-segmented__option {
     border-left: 0;
@@ -251,11 +232,12 @@
     background: var(--glass-btn-press);
     transform: scale(1.04);
   }
+  /* The chosen one: red type over the sliding white capsule. */
   .fx-segmented__option[aria-checked="true"],
   .fx-segmented__option[aria-checked="true"]:active,
   .fx-ptabs__tab[aria-selected="true"] {
-    background: var(--glass-picked);
-    box-shadow: var(--glass-picked-lift);
+    background: transparent;
+    box-shadow: none;
     color: var(--spruce);
   }
 
@@ -284,8 +266,6 @@
     width: 100%;
     border-radius: var(--radius-round);
     background: var(--glass-btn);
-    -webkit-backdrop-filter: var(--glass-btn-blur);
-    backdrop-filter: var(--glass-btn-blur);
     box-shadow: var(--glass-btn-rim);
     color: var(--graphite);
   }

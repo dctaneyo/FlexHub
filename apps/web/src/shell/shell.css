@@ -10,6 +10,22 @@
     }
   }
 
+  /* The frame-rate readout, shown only with ?fps=1. */
+  .fx-fps {
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + var(--space-1));
+    left: 50%;
+    z-index: 400;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-control);
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-data);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
   .fx-skip {
     position: absolute;
     top: calc(var(--space-16) * -1);
@@ -221,9 +237,8 @@
         calc(var(--space-3) + env(safe-area-inset-left));
       overflow: hidden;
       display: flex;
+      /* No blur: it changes width as it opens, and a blur would be redrawn every frame. */
       background: var(--side-tint);
-      -webkit-backdrop-filter: var(--glass-blur);
-      backdrop-filter: var(--glass-blur);
       box-shadow: var(--side-edge);
       transition:
         width var(--dur-slide) var(--ease-out),
