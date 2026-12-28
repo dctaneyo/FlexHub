@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import type { IconName } from './icons'
+import { useSlideOut } from './leave'
 import { placePopover } from './placePopover'
 import './popover.css'
 
@@ -71,6 +72,8 @@ export function MenuPopover({
   onClose: () => void
 }) {
   const menu = useRef<HTMLDivElement | null>(null)
+  const scrim = useRef<HTMLDivElement | null>(null)
+  useSlideOut(scrim, true)
   const [style, setStyle] = useState<React.CSSProperties>({ top: 0, left: 0, opacity: 0 })
 
   useLayoutEffect(() => {
@@ -117,6 +120,7 @@ export function MenuPopover({
   return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: tap-away backdrop; keyboard users close the menu with Escape
     <div
+      ref={scrim}
       role="presentation"
       className="fx-popover-scrim"
       onClick={(event) => {

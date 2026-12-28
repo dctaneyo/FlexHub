@@ -1,9 +1,19 @@
 @layer components {
-  /* Transparent layer that catches a tap outside a menu */
+  /* The dim behind a menu, as behind a sheet: it fades in, catches a tap outside, and fades out. */
   .fx-popover-scrim {
     position: fixed;
     inset: 0;
     z-index: 150;
+    background: var(--scrim);
+    animation: fx-dim var(--dur-slide) var(--ease-out);
+  }
+  .fx-popover-scrim[data-leaving] {
+    pointer-events: none;
+    animation: fx-dim var(--dur-slide) var(--ease-in) reverse forwards;
+  }
+  /* The menu itself goes at once; only the dim lifts. */
+  .fx-popover-scrim[data-leaving] .fx-menu {
+    visibility: hidden;
   }
 
   .fx-menu {

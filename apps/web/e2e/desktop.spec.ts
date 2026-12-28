@@ -28,12 +28,13 @@ const rows = names.map((gridName, i) => ({
   endMin: 870,
 }))
 
-async function importTeam(page: Page) {
+async function importTeam(page: Page, day = DAY, idBase = 9600) {
+  const mine = rows.map((r, i) => ({ ...r, employeeId: String(idBase + i) }))
   await page.route('**/api/import/status', (route) => route.fulfill({ json: { available: true } }))
   await page.route('**/api/import/grid', (route) =>
-    route.fulfill({ json: { gridDate: DAY, notes: [], rows, model: 'test' } }),
+    route.fulfill({ json: { gridDate: day, notes: [], rows: mine, model: 'test' } }),
   )
-  await page.goto(`/team?day=${DAY}`)
+  await page.goto(`/team?day=${day}`)
   await page.getByRole('button', { name: 'Import the grid' }).click()
   await page.getByRole('button', { name: 'Use photos instead' }).click()
   const jpeg = await page.evaluate(() => {
@@ -175,4 +176,50 @@ test('on a computer the grid can be pasted the moment the import opens', async (
   await expect(box).toHaveValue(/Bbb, Sam/)
   await page.getByRole('button', { name: 'Read the grid' }).click()
   await expect(page.getByRole('dialog', { name: 'Check the team' })).toContainText('1 team members')
+})
+test('on an iPhone Duo, folded, open and held upright, nothing scrolls sideways and Team reads in order', async ({
+  page,
+  browser,
+}) => {
+  const day = '2031-09-02'
+  await importTeam(page, day, 9620)
+  const signedIn = await page.context().storageState()
+  // The CSS sizes Safari reports: folded 466x678, open 890x626, and open held upright 626x890.
+  for (const [w, h] of [
+    [466, 678],
+    [890, 626],
+    [626, 890],
+  ] as const) {
+    const ctx = await browser.newContext({
+      storageState: signedIn,
+      viewport: { width: w, height: h },
+      isMobile: true,
+      hasTouch: true,
+    })
+    const duo = await ctx.newPage()
+    // Team first, so this device has the day before the other screens are looked at.
+    for (const screen of ['team', 'floor', 'schedule', 'team']) {
+      await duo.goto(`/${screen}?day=${day}`)
+      await expect(duo.getByRole('main')).toBeVisible()
+      if (screen === 'team') await expect(duo.getByText('Moe').first()).toBeVisible()
+      else await expect(duo.locator('.fx-loading')).toHaveCount(0)
+      const sideways = await duo.evaluate(() => {
+        const main = document.querySelector('#main') as HTMLElement
+        return Math.max(
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          main.scrollWidth - main.clientWidth,
+        )
+      })
+      expect(sideways, `${screen} at ${w}x${h}`).toBeLessThanOrEqual(0)
+    }
+    // Team: Import and Add TM, then the count, on the left; the menu at the end of that line.
+    const middle = (b: { y: number; height: number } | null) => (b?.y ?? 0) + (b?.height ?? 0) / 2
+    const importBox = await duo.getByRole('button', { name: 'Import the grid' }).boundingBox()
+    const count = await duo.locator('.fx-team__count').boundingBox()
+    const menu = await duo.getByRole('button', { name: 'More for the team' }).boundingBox()
+    expect(Math.abs(middle(count) - middle(importBox)), `count at ${w}x${h}`).toBeLessThan(12)
+    expect(Math.abs(middle(menu) - middle(importBox)), `menu at ${w}x${h}`).toBeLessThan(12)
+    expect(count?.x).toBeGreaterThan(importBox?.x ?? 0)
+    await ctx.close()
+  }
 })

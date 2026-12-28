@@ -73,7 +73,7 @@
     --strip-track-on-watch: rgb(42 28 0 / 0.18);
     --strip-done-on-watch: rgb(42 28 0 / 0.4);
     /* Layer behind sheets and dialogs */
-    --scrim: rgb(40 20 30 / 0.18);
+    --scrim: rgb(20 16 22 / 0.34);
     /* The color field behind everything: soft light, red at the top, blue and peach below. */
     --field:
       radial-gradient(55% 40% at 8% 0%, #ffc3cb 0, transparent 70%),

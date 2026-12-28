@@ -221,13 +221,41 @@
   }
   @media (min-width: 48rem) {
     .fx-team__count {
+      flex: 0 1 auto;
       flex-direction: row;
       align-items: baseline;
-      justify-content: center;
+      justify-content: flex-start;
       gap: var(--space-2);
+      padding-inline: var(--space-2);
+    }
+    /* Import, Add TM and the count on the left, the menu at the right end of the same line. The
+       search sits between them when there is room, and takes the whole next line when there is
+       not, so nothing is left floating in the middle. */
+    .fx-team__head > .fx-menu,
+    .fx-team__head > :last-child {
+      order: 3;
+      margin-inline-start: auto;
+    }
+    .fx-team__search {
+      order: 4;
+      flex: 1 1 100%;
+      max-width: none;
+      margin-inline-start: 0;
     }
     .fx-team__word {
       font-size: var(--text-body);
+    }
+  }
+  /* A wide screen: everything on one line, the search between the count and the menu. */
+  @media (min-width: 64rem) {
+    .fx-team__search {
+      order: 2;
+      flex: 0 1 18rem;
+      margin-inline-start: auto;
+    }
+    .fx-team__head > .fx-menu,
+    .fx-team__head > :last-child {
+      margin-inline-start: 0;
     }
   }
   .fx-team__search .fx-field__label {

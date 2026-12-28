@@ -423,3 +423,25 @@ test.describe('Ruler', () => {
     expect(heights.half).toBeGreaterThan(heights.quarter)
   })
 })
+test.describe('Dim', () => {
+  const dim = (page: import('@playwright/test').Page, selector: string) =>
+    page.evaluate((sel) => {
+      const el = document.querySelector(sel) as HTMLElement
+      const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(el).backgroundColor)
+      return Number(m?.[1]?.split(/[ ,/]+/).filter(Boolean)[3] ?? 1)
+    }, selector)
+  test('a sheet and a menu both dim the page behind them, on a phone and a tablet', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: 'Edit team member' }).tap()
+    await expect(page.getByRole('dialog', { name: 'Edit team member' })).toBeVisible()
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    expect(await dim(page, '.fx-scrim')).toBeGreaterThanOrEqual(0.3)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.getByRole('button', { name: 'Actions for Niah' }).tap()
+    await expect(page.getByRole('menu', { name: 'Actions for Niah' })).toBeVisible()
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    expect(await dim(page, '.fx-popover-scrim')).toBeGreaterThanOrEqual(0.3)
+  })
+})
