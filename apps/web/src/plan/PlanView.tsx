@@ -85,34 +85,36 @@ export function PlanView({ data, onForecast }: PlanViewProps) {
       <Text as="h2" variant="title3">
         Daily Plan, {formatPlanDate(data.date)}
       </Text>
-      <table className="fx-plan__table">
-        <caption className="fx-plan__caption">
-          {data.rows.length} team members
-          {data.rows.length > 60 ? ', continues on a second page' : ''}. Shift length counts the
-          meal.
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Shift</th>
-            <th scope="col">Break</th>
-            <th scope="col">Meal</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.rows.map((row, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: two people can share a name and shift
-            <tr key={i}>
-              <th scope="row">{row.name}</th>
-              <td>
-                {row.shift} ({row.length} hrs)
-              </td>
-              <td>{row.break}</td>
-              <td>{row.meal}</td>
+      <div className="fx-plan__pane">
+        <table className="fx-plan__table">
+          <caption className="fx-plan__caption">
+            {data.rows.length} team members
+            {data.rows.length > 60 ? ', continues on a second page' : ''}. Shift length counts the
+            meal.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Shift</th>
+              <th scope="col">Break</th>
+              <th scope="col">Meal</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.rows.map((row, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: two people can share a name and shift
+              <tr key={i}>
+                <th scope="row">{row.name}</th>
+                <td>
+                  {row.shift} ({row.length} hrs)
+                </td>
+                <td>{row.break}</td>
+                <td>{row.meal}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {data.spikes.length > 0 ? (
         <Text data>Spikes: {data.spikes.map((s) => `${s.time} ${s.delta}`).join(', ')}</Text>
       ) : null}

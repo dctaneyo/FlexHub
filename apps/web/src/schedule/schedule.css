@@ -50,11 +50,11 @@
     gap: 0 var(--space-2);
     margin: 0;
   }
+  /* Under the name, starting where the name starts. */
   .fx-schedule__picks {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--space-4);
-    margin-inline-start: calc(var(--space-3) * -1);
+    gap: 0 var(--space-6);
   }
   .fx-schedule__warning {
     color: var(--over);
@@ -206,9 +206,7 @@
     color: var(--spruce);
     font-weight: var(--weight-title);
   }
-  .fx-schedule__nudge .fx-button[data-variant="quiet"]:first-child {
-    margin-inline-start: calc(var(--space-3) * -1);
-  }
+
   .fx-schedule__tools {
     display: flex;
     flex-wrap: wrap;

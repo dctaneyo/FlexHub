@@ -9,6 +9,16 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
+  /* The team on one pane, as on Team and Notes, so the background stays out of the rows. */
+  .fx-plan__pane {
+    width: 100%;
+    overflow-x: auto;
+    padding: var(--space-3) var(--space-4) var(--space-2);
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--glass-fill-strong);
+    box-shadow: var(--glass-shadow);
+  }
   .fx-plan__table {
     width: 100%;
     border-collapse: collapse;
@@ -18,6 +28,9 @@
     padding-bottom: var(--space-2);
     color: var(--graphite);
     text-align: left;
+  }
+  .fx-plan__table tbody tr:last-child > * {
+    border-bottom: 0;
   }
   .fx-plan__table th,
   .fx-plan__table td {
