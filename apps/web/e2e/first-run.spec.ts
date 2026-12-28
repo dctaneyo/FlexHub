@@ -244,6 +244,11 @@ test.describe('signing out and back in', () => {
     await page.context().setOffline(true)
     await note('Not sent yet')
     await expect(page.locator('.fx-sync')).toContainText('waiting')
+    // Tapping it says what is waiting, in words.
+    await page.getByRole('button', { name: /waiting/ }).click()
+    const waiting = page.getByRole('dialog', { name: 'Waiting to send' })
+    await expect(waiting).toContainText('1 note')
+    await waiting.getByRole('button', { name: 'Close' }).click()
     await openSignOut()
     await expect(page.getByRole('alertdialog')).toContainText('1 change has not reached the server')
     await page.getByRole('button', { name: 'Cancel' }).click()

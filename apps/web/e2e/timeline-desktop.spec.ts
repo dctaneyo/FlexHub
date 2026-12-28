@@ -421,10 +421,17 @@ test('with many people the hours stay at the top of the timeline while it scroll
   // About eight hours across; the arrows at the end of the hours move them two at a time.
   const labels = () => page.locator('.fx-timeline__hour').allTextContents()
   const first = (await labels())[0]
+  await expect(page.getByRole('button', { name: 'Now', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Later hours' }).click()
   await expect.poll(async () => (await labels())[0]).not.toBe(first)
   await page.getByRole('button', { name: 'Earlier hours' }).click()
   await expect.poll(async () => (await labels())[0]).toBe(first)
+  // Moved away, Now brings it back in one tap.
+  await page.getByRole('button', { name: 'Later hours' }).click()
+  await page.getByRole('button', { name: 'Later hours' }).click()
+  await page.getByRole('button', { name: 'Now', exact: true }).click()
+  await expect.poll(async () => (await labels())[0]).toBe(first)
+  await expect(page.getByRole('button', { name: 'Now', exact: true })).toHaveCount(0)
   // A swipe or a wheel only moves the people up and down, never the hours sideways.
   const sb = await scroller.boundingBox()
   await page.mouse.move((sb?.x ?? 0) + 300, (sb?.y ?? 0) + 150)

@@ -12,6 +12,35 @@ const dist = fileURLToPath(new URL('./dist', import.meta.url))
 export default defineConfig({
   define: { __BUILD_ID__: JSON.stringify(buildId) },
   plugins: [
+    // The page's one font, asked for with the page instead of after the stylesheet is read, so the
+    // first screen shows its type sooner on a new device.
+    {
+      name: 'preload-font',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(_html, ctx) {
+          const font = Object.keys(ctx.bundle ?? {}).find((f) =>
+            /archivo-latin-wdth-normal.*\.woff2$/.test(f),
+          )
+          return font
+            ? [
+                {
+                  tag: 'link',
+                  attrs: {
+                    rel: 'preload',
+                    as: 'font',
+                    type: 'font/woff2',
+                    crossorigin: '',
+                    href: `/${font}`,
+                  },
+                  injectTo: 'head',
+                },
+              ]
+            : []
+        },
+      },
+    },
     react(),
     {
       name: 'flexhub-version',

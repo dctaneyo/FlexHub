@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../design/Button'
 import { todayIso } from '../design/date'
+import { buzz } from '../design/haptics'
 import { Menu } from '../design/Menu'
 import { Sheet } from '../design/Sheet'
 import { Text } from '../design/Text'
@@ -40,6 +41,7 @@ import {
   stopBatches,
 } from './actions'
 import { BatchLog } from './BatchLog'
+import { useBigText } from './bigText'
 import { ComplianceLine } from './ComplianceLine'
 import { NeedsList, type SelectedActions, SelectedPanel } from './FloorInspector'
 import { FloorStats } from './FloorStats'
@@ -105,6 +107,7 @@ export function FloorScreen() {
   const [showOthers, setShowOthers] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const [showHint, hintUsed] = useFadingHint('flexhub.floorHint', 6)
+  const [bigText, setBigText] = useBigText()
   const layout = useLayout()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [needsOpen, setNeedsOpen] = useState(false)
@@ -213,6 +216,7 @@ export function FloorScreen() {
   const onDayIds = useMemo(() => new Set(members.map((m) => m.personId)), [members])
 
   const stop = async (member: Member, ids: string[], ms: number) => {
+    buzz()
     await stopBatches(ids)
     toast({
       message: `Stopped ${member.name} at ${formatElapsed(ms)}`,
@@ -259,6 +263,7 @@ export function FloorScreen() {
     toast({ message: `Added ${who.gridName} to the day` })
   }
   const start = async (member: Member) => {
+    buzz()
     const id = await startBatch(date, member.id)
     toast({
       message: `Started ${member.name}`,
@@ -501,7 +506,11 @@ export function FloorScreen() {
   const sheetMember = crew.find((m) => m.id === sheetId) ?? null
   return (
     <LimitsProvider value={limits}>
-      <div className="fx-team fx-batches fx-floor" data-layout={layout}>
+      <div
+        className="fx-team fx-batches fx-floor"
+        data-layout={layout}
+        data-big={bigText ? 'true' : undefined}
+      >
         {!ready ? (
           firstSync.loading ? (
             <Loading received={firstSync.received} />
@@ -544,6 +553,10 @@ export function FloorScreen() {
                   items={[
                     { label: 'Add TM', icon: 'plus', onSelect: () => setAdding(true) },
                     { label: 'Bring someone to the Floor', onSelect: () => setBringing(true) },
+                    {
+                      label: bigText ? 'Normal text' : 'Bigger text',
+                      onSelect: () => setBigText(!bigText),
+                    },
                   ]}
                 />
               </div>

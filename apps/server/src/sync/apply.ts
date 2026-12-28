@@ -46,11 +46,29 @@ export async function applyMutations(
   await db.transaction(async (tx) => {
     // One account's writes go through one at a time, so sequence numbers reach devices in order.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
-    for (const m of mutations) {
-      if (!validFields(m.table, m.fields)) {
-        rejected.push(m.id)
-        continue
-      }
+    const valid = mutations.filter((m) => {
+      if (validFields(m.table, m.fields)) return true
+      rejected.push(m.id)
+      return false
+    })
+    // The quick way: every row the batch touches read at once, merged here, and written back in
+    // one statement per table. If any of it fails (for example a duplicate date), the batch goes
+    // the careful way instead, one write at a time, so one bad write leaves the rest intact.
+    try {
+      await tx.transaction(async (inner) => {
+        const fast = await applyTogether(inner, userId, valid)
+        applied.push(...fast.applied)
+        rejected.push(...fast.rejected)
+        for (const [name, ids] of fast.touched) touched.set(name, ids)
+      })
+      return
+    } catch {
+      applied.length = 0
+      rejected.length = 0
+      rejected.push(...mutations.filter((m) => !valid.includes(m)).map((m) => m.id))
+      touched.clear()
+    }
+    for (const m of valid) {
       const table = t(m.table)
       try {
         // A savepoint, so one failing write (for example a duplicate date) leaves the rest intact.
@@ -151,3 +169,85 @@ export async function changesSince(
   changes.sort((a, b) => a.seq - b.seq)
   return { changes, upTo, more }
 }
+/**
+ * A whole batch in a few statements: read every row it touches, merge each write into them here in
+ * order, then insert the new rows and update the changed ones, one statement per table each.
+ * Throws if any statement fails, so the caller can go the careful way.
+ */
+async function applyTogether(
+  tx: Loose,
+  userId: string,
+  mutations: Mutation[],
+): Promise<{ applied: string[]; rejected: string[]; touched: Map<TableName, Set<string>> }> {
+  const applied: string[] = []
+  const rejected: string[] = []
+  const touched = new Map<TableName, Set<string>>()
+  const ids = new Map<TableName, Set<string>>()
+  for (const m of mutations) {
+    const set = ids.get(m.table) ?? new Set<string>()
+    set.add(m.rowId)
+    ids.set(m.table, set)
+  }
+  // What is there now, by table and row.
+  const found = new Map<string, Record<string, unknown>>()
+  for (const [name, rowIds] of ids) {
+    const table = t(name)
+    const rows = (await tx
+      .select()
+      .from(table)
+      .where(inArray(table.id, [...rowIds]))) as Record<string, unknown>[]
+    for (const row of rows) found.set(`${name}:${row.id as string}`, row)
+  }
+  // Each write merged in the order it was sent, so two writes to one row come out as one.
+  const state = new Map<string, { name: TableName; id: string; state: RowState; isNew: boolean }>()
+  for (const m of mutations) {
+    const key = `${m.table}:${m.rowId}`
+    const row = found.get(key)
+    if (row && row.userId !== userId) {
+      rejected.push(m.id)
+      continue
+    }
+    const current = state.get(key)
+    const before = current?.state ?? (row ? stateOf(m.table, row) : undefined)
+    const merged = mergeMutation(before, m)
+    applied.push(m.id)
+    if (!merged.changed) continue
+    state.set(key, { name: m.table, id: m.rowId, state: merged.state, isNew: !row })
+  }
+  for (const [name] of ids) {
+    const table = t(name)
+    const mine = [...state.values()].filter((x) => x.name === name)
+    if (mine.length === 0) continue
+    const fresh = mine.filter((x) => x.isNew)
+    const changed = mine.filter((x) => !x.isNew)
+    if (fresh.length > 0)
+      await tx.insert(table).values(
+        fresh.map((x) => ({
+          ...definedOnly(x.state.fields),
+          id: x.id,
+          userId,
+          clocks: x.state.clocks,
+        })),
+      )
+    if (changed.length > 0) {
+      const keys = syncedKeys(name).filter((k) => k !== 'id')
+      const set: Record<string, unknown> = { clocks: sql.raw('excluded."clocks"') }
+      for (const k of keys) set[k] = sql.raw(`excluded."${table[k].name}"`)
+      set.seq = sql`nextval('sync_seq')`
+      await tx
+        .insert(table)
+        .values(
+          changed.map((x) => {
+            const row = found.get(`${name}:${x.id}`) as Record<string, unknown>
+            return { ...row, ...x.state.fields, id: x.id, userId, clocks: x.state.clocks }
+          }),
+        )
+        .onConflictDoUpdate({ target: table.id, set })
+    }
+    touched.set(name, new Set(mine.map((x) => x.id)))
+  }
+  return { applied, rejected, touched }
+}
+/** Leaves out what the write did not set, so the table's defaults fill it in. */
+const definedOnly = (fields: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))

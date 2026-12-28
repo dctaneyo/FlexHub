@@ -859,4 +859,30 @@
       box-shadow: var(--glass-shadow);
     }
   }
+  /* Bigger text, for a tablet on a wall or a cart read from a few steps away: fewer, larger tiles,
+     the name and the clock biggest. */
+  .fx-floor[data-big] .fx-tiles {
+    --tile-h: 9.5rem;
+  }
+  @media (min-width: 48rem) {
+    .fx-floor[data-big] .fx-tiles {
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    }
+  }
+  .fx-floor[data-big] .fx-tile__name {
+    font-size: var(--text-title-3);
+  }
+  .fx-floor[data-big] .fx-tile__shift,
+  .fx-floor[data-big] .fx-tile__sub {
+    font-size: var(--text-label);
+  }
+  .fx-floor[data-big] .fx-tile__next {
+    font-size: var(--text-lead);
+  }
+  .fx-floor[data-big] .fx-tile__clock {
+    font-size: var(--text-title-1);
+  }
+  .fx-floor[data-big] .fx-strip {
+    height: 0.5rem;
+  }
 }

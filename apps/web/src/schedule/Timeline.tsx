@@ -201,6 +201,17 @@ export function Timeline({
           >
             {focus ? 'Done' : 'Focus'}
           </Button>
+          {/* Back to where it opened, once the arrows have moved it away. */}
+          {nowMin !== null &&
+          start !== clampWindow(firstWindow(members, range, nowMin, carried), range) ? (
+            <Button
+              variant="quiet"
+              className="fx-timeline__now-button"
+              onClick={() => setFrom(firstWindow(members, range, nowMin, carried))}
+            >
+              Now
+            </Button>
+          ) : null}
           <IconButton
             icon="chevron-left"
             label="Earlier hours"

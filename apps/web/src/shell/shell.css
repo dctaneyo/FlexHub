@@ -258,6 +258,39 @@
   }
 
   /* Sync status: always words, with an icon only when something needs attention */
+  /* With changes waiting the status opens a list of them; it looks the same, with a full-size
+     target. */
+  .fx-sync__open {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: var(--hairline);
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .fx-waiting {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .fx-waiting__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-lead);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+  }
+  .fx-waiting__list li + li {
+    margin-top: var(--space-2);
+  }
   .fx-sync {
     display: inline-flex;
     align-items: center;

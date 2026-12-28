@@ -15,6 +15,7 @@ const ids = [
   { day: '2031-12-06', ids: ['9841', '9842', '9843'] },
   { day: '2031-12-12', ids: ['9891', '9892', '9893'] },
   { day: '2031-12-13', ids: ['9941', '9942', '9943'] },
+  { day: '2031-12-22', ids: ['9761', '9762', '9763'] },
 ]
 const row = (gridName: string, employeeId: string) => ({
   group: 'FULFILLMENT',
@@ -27,7 +28,7 @@ const row = (gridName: string, employeeId: string) => ({
   endMin: 870,
 })
 /** Three people on 6:00a to 2:30p, 7:00 by the clock, with the day's breaks and meals built. */
-async function setup(page: Page, which: 0 | 1 | 2 | 3 | 4 | 5 | 6) {
+async function setup(page: Page, which: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7) {
   const { day, ids: who } = ids[which] as (typeof ids)[number]
   const [y, mo, dd] = day.split('-').map(Number) as [number, number, number]
   await page.clock.install({ time: new Date(y, mo - 1, dd, 7, 0) })
@@ -403,4 +404,41 @@ test('on a phone a name opens their day in a sheet, where the shift can be chang
     .click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(tile(page, 'Ren').locator('.fx-tile__clock')).toBeVisible()
+})
+test('bigger text makes the tiles easy to read from a few steps away, stays on this device, and a timer buzzes', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { buzzes: number }
+    w.buzzes = 0
+    Object.defineProperty(navigator, 'vibrate', {
+      configurable: true,
+      value: () => {
+        w.buzzes++
+        return true
+      },
+    })
+  })
+  await setup(page, 7)
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  const name = tile(page, 'Ren').locator('.fx-tile__name')
+  const size = () => name.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))
+  const normal = await size()
+  await page.getByRole('button', { name: 'Floor options' }).click()
+  await page.getByRole('menuitem', { name: 'Bigger text' }).click()
+  await expect.poll(size).toBeGreaterThan(normal)
+  await page.reload()
+  await expect.poll(size).toBeGreaterThan(normal)
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  // Starting and stopping a timer buzzes where the phone can.
+  await tile(page, 'Ren').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Start timer' }).click()
+  await tile(page, 'Ren').click()
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { buzzes: number }).buzzes))
+    .toBe(2)
+  await page.getByRole('button', { name: 'Floor options' }).click()
+  await page.getByRole('menuitem', { name: 'Normal text' }).click()
+  await expect.poll(size).toBe(normal)
 })

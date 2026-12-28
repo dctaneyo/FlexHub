@@ -54,3 +54,26 @@ describe('changesSince', () => {
     expect(none).toEqual({ changes: [], upTo: all.upTo, more: false })
   })
 })
+describe('applyMutations in one go', () => {
+  it('writes a whole batch, merging two writes to one row, and repeating it changes nothing', async () => {
+    const person = write('people', { gridName: 'Batch, Ann' })
+    const later = { ...write('people', { preferredName: 'Annie' }), rowId: person.rowId }
+    const first = await applyMutations(db, userId, [person, later])
+    expect(first.applied).toEqual([person.id, later.id])
+    const row = first.changes.find((c) => c.row.id === person.rowId)?.row as Record<string, unknown>
+    expect(row).toMatchObject({ gridName: 'Batch, Ann', preferredName: 'Annie' })
+    const again = await applyMutations(db, userId, [person, later])
+    expect(again.applied).toHaveLength(2)
+    expect(again.changes).toEqual([])
+  })
+  it('falls back to one at a time when a write in the batch fails, so only that one is refused', async () => {
+    const date = '2026-03-03'
+    const a = write('days', { date })
+    const b = write('days', { date })
+    const ok = write('people', { gridName: 'Fine, Bo' })
+    const out = await applyMutations(db, userId, [a, b, ok])
+    expect(out.applied).toContain(a.id)
+    expect(out.applied).toContain(ok.id)
+    expect(out.rejected).toEqual([b.id])
+  })
+})

@@ -83,6 +83,15 @@ export class SyncEngine {
   }
   /** How many local writes the server has not confirmed. */
   getPending = (): number => this.pendingCount
+  /** What is waiting to be sent, counted by kind of row: 3 breaks and meals, 1 note. */
+  async pendingByTable(): Promise<Partial<Record<TableName, number>>> {
+    const out: Partial<Record<TableName, number>> = {}
+    await this.db.outbox.each((item) => {
+      const table = item.mutation.table
+      out[table] = (out[table] ?? 0) + 1
+    })
+    return out
+  }
   subscribePending = (listener: () => void): (() => void) => {
     this.pendingListeners.add(listener)
     return () => this.pendingListeners.delete(listener)
