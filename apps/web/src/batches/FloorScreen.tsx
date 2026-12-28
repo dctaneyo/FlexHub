@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../design/Button'
 import { todayIso } from '../design/date'
+import { GlassChoiceLens } from '../design/glass/GlassChoiceLens'
 import { buzz } from '../design/haptics'
 import { Menu } from '../design/Menu'
 import { Sheet } from '../design/Sheet'
@@ -597,6 +598,11 @@ export function FloorScreen() {
             {layout === 'wide' ? (
               <aside className="fx-floor__panel" aria-label="Floor details">
                 <div role="tablist" aria-label="Floor details" className="fx-ptabs">
+                  <GlassChoiceLens
+                    index={panelTab === 'needs' ? 0 : 1}
+                    item=".fx-ptabs__tab"
+                    veil="var(--glass-plate)"
+                  />
                   <button
                     type="button"
                     role="tab"

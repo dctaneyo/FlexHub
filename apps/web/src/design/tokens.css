@@ -127,17 +127,8 @@
     --block-rim:
       inset 0 1px 0.5px rgb(255 255 255 / 0.55), inset 0 -1px 1px rgb(255 255 255 / 0.18),
       0 0 0 0.5px rgb(20 16 22 / 0.2), 0 2px 6px rgb(20 16 22 / 0.16);
-    /* Picked up: the block turns to a clear lens of its colour, as a switch's knob does. */
-    --block-lens-break: rgb(20 16 22 / 0.32);
-    --block-lens-meal: rgb(204 0 0 / 0.3);
-    --block-lens-rim:
-      inset 0 1px 1px rgb(255 255 255 / 0.95), inset 0 -1px 2px rgb(255 255 255 / 0.5),
-      inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 6px 18px rgb(20 16 22 / 0.22);
-    /* The phone's tab bar: clearer than a pane, so the page shows through it. */
-    --tabbar-tint: rgb(255 255 255 / 0.46);
-    /* Called out: dark stripes, so the line reads on a white panel. */
-    --away-stripe-a: rgb(20 16 22 / 0.34);
-    --away-stripe-b: rgb(20 16 22 / 0.08);
+    /* What a button's glass bends when it is not over the color field: a light plate. */
+    --glass-plate: #fbfafc;
     /* The tint of a glass toast: light enough to see through, solid enough to read. */
     --toast-tint: rgb(255 255 255 / 0.5);
     /* The track of a glass switch when off. Opaque, because the lens bends it. */

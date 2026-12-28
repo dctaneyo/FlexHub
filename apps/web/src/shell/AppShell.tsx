@@ -2,6 +2,7 @@ import type { ConnectionState } from '@flexhub/shared'
 import { Glass, type GlassOptics } from '@samasante/liquid-glass'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '../design/Button'
+import { GlassChoiceLens } from '../design/glass/GlassChoiceLens'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'
 import { Sheet } from '../design/Sheet'
@@ -11,7 +12,6 @@ import { DayBanner, DayControl } from '../team/DayBar'
 import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
-import { GlassTabLens } from './GlassTabLens'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
 import { useLayout } from './useLayout'
@@ -79,7 +79,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
   const tabIndex = TABS.findIndex((t) => t.path === tab?.path)
   const tabs = (
     <nav ref={navRef} className="fx-tabs" aria-label="Main" id="fx-side-tabs">
-      <GlassTabLens
+      <GlassChoiceLens
         key={wide ? 'side' : 'bar'}
         index={tabIndex}
         vertical={wide}

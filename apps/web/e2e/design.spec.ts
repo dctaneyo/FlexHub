@@ -105,16 +105,15 @@ test.describe('/system style guide', () => {
       [...document.querySelectorAll<HTMLElement>('.fx-segmented')].map((group) => {
         // The glass capsule's own padding and the gaps between options are part of the design.
         const style = getComputedStyle(group)
-        const kids = group.children.length
+        // The glass lens behind the chosen option is not an option.
+        const options = [...group.children].filter((el) => !el.classList.contains('fx-choice-lens'))
+        const kids = options.length
         const inner =
           group.clientWidth -
           Number.parseFloat(style.paddingLeft) -
           Number.parseFloat(style.paddingRight) -
           Math.max(0, kids - 1) * (Number.parseFloat(style.columnGap) || 0)
-        const used = [...group.children].reduce(
-          (sum, el) => sum + (el as HTMLElement).offsetWidth,
-          0,
-        )
+        const used = options.reduce((sum, el) => sum + (el as HTMLElement).offsetWidth, 0)
         return { label: group.getAttribute('aria-label'), gap: Math.round(inner - used) }
       }),
     )

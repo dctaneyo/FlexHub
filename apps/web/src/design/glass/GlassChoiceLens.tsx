@@ -1,4 +1,4 @@
-// The current-tab highlight as a real lens, built the way the GlassSwitch example in
+// The highlight behind the chosen tab or option as a real lens, built the way the GlassSwitch example in
 // samasante/liquid-glass (MIT License, https://github.com/samasante/liquid-glass) builds its knob:
 // the same <Glass> lens, motion values, curves and wobble.
 // biome-ignore-all lint/correctness/useExhaustiveDependencies: the motion values are created once and read through refs, as in the example
@@ -12,7 +12,7 @@ import {
   useLensWobble,
 } from '@samasante/liquid-glass'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { SWITCH_BASE } from '../design/glass/GlassSwitch'
+import { SWITCH_BASE } from './GlassSwitch'
 
 // The switch's motion: an overshoot for the move and the swell, a clean ease-out to settle.
 const EASE = cubicBezier(0.34, 1.36, 0.42, 1)
@@ -54,14 +54,17 @@ interface Frame {
  * it turns into a clear lens that bends the background, swells, slides to the new tab with the
  * switch's overshoot and wobble, and settles back to white. The tabs stay crisp on top.
  */
-export function GlassTabLens({
+export function GlassChoiceLens({
   index,
-  vertical,
+  vertical = false,
   veil,
+  item = '.fx-tab',
 }: {
   index: number
-  /** The sidebar moves it up and down; the phone's bar, side to side. */
-  vertical: boolean
+  /** The choices it moves between, inside its parent. */
+  item?: string
+  /** The sidebar moves it up and down; a bar or a set of options, side to side. */
+  vertical?: boolean
   /** The tint the tabs sit on, laid over the copy of the background. */
   veil: string
 }) {
@@ -116,7 +119,7 @@ export function GlassTabLens({
     const bar = self.current?.parentElement
     if (!bar) return
     const measure = (animate: boolean) => {
-      const link = bar.querySelectorAll<HTMLElement>('.fx-tab')[index]
+      const link = bar.querySelectorAll<HTMLElement>(item)[index]
       const rect = bar.getBoundingClientRect()
       setFrame({
         left: rect.left,
@@ -166,12 +169,13 @@ export function GlassTabLens({
       }, 290)
     }
     measure(true)
-    const resize = new ResizeObserver(() => measure(false))
-    resize.observe(bar)
+    const resize =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure(false))
+    resize?.observe(bar)
     const onWindow = () => measure(false)
     window.addEventListener('resize', onWindow)
     return () => {
-      resize.disconnect()
+      resize?.disconnect()
       window.removeEventListener('resize', onWindow)
     }
   }, [index])
@@ -183,7 +187,7 @@ export function GlassTabLens({
   return (
     <span
       ref={self}
-      className="fx-tabs__lens"
+      className="fx-choice-lens"
       aria-hidden="true"
       data-off={index < 0 ? 'true' : undefined}
     >

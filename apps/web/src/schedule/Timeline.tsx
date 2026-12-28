@@ -1,12 +1,13 @@
-import { Glass, type GlassOptics } from '@samasante/liquid-glass'
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react'
 import { minuteOfDay } from '../batches/log'
 import { Button } from '../design/Button'
 import { addDays } from '../design/date'
+import { GlassGroupFace } from '../design/glass/group'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'
 import { formatHourShort, formatTime } from '../design/time'
 import { type Member, working } from '../team/roster'
+import { type BlockTint, GlassBlock } from './GlassBlock'
 import type { EntryRow } from './model'
 import {
   byArrival,
@@ -57,9 +58,6 @@ const weekday = (date: string, days: number) =>
  * mouse, drag it to move it. Only the people scroll, up and down; the hours never slide on their
  * own.
  */
-/** A picked-up block's lens: a strong bend at its rim, no frost, so the shift line warps. */
-const BLOCK_LENS: Partial<GlassOptics> = { frost: 0, strength: 0.35, brightness: 0.04 }
-
 export function Timeline({
   date,
   members,
@@ -74,9 +72,8 @@ export function Timeline({
 }: TimelineProps) {
   const track = useRef<HTMLDivElement | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
-  // The block picked up with the mouse, before and while it moves: it is a lens then.
+  // The block being pressed: it is the library's lens until it settles after being let go.
   const [held, setHeld] = useState<string | null>(null)
-  const lastMove = useRef({ x: 0, t: 0 })
   const origin = useRef<{ x: number; entry: EntryRow } | null>(null)
   const justDragged = useRef(false)
   const [from, setFrom] = useState(() => firstWindow(members, range, nowMin, carried))
@@ -144,29 +141,20 @@ export function Timeline({
     // One already taken has happened, so it stays where it was.
     if (event.pointerType !== 'mouse' || event.button !== 0 || entry.takenAt !== null) return
     origin.current = { x: event.clientX, entry }
-    lastMove.current = { x: event.clientX, t: event.timeStamp }
     event.currentTarget.setPointerCapture(event.pointerId)
-    setHeld(entry.id)
   }
   const moveDrag = (event: PointerEvent<HTMLButtonElement>) => {
     const o = origin.current
     const width = track.current?.getBoundingClientRect().width
     if (!o || !width) return
     const dx = event.clientX - o.x
-    // Squash and stretch with the speed of the mouse, as a switch's knob does.
-    const dt = Math.max(1, event.timeStamp - lastMove.current.t)
-    const speed = Math.abs(event.clientX - lastMove.current.x) / dt
-    lastMove.current = { x: event.clientX, t: event.timeStamp }
-    event.currentTarget.style.setProperty('--squash', String(Math.min(0.22, speed * 0.12)))
     if (!drag?.moved && Math.abs(dx) < DRAG_PX) return
     const startMin = dragTo(o.entry.startMin, (dx / width) * span, o.entry.lengthMin, view)
     setDrag({ id: o.entry.id, startMin, moved: true })
   }
-  const endDrag = (event: PointerEvent<HTMLButtonElement>) => {
+  const endDrag = () => {
     const o = origin.current
     origin.current = null
-    event.currentTarget.style.removeProperty('--squash')
-    setHeld(null)
     if (o && drag?.moved) {
       justDragged.current = true
       if (drag.startMin !== o.entry.startMin) onMove(o.entry, drag.startMin)
@@ -185,6 +173,12 @@ export function Timeline({
     }${e.takenAt === null && stateOf(e) === 'taken' ? '. Done' : ''}${
       stateOf(e) === 'out' ? '. Out now' : ''
     }${e.locked ? '. Kept' : ''}`
+  const tintOf = (e: EntryRow): BlockTint => {
+    const state = stateOf(e)
+    if (state === 'out') return 'out'
+    if (state === 'taken') return e.kind === 'meal' ? 'meal-taken' : 'taken'
+    return e.kind === 'meal' ? 'meal' : 'break'
+  }
   const marker = (e: EntryRow) => (stateOf(e) === 'taken' ? <Icon name="check" size="sm" /> : null)
   const people = byArrival(members)
 
@@ -208,38 +202,40 @@ export function Timeline({
         </p>
         {/* Earlier and later, two hours a tap, past midnight either way. */}
         <div className="fx-timeline__steps">
-          <Button
-            ref={focusButton}
-            variant="quiet"
-            className="fx-timeline__focus"
-            aria-pressed={focus}
-            onClick={() => setFocus((on) => !on)}
-          >
-            {focus ? 'Done' : 'Focus'}
-          </Button>
-          {/* Back to where it opened, once the arrows have moved it away. */}
-          {nowMin !== null &&
-          start !== clampWindow(firstWindow(members, range, nowMin, carried), range) ? (
+          <GlassGroupFace>
             <Button
+              ref={focusButton}
               variant="quiet"
-              className="fx-timeline__now-button"
-              onClick={() => setFrom(firstWindow(members, range, nowMin, carried))}
+              className="fx-timeline__focus"
+              aria-pressed={focus}
+              onClick={() => setFocus((on) => !on)}
             >
-              Now
+              {focus ? 'Done' : 'Focus'}
             </Button>
-          ) : null}
-          <IconButton
-            icon="chevron-left"
-            label="Earlier hours"
-            disabled={!earlier}
-            onClick={() => move(-WINDOW_STEP_MIN)}
-          />
-          <IconButton
-            icon="chevron-right"
-            label="Later hours"
-            disabled={!later}
-            onClick={() => move(WINDOW_STEP_MIN)}
-          />
+            {/* Back to where it opened, once the arrows have moved it away. */}
+            {nowMin !== null &&
+            start !== clampWindow(firstWindow(members, range, nowMin, carried), range) ? (
+              <Button
+                variant="quiet"
+                className="fx-timeline__now-button"
+                onClick={() => setFrom(firstWindow(members, range, nowMin, carried))}
+              >
+                Now
+              </Button>
+            ) : null}
+            <IconButton
+              icon="chevron-left"
+              label="Earlier hours"
+              disabled={!earlier}
+              onClick={() => move(-WINDOW_STEP_MIN)}
+            />
+            <IconButton
+              icon="chevron-right"
+              label="Later hours"
+              disabled={!later}
+              onClick={() => move(WINDOW_STEP_MIN)}
+            />
+          </GlassGroupFace>
         </div>
       </div>
       <div className="fx-timeline__pane">
@@ -367,9 +363,11 @@ export function Timeline({
                               data-kind={e.kind}
                               data-state={stateOf(e)}
                               data-dragging={dragging ? 'true' : undefined}
-                              data-held={held === e.id ? 'true' : undefined}
                               style={place(s, e.lengthMin) as CSSProperties}
-                              onPointerDown={(ev) => startDrag(ev, e)}
+                              onPointerDown={(ev) => {
+                                setHeld(e.id)
+                                startDrag(ev, e)
+                              }}
                               onPointerMove={moveDrag}
                               onPointerUp={endDrag}
                               onPointerCancel={endDrag}
@@ -382,7 +380,18 @@ export function Timeline({
                               }}
                             >
                               {held === e.id ? (
-                                <Glass className="fx-timeline__lens" optics={BLOCK_LENS} />
+                                <GlassBlock
+                                  key={tintOf(e)}
+                                  tint={tintOf(e)}
+                                  shift={
+                                    inView(hours.startMin, hours.endMin - hours.startMin)
+                                      ? bar(hours.startMin, hours.endMin)
+                                      : null
+                                  }
+                                  away={m.callOut}
+                                  at={s}
+                                  onSettled={() => setHeld((id) => (id === e.id ? null : id))}
+                                />
                               ) : null}
                               <span className="fx-visually-hidden">{said(m.name, e, s)}</span>
                               {marker(e)}

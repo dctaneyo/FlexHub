@@ -128,15 +128,66 @@
 
   /* The lens behind the current tab: the library's glass, laid over the tabs' box with room to
      swell past its edges. The tabs sit crisp on top of it. */
-  .fx-tabs__lens {
+  .fx-choice-lens {
     position: absolute;
     top: -14px;
     left: -14px;
     z-index: 0;
     pointer-events: none;
   }
-  .fx-tabs__lens[data-off="true"] {
+  .fx-choice-lens[data-off="true"] {
     visibility: hidden;
+  }
+  /* With the lens behind it, a chosen option draws no capsule of its own. */
+  .fx-segmented,
+  .fx-ptabs {
+    position: relative;
+  }
+  .fx-segmented__option,
+  .fx-ptabs__tab {
+    position: relative;
+    z-index: 1;
+  }
+  .fx-segmented:has(> .fx-choice-lens) .fx-segmented__option[aria-checked="true"],
+  .fx-ptabs:has(> .fx-choice-lens) .fx-ptabs__tab[aria-selected="true"] {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* A control with the library's glass for its face: the glass is drawn behind the icon or the
+     words, and does the press swell itself, so the control draws none of its own. */
+  .fx-face {
+    position: absolute;
+    top: -10px;
+    left: -10px;
+    z-index: -1;
+    pointer-events: none;
+  }
+  :is(.fx-button, .fx-icon-button, .fx-glass-group, .fx-team__day, .fx-timeline__steps):has(
+    > .fx-face
+  ),
+  .fx-chip:has(> .fx-face) {
+    position: relative;
+    isolation: isolate;
+  }
+  :is(.fx-button, .fx-icon-button, .fx-glass-group, .fx-team__day, .fx-timeline__steps):has(
+    > .fx-face
+  ),
+  :is(.fx-button, .fx-icon-button):has(> .fx-face):active,
+  :is(.fx-button, .fx-icon-button):has(> .fx-face):disabled {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    transform: none;
+  }
+  .fx-glass-group > :active,
+  .fx-team__day > .fx-icon-button:active,
+  .fx-timeline__steps > :active {
+    transform: none;
+  }
+  .fx-chip:has(> .fx-face)::before {
+    content: none;
   }
   /* The phone's bar is a capsule too, so its tabs are capsules inside it. */
   .fx-tab {
@@ -148,17 +199,12 @@
     }
   }
 
-  /* Timeline blocks: capsules of tinted glass. Picked up with the mouse, a block swells into a
-     clear lens of its colour, squashes and stretches with the speed it is moved at, and settles
-     back on a spring when it is let go: the switch's motion. */
+  /* Timeline blocks: capsules of tinted glass. Picked up, the library's lens takes over for
+     as long as it is held, and does the swell and stretch, so the block draws no fill then. */
   .fx-timeline__block {
     border-radius: var(--radius-round);
     background: var(--block-break);
     box-shadow: var(--block-rim);
-    scale: 1 1;
-    transition:
-      scale calc(var(--dur-slide) * 2) var(--ease-spring),
-      box-shadow var(--dur-base) var(--ease-out);
   }
   .fx-timeline__block[data-kind="meal"] {
     background: var(--block-meal);
@@ -172,30 +218,19 @@
   .fx-timeline__block[data-state="out"] {
     background: var(--block-out);
   }
-  .fx-timeline__block:active,
-  .fx-timeline__block[data-held="true"] {
-    scale: 1.12 1.3;
-  }
-  .fx-timeline__block[data-held="true"] {
-    z-index: 3;
-    background: var(--block-lens-break);
-    box-shadow: var(--block-lens-rim);
-  }
-  .fx-timeline__block[data-held="true"][data-kind="meal"] {
-    background: var(--block-lens-meal);
-  }
-  /* While it moves: wider and flatter the faster it goes. */
   .fx-timeline__block[data-dragging="true"] {
     outline: 0;
-    scale: calc(1.12 + var(--squash, 0)) calc(1.3 - var(--squash, 0));
-    transition: scale var(--dur-quick) var(--ease-out);
   }
-  /* The lens inside a picked-up block, which bends what is under it in Chrome and Edge. */
-  .fx-timeline__lens {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius-round);
-    pointer-events: none;
+  .fx-timeline__block:has(> .fx-face) {
+    z-index: 3;
+    isolation: isolate;
+    background: transparent;
+    box-shadow: none;
+    outline: 0;
+  }
+  .fx-face--block {
+    top: -12px;
+    left: -12px;
   }
 
   /* Choices in one capsule: the chosen one is a white capsule lifted off the glass. */

@@ -5,6 +5,7 @@ import { Button } from '../design/Button'
 import { ConfirmDialog } from '../design/ConfirmDialog'
 import { cx } from '../design/cx'
 import { formatLong, todayIso } from '../design/date'
+import { GlassGroupFace } from '../design/glass/group'
 import { IconButton } from '../design/IconButton'
 import { Menu } from '../design/Menu'
 import { Sheet } from '../design/Sheet'
@@ -572,8 +573,10 @@ export function TeamScreen() {
 function TeamActions({ onImport, onAdd }: { onImport: () => void; onAdd: () => void }) {
   return (
     <div className="fx-team__actions fx-glass-group" role="group" aria-label="Add people">
-      <IconButton icon="import" label="Import the grid" variant="primary" onClick={onImport} />
-      <IconButton icon="plus" label="Add TM" onClick={onAdd} />
+      <GlassGroupFace>
+        <IconButton icon="import" label="Import the grid" variant="primary" onClick={onImport} />
+        <IconButton icon="plus" label="Add TM" onClick={onAdd} />
+      </GlassGroupFace>
     </div>
   )
 }

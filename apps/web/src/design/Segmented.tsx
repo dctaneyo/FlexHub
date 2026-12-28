@@ -1,4 +1,5 @@
 import { cx } from './cx'
+import { GlassChoiceLens } from './glass/GlassChoiceLens'
 import { Icon } from './Icon'
 import type { IconName } from './icons'
 import { useRadioKeys } from './useRadioKeys'
@@ -46,6 +47,11 @@ export function Segmented<T extends string>({
       data-full={fullWidth ? 'true' : undefined}
       data-icons={iconOnly ? 'true' : undefined}
     >
+      <GlassChoiceLens
+        index={options.findIndex((o) => o.value === value)}
+        item=".fx-segmented__option"
+        veil="var(--glass-plate)"
+      />
       {options.map((option, index) => {
         const selected = option.value === value
         return (
