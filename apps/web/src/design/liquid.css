@@ -126,25 +126,17 @@
     border-radius: var(--radius-round);
   }
 
-  /* The highlight behind the current tab, in the phone's bar and the sidebar: the same white
-     capsule as a chosen option. While it moves it turns to clear glass, as a switch's knob does. */
-  .fx-tabs__pill {
+  /* The lens behind the current tab: the library's glass, laid over the tabs' box with room to
+     swell past its edges. The tabs sit crisp on top of it. */
+  .fx-tabs__lens {
     position: absolute;
+    top: -14px;
+    left: -14px;
     z-index: 0;
-    border-radius: var(--radius-round);
-    background-color: var(--glass-picked);
-    box-shadow: var(--glass-picked-lift);
     pointer-events: none;
-    transition:
-      background-color var(--dur-base) var(--ease-out),
-      box-shadow var(--dur-base) var(--ease-out);
   }
-  .fx-tabs__pill[data-moving="true"] {
-    background-color: var(--glass-moving);
-    box-shadow: var(--glass-btn-rim);
-  }
-  .fx-tabs__pill[hidden] {
-    display: none;
+  .fx-tabs__lens[data-off="true"] {
+    visibility: hidden;
   }
   /* The phone's bar is a capsule too, so its tabs are capsules inside it. */
   .fx-tab {

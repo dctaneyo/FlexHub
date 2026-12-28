@@ -11,9 +11,9 @@ import { DayBanner, DayControl } from '../team/DayBar'
 import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
+import { GlassTabLens } from './GlassTabLens'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
 import { SyncStatus } from './SyncStatus'
-import { useTabPill } from './tabPill'
 import { useLayout } from './useLayout'
 import './shell.css'
 
@@ -76,16 +76,15 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
     }
   }, [sideOpen])
   const navRef = useRef<HTMLElement | null>(null)
-  const pillRef = useRef<HTMLSpanElement | null>(null)
-  useTabPill(
-    navRef,
-    pillRef,
-    TABS.findIndex((t) => t.path === tab?.path),
-    wide ? 'side' : 'bar',
-  )
+  const tabIndex = TABS.findIndex((t) => t.path === tab?.path)
   const tabs = (
     <nav ref={navRef} className="fx-tabs" aria-label="Main" id="fx-side-tabs">
-      <span ref={pillRef} className="fx-tabs__pill" aria-hidden="true" />
+      <GlassTabLens
+        key={wide ? 'side' : 'bar'}
+        index={tabIndex}
+        vertical={wide}
+        veil={wide ? 'var(--side-tint)' : 'var(--tabbar-tint)'}
+      />
       {TABS.map((item) => (
         <Link
           key={item.path}

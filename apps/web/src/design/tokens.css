@@ -133,8 +133,6 @@
     --block-lens-rim:
       inset 0 1px 1px rgb(255 255 255 / 0.95), inset 0 -1px 2px rgb(255 255 255 / 0.5),
       inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 6px 18px rgb(20 16 22 / 0.22);
-    /* A highlight while it moves: clear glass, so the tabs under it show through. */
-    --glass-moving: rgb(255 255 255 / 0.3);
     /* The phone's tab bar: clearer than a pane, so the page shows through it. */
     --tabbar-tint: rgb(255 255 255 / 0.46);
     /* Called out: dark stripes, so the line reads on a white panel. */
