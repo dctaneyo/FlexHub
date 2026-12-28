@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { cx } from './cx'
 import { Icon } from './Icon'
 import type { IconName } from './icons'
@@ -13,6 +13,7 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   fullWidth?: boolean
   type?: 'button' | 'submit'
   children: ReactNode
+  ref?: Ref<HTMLButtonElement>
 }
 
 export function Button({

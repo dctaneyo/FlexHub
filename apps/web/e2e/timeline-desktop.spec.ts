@@ -651,3 +651,50 @@ test('a block is as long as it lasts, and whoever is out right now shows in ambe
   await expect(brk).toHaveAttribute('data-state', 'taken')
   expect(Math.abs(((await brk.boundingBox())?.width ?? 0) - b)).toBeLessThanOrEqual(1)
 })
+test('focus shows the timeline alone over the whole screen, with more people, and Done or Escape brings the rest back', async ({
+  page,
+}, testInfo) => {
+  const tablet = testInfo.project.name === 'tablet-light'
+  await setup(
+    page,
+    tablet ? '2032-06-09' : '2032-06-08',
+    tablet ? ['9884', '9885', '9886'] : ['9881', '9882', '9883'],
+    true,
+    undefined,
+    undefined,
+    20,
+  )
+  // An open iPhone Duo: wide enough for the timeline, short enough to show only a few people.
+  await page.setViewportSize({ width: 890, height: 626 })
+  await page.getByRole('link', { name: /^Schedule/ }).click()
+  const rows = page.locator('.fx-timeline__row')
+  const seen = () =>
+    rows.evaluateAll(
+      (els) =>
+        els.filter((el) => {
+          const r = el.getBoundingClientRect()
+          return r.top >= 0 && r.bottom <= window.innerHeight
+        }).length,
+    )
+  await expect(rows.first()).toBeVisible()
+  const before = await seen()
+  await page.getByRole('button', { name: 'Focus' }).click()
+  const timeline = page.getByRole('region', { name: 'Timeline' })
+  await expect(timeline).toBeVisible()
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  // The whole screen, with the header, the tabs and the controls out of reach behind it.
+  const box = await timeline.boundingBox()
+  expect(Math.round(box?.width ?? 0)).toBe(890)
+  expect(Math.round(box?.height ?? 0)).toBe(626)
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveAttribute('inert', '')
+  expect(await seen()).toBeGreaterThan(before + 2)
+  // The arrows and blocks still work inside it.
+  await page.getByRole('button', { name: 'Later hours' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('region', { name: 'Timeline' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Main' })).not.toHaveAttribute('inert', '')
+  await page.getByRole('button', { name: 'Focus' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('button', { name: 'Focus' })).toBeFocused()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+})

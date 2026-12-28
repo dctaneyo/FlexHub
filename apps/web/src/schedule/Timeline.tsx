@@ -1,5 +1,6 @@
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react'
 import { minuteOfDay } from '../batches/log'
+import { Button } from '../design/Button'
 import { addDays } from '../design/date'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'
@@ -72,6 +73,31 @@ export function Timeline({
   const origin = useRef<{ x: number; entry: EntryRow } | null>(null)
   const justDragged = useRef(false)
   const [from, setFrom] = useState(() => firstWindow(members, range, nowMin, carried))
+  // Focus: the timeline alone, over the whole screen, for a small tablet or an open iPhone Duo.
+  const [focus, setFocus] = useState(false)
+  const focusButton = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (!focus) return
+    // Everything behind it is out of reach while it is open, and Escape brings it all back.
+    const behind = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.fx-shell__header, .fx-tabs, .fx-schedule__side, .fx-schedule__hint, .fx-skip',
+      ),
+    ]
+    for (const el of behind) el.inert = true
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.fx-scrim')) setFocus(false)
+    }
+    document.addEventListener('keydown', onKey)
+    const lock = document.documentElement.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      for (const el of behind) el.inert = false
+      document.removeEventListener('keydown', onKey)
+      document.documentElement.style.overflow = lock
+      focusButton.current?.focus()
+    }
+  }, [focus])
   // A new day opens where it should again, and so does one whose first start arrives later (the
   // night crew from the day before loads a moment after the day itself). Moving with the arrows
   // is kept otherwise, even as the minutes go by.
@@ -147,7 +173,13 @@ export function Timeline({
   const people = byArrival(members)
 
   return (
-    <div className="fx-timeline" data-dragging={drag ? 'true' : undefined}>
+    <div
+      className="fx-timeline"
+      data-dragging={drag ? 'true' : undefined}
+      data-focus={focus ? 'true' : undefined}
+      role={focus ? 'region' : undefined}
+      aria-label={focus ? 'Timeline' : undefined}
+    >
       {/* The key is first: the list can be long, and the key is needed from the top. */}
       <div className="fx-timeline__head">
         <p className="fx-timeline__legend" aria-hidden="true">
@@ -160,6 +192,15 @@ export function Timeline({
         </p>
         {/* Earlier and later, two hours a tap, past midnight either way. */}
         <div className="fx-timeline__steps">
+          <Button
+            ref={focusButton}
+            variant="quiet"
+            className="fx-timeline__focus"
+            aria-pressed={focus}
+            onClick={() => setFocus((on) => !on)}
+          >
+            {focus ? 'Done' : 'Focus'}
+          </Button>
           <IconButton
             icon="chevron-left"
             label="Earlier hours"
