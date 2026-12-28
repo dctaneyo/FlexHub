@@ -116,30 +116,28 @@ export function SettingsScreen() {
     )
   }
 
+  const rules = (section: (typeof SECTIONS)[number]) => (
+    <section key={section.title} className="fx-settings__section" aria-label={section.title}>
+      <Text as="h2" variant="title3">
+        {section.title}
+      </Text>
+      {section.note ? (
+        <Text tone="graphite" variant="label">
+          {section.note}
+        </Text>
+      ) : null}
+      {section.ids.map((id) => control(FIELDS.find((f) => f.id === id) as Field))}
+    </section>
+  )
   return (
     <div className="fx-settings">
       <Text tone="graphite">Applies at the next rebuild, on every device.</Text>
-      {/* Two stacks side by side on a wider screen: the rules, then this screen and the work
-          centers. One stack on a phone. */}
+      {/* Side by side on a wider screen: the rules in one stack (two on a wide window), then this
+          screen and the work centers. One stack on a phone. */}
       <div className="fx-settings__columns">
-        <div className="fx-settings__column">
-          {SECTIONS.map((section) => (
-            <section
-              key={section.title}
-              className="fx-settings__section"
-              aria-label={section.title}
-            >
-              <Text as="h2" variant="title3">
-                {section.title}
-              </Text>
-              {section.note ? (
-                <Text tone="graphite" variant="label">
-                  {section.note}
-                </Text>
-              ) : null}
-              {section.ids.map((id) => control(FIELDS.find((f) => f.id === id) as Field))}
-            </section>
-          ))}
+        <div className="fx-settings__rules">
+          <div className="fx-settings__column">{SECTIONS.slice(0, 2).map(rules)}</div>
+          <div className="fx-settings__column">{SECTIONS.slice(2).map(rules)}</div>
         </div>
         <div className="fx-settings__column">
           <section className="fx-settings__section" aria-label="Screen">

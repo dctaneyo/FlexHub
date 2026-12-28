@@ -39,6 +39,7 @@
     gap: var(--space-3);
   }
   .fx-settings__columns,
+  .fx-settings__rules,
   .fx-settings__column {
     display: flex;
     flex-direction: column;
@@ -48,9 +49,9 @@
   .fx-settings__reset {
     padding-top: var(--space-4);
   }
-  /* A tablet or desktop: two stacks of cards side by side, each card under the one above it,
-     so a taller neighbour leaves no gap. Plain columns, not CSS multi-column, which Safari
-     draws with stray shadows at the top of a column. */
+  /* A tablet: two stacks side by side, the rules on the left, each card under the one above it,
+     so a taller neighbour leaves no gap. Plain stacks, not CSS multi-column, which Safari draws
+     with stray shadows at the top of a column. */
   @media (min-width: 48rem) {
     .fx-shell__content:has(.fx-settings) {
       max-width: none;
@@ -60,11 +61,23 @@
     }
     .fx-settings__columns {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
     }
     .fx-settings__section {
       padding: var(--space-4) var(--space-6) var(--space-6);
+    }
+  }
+  /* A wide window: three stacks, the rules split over the first two. */
+  @media (min-width: 75rem) {
+    .fx-settings {
+      max-width: 90rem;
+    }
+    .fx-settings__columns {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .fx-settings__rules {
+      display: contents;
     }
   }
 }
