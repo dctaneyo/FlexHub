@@ -59,7 +59,7 @@ async function ready(page: Page, path = '/schedule') {
 const tabs = ['Floor', 'Schedule', 'Notes', 'Team']
 
 test.describe('navigation layout', () => {
-  test('is a floating bar at the bottom of a phone and a rail beside the content on a tablet or desktop', async ({
+  test('is a floating bar at the bottom of a phone and a full-height rail beside the header and content on a tablet or desktop', async ({
     page,
   }) => {
     await ready(page)
@@ -73,9 +73,11 @@ test.describe('navigation layout', () => {
     if (view.width < 768) {
       expect(Math.round(nav.x + nav.width)).toBe(view.width - inset)
     } else {
+      // The rail runs the whole height; the header sits beside it, never above it.
+      expect(Math.round(nav.y)).toBe(inset)
       const header = await page.locator('.fx-shell__header').boundingBox()
-      expect(Math.round(header?.width ?? 0)).toBe(view.width)
-      expect(nav.y).toBeGreaterThanOrEqual(Math.round((header?.y ?? 0) + (header?.height ?? 0)))
+      expect(header?.x ?? 0).toBeGreaterThanOrEqual(nav.x + nav.width)
+      expect(Math.round((header?.x ?? 0) + (header?.width ?? 0))).toBe(view.width)
       expect(nav.width).toBeGreaterThanOrEqual(64)
       const main = await page.getByRole('main').boundingBox()
       expect(main?.x).toBeGreaterThanOrEqual(nav.x + nav.width)

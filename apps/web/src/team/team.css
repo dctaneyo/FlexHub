@@ -231,8 +231,9 @@
     /* Import, Add TM and the count on the left, the menu at the right end of the same line. The
        search sits between them when there is room, and takes the whole next line when there is
        not, so nothing is left floating in the middle. */
-    .fx-team__head > .fx-menu,
-    .fx-team__head > :last-child {
+    /* Only the menu goes to the end, so with nobody added yet Import and Add TM stay at the left,
+       where the buttons are on every screen. */
+    .fx-team__head > .fx-icon-button {
       order: 3;
       margin-inline-start: auto;
     }
@@ -253,8 +254,7 @@
       flex: 0 1 18rem;
       margin-inline-start: auto;
     }
-    .fx-team__head > .fx-menu,
-    .fx-team__head > :last-child {
+    .fx-team__head > .fx-icon-button {
       margin-inline-start: 0;
     }
   }

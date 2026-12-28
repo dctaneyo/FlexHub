@@ -220,6 +220,12 @@ test('on an iPhone Duo, folded, open and held upright, nothing scrolls sideways 
     expect(Math.abs(middle(count) - middle(importBox)), `count at ${w}x${h}`).toBeLessThan(12)
     expect(Math.abs(middle(menu) - middle(importBox)), `menu at ${w}x${h}`).toBeLessThan(12)
     expect(count?.x).toBeGreaterThan(importBox?.x ?? 0)
+    // With nobody added, Import and Add TM sit at the left like every screen's buttons.
+    await duo.goto('/team?day=2031-09-03')
+    const nav = await duo.getByRole('navigation', { name: 'Main' }).boundingBox()
+    const empty = await duo.getByRole('button', { name: 'Import the grid' }).boundingBox()
+    if (w >= 768)
+      expect((empty?.x ?? 0) - ((nav?.x ?? 0) + (nav?.width ?? 0)), `${w}x${h}`).toBeLessThan(48)
     await ctx.close()
   }
 })
