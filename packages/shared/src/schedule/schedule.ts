@@ -73,11 +73,14 @@ export interface ScheduleResult {
 
 // How much each thing is worth avoiding. A spike beats overlapping someone else, which beats
 // drifting from the ideal time. A meal off the half hour costs less than one quarter-hour of
-// overlap, so staggering wins when it is needed and :00 and :30 win when it is not.
+// overlap, so staggering wins when it is needed and :00 and :30 win when it is not. Two meals
+// sharing more than 15 minutes costs extra on top, so when meals must overlap they are staggered
+// by 15 minutes rather than sent together.
 const W = {
   spikeQuarter: 50,
   spikeDelta: 2,
   sameKind: 25,
+  mealPastQuarter: 30,
   otherKind: 4,
   idealQuarter: 3,
   offHalfHour: 12,
@@ -258,6 +261,9 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
     floor: { break: grid(), meal: grid() },
     sfs: { break: grid(), meal: grid() },
   }
+  // Where each meal starts, by pool, so two meals sharing more than 15 minutes can be told apart
+  // from a 15 minute stagger.
+  const mealStarts: Record<Exclude<Pool, 'none'>, number[]> = { floor: grid(), sfs: grid() }
   const spikeAt = grid()
   for (const w of spikeWindows(input.spikes ?? [], R.spikeLength))
     for (let q = Math.floor(w.from / QUARTER); q < Math.ceil(w.to / QUARTER) && q < size; q++)
@@ -266,6 +272,10 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
   const lengthOf = (kind: Kind) => (kind === 'break' ? R.break.length : R.meal.length)
   const mark = (p: Person, kind: Kind, start: number, by: 1 | -1) => {
     if (p.pool === 'none') return
+    if (kind === 'meal') {
+      const q = Math.floor(start / QUARTER)
+      mealStarts[p.pool][q] = (mealStarts[p.pool][q] ?? 0) + by
+    }
     const row = on[p.pool][kind]
     for (
       let q = Math.floor(start / QUARTER);
@@ -294,6 +304,13 @@ export function buildSchedule(input: ScheduleInput): ScheduleResult {
         q++
       )
         c += (same[q] ?? 0) * W.sameKind + (other[q] ?? 0) * W.otherKind + (spikeAt[q] ?? 0)
+      if (kind === 'meal') {
+        // Each quarter hour shared with another meal past the first one.
+        const q = Math.floor(start / QUARTER)
+        const reach = quarters(R.meal.length) - 1
+        for (let d = -reach + 1; d < reach; d++)
+          c += (mealStarts[p.pool][q + d] ?? 0) * (reach - Math.abs(d)) * W.mealPastQuarter
+      }
     }
     const id = p.shift.id
     if (kind === 'break') {

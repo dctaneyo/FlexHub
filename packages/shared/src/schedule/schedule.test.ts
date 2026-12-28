@@ -276,10 +276,25 @@ describe('buildSchedule: meals on the half hour', () => {
     // 2 hours after 9:15 is 11:15; the half hour either side is close enough.
     expect(Math.abs(meal - h(11, 15))).toBeLessThanOrEqual(15)
   })
-  it('puts every meal on the half hour on a normal day', () => {
+  it('keeps meals apart when there is room, all on the half hour', () => {
+    const four = Array.from({ length: 4 }, (_, i) => shift(`p${i}`, h(6), h(14, 30)))
+    const r = buildSchedule({ shifts: four })
+    const starts = r.entries.filter((e) => e.kind === 'meal').map((e) => e.startMin)
+    expect(starts.every((m) => m % 30 === 0)).toBe(true)
+    expect(r.stats.peakMeals).toBe(1)
+  })
+  it('never sends two people to meal together on a normal day: overlap is 15 minutes at most', () => {
     const r = buildSchedule({ shifts: day })
-    const meals = r.entries.filter((e) => e.kind === 'meal')
-    expect(meals.every((m) => m.startMin % 30 === 0)).toBe(true)
+    const starts = r.entries.filter((e) => e.kind === 'meal').map((e) => e.startMin)
+    expect(new Set(starts).size).toBe(starts.length)
+  })
+  it('staggers by 15 minutes when meals cannot all be apart', () => {
+    const five = Array.from({ length: 5 }, (_, i) => shift(`p${i}`, h(6), h(14, 30)))
+    const r = buildSchedule({ shifts: five })
+    const starts = r.entries.filter((e) => e.kind === 'meal').map((e) => e.startMin)
+    expect(new Set(starts).size).toBe(5)
+    expect(r.stats.peakMeals).toBe(2)
+    expectRulesHold(five, r.entries)
   })
   it('still staggers off the half hour when that is the only way to avoid overlap', () => {
     // A 6 hour shift from 7:15 can start its meal at 11:15, 11:30 or 11:45: only one is a half hour.
