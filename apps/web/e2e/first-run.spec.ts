@@ -250,7 +250,9 @@ test.describe('signing out and back in', () => {
     await expect(waiting).toContainText('1 note')
     await waiting.getByRole('button', { name: 'Close' }).click()
     await openSignOut()
-    await expect(page.getByRole('alertdialog')).toContainText('1 change has not reached the server')
+    await expect(page.getByRole('alertdialog')).toContainText(
+      "1 change hasn't sent. Signing out loses it.",
+    )
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByText('Not sent yet')).toBeVisible()
     await page.context().setOffline(false)

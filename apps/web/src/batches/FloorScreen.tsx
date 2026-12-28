@@ -519,7 +519,7 @@ export function FloorScreen() {
           <EmptyState
             icon="batches"
             title="Nobody on the floor yet"
-            message="Once today's team is added, tap a name to start timing their batch."
+            message="Add today's team to start."
             action={{ label: 'Go to Team', onClick: () => navigate('/team') }}
           />
         ) : (
@@ -637,11 +637,7 @@ export function FloorScreen() {
                       }}
                     />
                   ) : (
-                    (selectedPanel ?? (
-                      <Text tone="graphite">
-                        Select a person to see their day and what can be done.
-                      </Text>
-                    ))
+                    (selectedPanel ?? <Text tone="graphite">No team member selected.</Text>)
                   )}
                 </div>
               </aside>

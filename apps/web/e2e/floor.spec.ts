@@ -226,10 +226,10 @@ test('the hint under the tiles goes away once the menu has been used a few times
   await page.addInitScript(() => localStorage.setItem('flexhub.floorHint', '5'))
   await setup(page, 3)
   await page.getByRole('link', { name: /^Floor/ }).click()
-  await expect(page.getByText('Tap a name for actions.')).toBeVisible()
+  await expect(page.getByText('Hold a timer to adjust it.')).toBeVisible()
   await tile(page, 'Ren').click()
   await page.keyboard.press('Escape')
-  await expect(page.getByText('Tap a name for actions.')).toHaveCount(0)
+  await expect(page.getByText('Hold a timer to adjust it.')).toHaveCount(0)
 })
 test('a meal pill is filled from 30 minutes out, with or without a timer running, and nothing flashes', async ({
   page,

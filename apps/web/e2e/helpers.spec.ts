@@ -93,5 +93,5 @@ test('with nobody marked trained, the list says so', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Bring someone to the Floor' }).click()
   const sheet = page.getByRole('dialog', { name: 'Bring someone to the Floor' })
   await sheet.getByRole('switch', { name: 'Fulfillment trained only' }).click()
-  await expect(sheet).toContainText('Nobody is marked as Fulfillment trained yet')
+  await expect(sheet).toContainText('No one is Fulfillment trained yet.')
 })

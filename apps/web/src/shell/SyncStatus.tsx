@@ -82,9 +82,7 @@ function WaitingSheet(props: { state: ConnectionState; pending: number; onClose:
           </ul>
         )}
         <Text tone="graphite">
-          {props.state === 'offline'
-            ? 'These are saved on this device and send by themselves once it is back online. Signing out now would lose them.'
-            : 'These are saved on this device and are on their way to the server now.'}
+          {props.state === 'offline' ? 'Saved here. Sends when back online.' : 'Sending now.'}
         </Text>
       </div>
     </Sheet>

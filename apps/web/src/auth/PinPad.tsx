@@ -180,7 +180,7 @@ export function PinPad({
           </button>
         </div>
         <p className="fx-pin__type" aria-hidden="true">
-          Or type it: <kbd>0</kbd>–<kbd>9</kbd>, <kbd>Backspace</kbd> to go back
+          Or type it.
         </p>
       </div>
     </div>

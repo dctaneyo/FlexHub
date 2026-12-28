@@ -226,7 +226,7 @@ describe('AuthGate', () => {
       </AuthGate>,
     )
     expect(await screen.findByRole('heading', { name: 'Connect to sign in' })).toBeTruthy()
-    expect(screen.getByText(/needs a connection the first time/)).toBeTruthy()
+    expect(screen.getByText('First sign-in needs a connection.')).toBeTruthy()
     expect(screen.queryByRole('group', { name: 'Enter your PIN' })).toBeNull()
   })
 

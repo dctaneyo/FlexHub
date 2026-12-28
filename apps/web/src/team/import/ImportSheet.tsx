@@ -249,10 +249,7 @@ export function ImportSheet({
         <Button variant="quiet" onClick={() => setMode('paste')}>
           Paste the grid instead
         </Button>
-        <Text as="p">
-          Photograph the Fulfillment list from top to bottom. Let each photo overlap the last by a
-          few rows so none are missed. Photos are read and then discarded; they are not saved.
-        </Text>
+        <Text as="p">Top to bottom, overlapping a few rows. Photos aren&apos;t saved.</Text>
         <input
           ref={input}
           type="file"

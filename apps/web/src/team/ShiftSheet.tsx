@@ -82,7 +82,6 @@ export function ShiftSheet(props: {
           options={centerOptions(settings.centers, [workCenter])}
           value={centerName(workCenter)}
           onChange={(v) => setWorkCenter(toStored(v))}
-          hint="Only Fulfillment gets a break and meal schedule here."
         />
         <TimeField
           label="Starts"
@@ -110,7 +109,7 @@ export function ShiftSheet(props: {
             defaultValue={startMin}
             onChange={setArrivedMin}
             error={errors.arrivedMin}
-            hint="Late or early. The schedule works from when they arrived."
+            hint="If not on time."
           />
           <TimeField
             label="Leaves at"
@@ -118,7 +117,7 @@ export function ShiftSheet(props: {
             defaultValue={endMin}
             onChange={setLeftMin}
             error={errors.leftMin}
-            hint="Leaving early. Their break and meal are planned to fit."
+            hint="If leaving early."
           />
           {arrivedMin !== null || leftMin !== null ? (
             <Button
@@ -134,9 +133,7 @@ export function ShiftSheet(props: {
         </Stack>
         {changed && valid ? (
           <div role="status" className="fx-shiftnote">
-            {moves.length === 0 ? (
-              <Text tone="graphite">Their break and meal stay where they are.</Text>
-            ) : (
+            {moves.length === 0 ? null : (
               <>
                 <Text tone="graphite">Their schedule changes to fit:</Text>
                 <ul className="fx-shiftnote__list">

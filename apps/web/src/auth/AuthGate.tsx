@@ -136,10 +136,7 @@ function Unreachable({ onRetry }: { onRetry: () => void }) {
       <Text as="h1" variant="title2">
         Connect to sign in
       </Text>
-      <Text tone="graphite">
-        FlexHub needs a connection the first time you use it on this device. After that it works
-        without one.
-      </Text>
+      <Text tone="graphite">First sign-in needs a connection.</Text>
       <Button variant="primary" onClick={onRetry}>
         Try again
       </Button>

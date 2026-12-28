@@ -103,10 +103,7 @@ export function PrintSheet(props: {
       }
     >
       <Stack gap="4">
-        <Text tone="graphite">
-          One letter page, portrait. Turn off the work centers you do not need and the rest get more
-          room and larger type. People who called out are struck through, with C/O.
-        </Text>
+        <Text tone="graphite">One page. Hide centers for bigger type.</Text>
         <div className="fx-print__quick">
           <Button onClick={() => set(allKeys, true)}>All</Button>
           <Button

@@ -9,7 +9,7 @@ export function NotFoundScreen() {
     <EmptyState
       icon="search"
       title="Page not found"
-      message="That address doesn't match a screen in FlexHub."
+      message="Page not found."
       action={{ label: 'Go to Schedule', onClick: () => navigate('/schedule') }}
     />
   )

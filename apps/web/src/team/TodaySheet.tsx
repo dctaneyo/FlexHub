@@ -38,7 +38,7 @@ export function TodaySheet(props: {
               value={partnerId}
               onChange={setPartnerId}
               placeholder="Search by name"
-              hint="A trainer and trainee, for example. They go at the same time."
+              hint="Breaks together."
             />
             {partnerId ? (
               <Button variant="quiet" onClick={() => setPartnerId(null)}>
@@ -56,7 +56,7 @@ export function TodaySheet(props: {
           autoCapitalize="characters"
         />
         <Text tone="graphite" variant="label">
-          These are for today only. Badges are read from the grid each day.
+          Today only.
         </Text>
       </Stack>
     </Sheet>

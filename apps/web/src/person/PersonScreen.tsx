@@ -78,7 +78,7 @@ export function PersonProfile({
         <EmptyState
           icon="team"
           title="Not on record"
-          message="That team member is not here. Go back to Team and choose someone."
+          message="Team member not found."
           action={embedded ? undefined : { label: 'Go to Team', onClick: () => navigate('/team') }}
         />
       </div>

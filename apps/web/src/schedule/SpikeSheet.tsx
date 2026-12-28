@@ -78,10 +78,7 @@ export function SpikeSheet(props: {
       }
     >
       <Stack gap="4">
-        <Text tone="graphite">
-          It lasts an hour, or until the next spike starts. Breaks and meals are kept out of it when
-          they can be.
-        </Text>
+        <Text tone="graphite">Lasts an hour. Breaks avoid it.</Text>
         <Stack gap="2">
           <Text as="h3" variant="label">
             Starts

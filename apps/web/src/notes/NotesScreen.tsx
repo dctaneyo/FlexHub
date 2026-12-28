@@ -160,12 +160,7 @@ export function NotesScreen() {
           <div className="fx-notes__main">
             {!split ? <div className="fx-notes__inline">{editor}</div> : null}
             {empty ? (
-              <Text tone="graphite">
-                No notes today.{' '}
-                {split
-                  ? 'Write one on the right: recognition, coaching and training. Pin what should stay in view tomorrow.'
-                  : 'Write what you see above. Pin what should stay in view tomorrow.'}
-              </Text>
+              <Text tone="graphite">No notes yet.</Text>
             ) : (
               <div className="fx-notes__lists">{sections}</div>
             )}
@@ -180,7 +175,6 @@ export function NotesScreen() {
         <EmptyState
           icon="notes"
           title="No notes today"
-          message="Write what you see: recognition, coaching and training. Pin what should stay in view tomorrow."
           action={{ label: 'New note', onClick: () => setEditing('new') }}
         />
       ) : (

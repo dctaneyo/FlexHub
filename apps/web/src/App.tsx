@@ -66,7 +66,7 @@ export function App() {
       <ConfirmDialog
         open={asking}
         title="Sign out with unsent changes?"
-        message={`${pending} ${pending === 1 ? 'change has' : 'changes have'} not reached the server yet. Signing out clears this device, so ${pending === 1 ? 'it' : 'they'} would be lost.`}
+        message={`${pending} ${pending === 1 ? "change hasn't" : "changes haven't"} sent. Signing out loses ${pending === 1 ? 'it' : 'them'}.`}
         confirmLabel="Sign out anyway"
         destructive
         onConfirm={() => {

@@ -13,8 +13,8 @@ export function Loading(props: { received: number; what?: string }) {
       <Text variant="lead">Getting {props.what ?? 'the team'} from the server</Text>
       <Text tone="graphite" variant="label" data>
         {props.received > 0
-          ? `${props.received.toLocaleString()} records so far. This is only slow the first time on a device.`
-          : 'This is only slow the first time on a device.'}
+          ? `${props.received.toLocaleString()} records so far. First time only.`
+          : 'First time only.'}
       </Text>
     </section>
   )

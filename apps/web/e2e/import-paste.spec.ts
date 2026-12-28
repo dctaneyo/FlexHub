@@ -282,7 +282,7 @@ test('what was pasted, and how it was read, can be looked at again', async ({ pa
     .click()
   const detail = page.getByRole('dialog', { name: /^Pasted/ })
   await expect(detail.getByLabel('What was pasted')).toHaveValue(/Aaa, Pat \(7001\)/)
-  await expect(detail).toContainText('Every department')
+  await expect(detail).toContainText('All counts match.')
   await expect(detail).toContainText('Fulfillment (4)')
   await expect(detail).toContainText('Fulfillment: the grid says 4, 4 read')
 })

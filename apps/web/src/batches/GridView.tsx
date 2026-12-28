@@ -224,7 +224,7 @@ export function GridView(props: GridViewProps) {
         props.arriving.length +
         props.helping.length ===
       0 ? (
-        <Text tone="graphite">Nobody is on shift right now.</Text>
+        <Text tone="graphite">No one on shift.</Text>
       ) : null}
       {props.leaving.length > 0 ? grid(props.leaving) : null}
       {props.leaving.length > 0 && props.onFloor.length + props.arriving.length > 0 ? (
@@ -253,7 +253,7 @@ export function GridView(props: GridViewProps) {
       ) : null}
       {props.showHint && !props.select ? (
         <Text tone="graphite" variant="label">
-          Tap a name for actions. Hold a running timer to change it.
+          Hold a timer to adjust it.
         </Text>
       ) : null}
       {props.others.length > 0 ? (

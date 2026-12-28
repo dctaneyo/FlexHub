@@ -483,7 +483,7 @@ test('warnings name who and when, rebuild or ignore sit beside them, and the vie
   await page.getByRole('button', { name: /^1 to look at/ }).click()
   await page.getByRole('button', { name: 'Ignore' }).click()
   await expect(warning).toHaveCount(0)
-  await expect(page.getByText('1 warning ignored for this day.')).toBeVisible()
+  await expect(page.getByText('1 ignored.')).toBeVisible()
   await page.getByRole('button', { name: 'Show', exact: true }).click()
   await expect(warning).toBeVisible()
   // Each problem has its own fix: plan Jo's break right from the list.

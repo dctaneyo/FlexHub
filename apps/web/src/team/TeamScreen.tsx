@@ -230,7 +230,7 @@ export function TeamScreen() {
         // The SFS team is Fulfillment's: ticked people from other work centers are left as they are.
         const list = everyone.filter((x) => isOwned(x.workCenter))
         if (list.length === 0) {
-          toast({ message: 'The SFS team is for people working in Fulfillment.' })
+          toast({ message: 'SFS is Fulfillment only.' })
           return
         }
         void setSfs(
@@ -271,7 +271,7 @@ export function TeamScreen() {
             <EmptyState
               icon="team"
               title="No team added yet"
-              message={`Paste the daily grid, or add the people working ${isToday ? 'today' : formatLong(date)} one at a time.`}
+              message="Import the grid or add people."
             />
           </>
         ) : (
@@ -423,11 +423,7 @@ export function TeamScreen() {
       <ConfirmDialog
         open={clearing !== null}
         title={`Clear ${formatLong(date)}?`}
-        message={
-          clearing
-            ? `This removes ${describeClear(clearing)}. It starts the day over; nothing on other days changes.`
-            : ''
-        }
+        message={clearing ? `Removes ${describeClear(clearing)} from this day only.` : ''}
         confirmLabel="Clear day"
         destructive
         onConfirm={() => void confirmClear()}

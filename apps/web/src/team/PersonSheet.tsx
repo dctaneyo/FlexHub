@@ -64,7 +64,7 @@ export function PersonSheet(props: {
           value={form.gridName}
           onChange={(v) => set('gridName', v)}
           error={errors.gridName}
-          hint="As on the grid, like Doe, Jane"
+          hint="Last, First"
           autoComplete="off"
           autoCapitalize="words"
         />
@@ -72,7 +72,7 @@ export function PersonSheet(props: {
           label="Goes by (optional)"
           value={form.preferredName}
           onChange={(v) => set('preferredName', v)}
-          hint="Shown instead of the first name, on every day."
+          hint="Replaces their first name."
           autoComplete="off"
           autoCapitalize="words"
         />
@@ -94,7 +94,7 @@ export function PersonSheet(props: {
           options={centerOptions(settings.centers, [form.homeCenter])}
           value={centerName(form.homeCenter)}
           onChange={(v) => set('homeCenter', toStored(v))}
-          hint="Fills in Works in today the next time they are added. To move them today, use Change shift."
+          hint="Their usual work center."
         />
         {isOwned(form.homeCenter) ? null : (
           <Switch
@@ -104,13 +104,13 @@ export function PersonSheet(props: {
           />
         )}
         <Text tone="graphite" variant="label">
-          These apply on every day, not just today.
+          Every day.
         </Text>
       </Stack>
       <ConfirmDialog
         open={merging}
         title={`Merge into ${twin?.gridName ?? ''}?`}
-        message="Their days and notes move over, and this profile is removed. Use this when one person was added twice. It cannot be undone."
+        message="Moves their days and notes, then deletes this profile. Can't be undone."
         confirmLabel="Merge"
         destructive
         onConfirm={() => {

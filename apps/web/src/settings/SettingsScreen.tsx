@@ -26,7 +26,7 @@ import './settings.css'
 const SECTIONS: ReadonlyArray<{ title: string; note?: string; ids: readonly FieldId[] }> = [
   {
     title: 'Who schedules themselves',
-    note: 'Team members starting outside these times plan their own breaks and meals, so they are left off the sheet.',
+    note: 'Starts outside these times schedule themselves.',
     ids: ['selfSchedule.before', 'selfSchedule.from'],
   },
   {
@@ -118,10 +118,7 @@ export function SettingsScreen() {
 
   return (
     <div className="fx-settings">
-      <Text tone="graphite">
-        These are the rules the schedule and the timers follow. Changes apply the next time you
-        build or rebuild a schedule, and are saved for every device.
-      </Text>
+      <Text tone="graphite">Applies at the next rebuild, on every device.</Text>
       {SECTIONS.map((section) => (
         <section key={section.title} className="fx-settings__section" aria-label={section.title}>
           <Text as="h2" variant="title3">
@@ -150,9 +147,7 @@ export function SettingsScreen() {
           Work centers
         </Text>
         <Text tone="graphite" variant="label">
-          Only {OWNED_CENTER} gets a break and meal schedule here. People from the others are timed
-          for batches and shown on the Floor. To put one inside another, write it like Specialty
-          {' > '}Tech.
+          Only {OWNED_CENTER} is scheduled. Use Specialty{' > '}Tech for a sub-center.
         </Text>
         <ul className="fx-settings__centers">
           {settings.centers.map((name) => (
@@ -215,7 +210,7 @@ export function SettingsScreen() {
       <ConfirmDialog
         open={asking}
         title="Put every setting back?"
-        message="The rules and timer limits return to Target's usual numbers. Schedules already built are not changed until you rebuild."
+        message="Back to the usual numbers. Rebuild to apply."
         confirmLabel="Put back"
         destructive
         onConfirm={() => {

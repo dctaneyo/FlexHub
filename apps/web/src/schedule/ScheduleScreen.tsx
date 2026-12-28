@@ -147,10 +147,7 @@ export function ScheduleScreen() {
     try {
       const r = await buildDay({ date, members, entries, spikes, rules })
       toast({
-        message:
-          r.problems > 0
-            ? `Built, but ${r.problems} could not be placed inside the rules.`
-            : 'Schedule built.',
+        message: r.problems > 0 ? `Built. ${r.problems} didn't fit the rules.` : 'Schedule built.',
       })
     } finally {
       setBusy(false)
@@ -230,12 +227,12 @@ export function ScheduleScreen() {
             <Loading received={firstSync.received} what="the schedule" />
           ) : null
         ) : members.length === 0 && overnightOnly ? (
-          <Text tone="graphite">Only people still working from the day before.</Text>
+          <Text tone="graphite">Only last night's crew.</Text>
         ) : members.length === 0 ? (
           <EmptyState
             icon="schedule"
             title="No schedule yet"
-            message="Add today's team, then generate the break and meal schedule."
+            message="Add today's team first."
             action={{ label: 'Go to Team', onClick: () => navigate('/team') }}
           />
         ) : (
@@ -372,8 +369,7 @@ export function ScheduleScreen() {
             ) : ignoredCount > 0 ? (
               <div className="fx-schedule__nudge" data-quiet="true">
                 <Text tone="graphite" variant="label">
-                  {ignoredCount === 1 ? '1 warning ignored' : `${ignoredCount} warnings ignored`}{' '}
-                  for this day.
+                  {ignoredCount} ignored.
                 </Text>
                 <Button variant="quiet" onClick={showAgain}>
                   Show
@@ -424,7 +420,7 @@ export function ScheduleScreen() {
           )}
           {roomy && shownView === 'time' && !overnightOnly ? (
             <Text tone="graphite" variant="label" className="fx-schedule__hint">
-              Click a block to edit it, or drag it to move it in 15 minute steps.
+              Drag a block to move it.
             </Text>
           ) : null}
         </section>
@@ -442,9 +438,7 @@ export function ScheduleScreen() {
           }
         >
           {spikes.length === 0 ? (
-            <Text tone="graphite">
-              None. Add the times that need extra help, so breaks stay out of them.
-            </Text>
+            <Text tone="graphite">No spikes.</Text>
           ) : (
             <SpikeList spikes={spikes} onOpen={setSpikeEdit} />
           )}

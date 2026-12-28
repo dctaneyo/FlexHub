@@ -45,8 +45,7 @@ export function HelperSheet(props: {
     <Sheet open title="Bring someone to the Floor" onClose={props.onClose}>
       <Stack gap="4">
         <Text tone="graphite">
-          Pick someone from another work center to time for batches while they help. Only their
-          batches are timed: their breaks and meals are still their own work center&apos;s.
+          Time a helper&apos;s batches. Their breaks stay with their own team.
         </Text>
         <TextField
           label="Search"
@@ -63,7 +62,7 @@ export function HelperSheet(props: {
         {listed.length === 0 ? (
           <Text tone="graphite">
             {trainedOnly && props.people.every((m) => !m.trained)
-              ? 'Nobody is marked as Fulfillment trained yet. Mark them on their profile.'
+              ? 'No one is Fulfillment trained yet.'
               : 'Nobody matches.'}
           </Text>
         ) : (
@@ -86,7 +85,7 @@ export function HelperSheet(props: {
         )}
         {listed.length > SHOWN ? (
           <Text tone="graphite" variant="label">
-            Showing {SHOWN} of {listed.length}. Search to narrow it down.
+            {SHOWN} of {listed.length}. Search for more.
           </Text>
         ) : null}
       </Stack>

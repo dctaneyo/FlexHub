@@ -36,7 +36,7 @@ export function NeedsList(props: {
         </Text>
       )}
       {props.items.length === 0 ? (
-        <Text tone="graphite">Nothing needs anyone right now.</Text>
+        <Text tone="graphite">All caught up.</Text>
       ) : (
         <ul className="fx-needs">
           {props.items.map((item) => (

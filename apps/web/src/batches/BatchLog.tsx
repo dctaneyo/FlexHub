@@ -79,8 +79,7 @@ export function BatchLog({ log, onSetMinutes, onDelete }: BatchLogProps) {
         >
           <Stack gap="4">
             <Text tone="graphite" data>
-              Started {formatTime(minuteOfDay(editing.entry.startedAt))}. Change how long it took if
-              Stop was forgotten.
+              Started {formatTime(minuteOfDay(editing.entry.startedAt))}.
             </Text>
             <NumberStepper
               label="Minutes"

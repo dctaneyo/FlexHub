@@ -97,7 +97,7 @@ export function QuickAddSheet<T extends Suggestable>(props: {
             hint={
               known && !there
                 ? `That is ${known.gridName}, added before.`
-                : 'The 4 digits on the grid. It keeps one person from being added twice.'
+                : '4 digits, from the grid.'
             }
           />
           <Picker
@@ -105,11 +105,6 @@ export function QuickAddSheet<T extends Suggestable>(props: {
             options={centerOptions(props.centers, [shown])}
             value={centerName(shown)}
             onChange={(v) => setPicked(toStored(v))}
-            hint={
-              picked === undefined
-                ? 'Someone added before keeps the center they usually work in.'
-                : undefined
-            }
           />
           {matches.length > 0 ? (
             <Stack gap="2" role="group" aria-label="Added before">

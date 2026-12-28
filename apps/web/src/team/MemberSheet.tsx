@@ -157,7 +157,6 @@ export function MemberSheet({ people, onDay, onSave, onClose, initialStart }: Me
             value={personId ?? null}
             onChange={pickPerson}
             placeholder="Search by name or ID"
-            hint="Fills in their name, ID and where they usually work."
           />
         ) : null}
         <TextField
@@ -165,7 +164,7 @@ export function MemberSheet({ people, onDay, onSave, onClose, initialStart }: Me
           value={form.gridName}
           onChange={(v) => set('gridName', v)}
           error={errors.gridName}
-          hint="As on the grid, like Doe, Jane"
+          hint="Last, First"
           autoComplete="off"
           autoCapitalize="words"
         />
@@ -174,7 +173,7 @@ export function MemberSheet({ people, onDay, onSave, onClose, initialStart }: Me
           value={form.employeeId}
           onChange={changeId}
           error={errors.employeeId}
-          hint="The 4 digits on the grid. It keeps one person from being added twice."
+          hint="4 digits, from the grid."
           type="tel"
           inputMode="numeric"
           maxLength={4}
@@ -192,7 +191,6 @@ export function MemberSheet({ people, onDay, onSave, onClose, initialStart }: Me
               homeCenter: personId ? c.homeCenter : toStored(v),
             }))
           }
-          hint="Only Fulfillment gets a break and meal schedule here."
         />
         <TimeField
           label="Starts"
@@ -213,9 +211,6 @@ export function MemberSheet({ people, onDay, onSave, onClose, initialStart }: Me
           onChange={(v) => set('endMin', v)}
           error={errors.endMin}
         />
-        <Text tone="graphite" variant="label">
-          Everything else is changed from their panel after they are added.
-        </Text>
       </Stack>
     </Sheet>
   )

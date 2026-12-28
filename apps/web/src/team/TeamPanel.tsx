@@ -75,10 +75,7 @@ export function TeamPanel(props: TeamPanelProps) {
         <Text as="h2" variant="caption" className="fx-panel__title">
           Selected
         </Text>
-        <Text tone="graphite">
-          Pick someone to see their day and change it. Tick several to put them on SFS or remove
-          them together.
-        </Text>
+        <Text tone="graphite">No team member selected.</Text>
       </section>
     )
   const hours = working(member)

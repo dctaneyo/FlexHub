@@ -240,10 +240,7 @@ export function PasteImport(props: {
       }
     >
       <Stack gap="4">
-        <Text as="p">
-          Copy the whole grid from Target&apos;s page and paste it here. It is read on this device,
-          so nothing is sent anywhere.
-        </Text>
+        <Text as="p">Paste the whole grid.</Text>
         <TextArea
           label="Daily grid"
           value={text}
@@ -265,7 +262,7 @@ export function PasteImport(props: {
           </Button>
         ) : null}
         <Text tone="graphite" variant="label">
-          Training is skipped, since it is not a team member.
+          Training rows skipped.
         </Text>
       </Stack>
     </Sheet>

@@ -38,11 +38,10 @@ function Detail({ record }: { record: ImportRecord }) {
           How it was read
         </Text>
         <Text tone="graphite" variant="label">
-          {result.people.length} team members in {byCenter.length} work centers. Read again now, the
-          same way as when it was pasted.
+          {result.people.length} team members in {byCenter.length} work centers.
         </Text>
         {result.notes.length === 0 ? (
-          <Text variant="label">Every department&apos;s count matched what the grid said.</Text>
+          <Text variant="label">All counts match.</Text>
         ) : (
           result.notes.map((n) => (
             <Text key={n} variant="label" role="note">
@@ -100,15 +99,10 @@ export function ImportHistory(props: { onClose: () => void }) {
           <Detail record={open} />
         </Stack>
       ) : records.length === 0 ? (
-        <Text tone="graphite">
-          Nothing has been imported on this device yet. The last few pastes are kept here.
-        </Text>
+        <Text tone="graphite">No imports yet.</Text>
       ) : (
         <Stack gap="2">
-          <Text tone="graphite">
-            The last pastes added on this device, newest first. Open one to see the text and how it
-            was read.
-          </Text>
+          <Text tone="graphite">Newest first.</Text>
           {records.map((r) => (
             <Button key={r.id} onClick={() => setOpen(r)}>
               {formatLong(r.date)} · {r.people} added · pasted {dayOf(r.at)}, {clock(r.at)}

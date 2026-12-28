@@ -8,7 +8,8 @@ export interface EmptyStateProps {
   icon: IconName
   title: string
   /** One sentence that says what to do next, not what is missing. */
-  message: string
+  /** A line under the title, only when the title alone does not say enough. */
+  message?: string
   action?: { label: string; onClick: () => void; icon?: IconName; ariaLabel?: string }
 }
 
@@ -32,7 +33,7 @@ export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
         <Text as="h2" variant="title3">
           {title}
         </Text>
-        <Text tone="graphite">{message}</Text>
+        {message ? <Text tone="graphite">{message}</Text> : null}
       </div>
     </section>
   )

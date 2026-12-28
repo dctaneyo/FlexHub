@@ -46,10 +46,7 @@ export function SfsSheet(props: {
       }
     >
       <Stack gap="2">
-        <Text tone="graphite">
-          Tick who is on the SFS team. Their breaks and meals can overlap the rest of the team's,
-          but not each other's.
-        </Text>
+        <Text tone="graphite">Tick today's SFS team.</Text>
         {people.map((m) => (
           <Checkbox
             key={m.id}
