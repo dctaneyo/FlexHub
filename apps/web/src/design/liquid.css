@@ -150,6 +150,21 @@
   .fx-button.fx-text-button[data-variant]:active {
     opacity: 0.6;
   }
+  /* A day in the calendar is a circle, so the chosen one is a red disc. */
+  .fx-calendar__day {
+    border-radius: var(--radius-round);
+  }
+  /* The calendar's month arrows: red chevrons on their own, as on iOS. */
+  .fx-icon-button.fx-calendar__step[data-variant],
+  .fx-icon-button.fx-calendar__step[data-variant]:active {
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    color: var(--spruce);
+  }
+  .fx-icon-button.fx-calendar__step[data-variant]:active {
+    opacity: 0.6;
+  }
   /* The same, in ink: a secondary choice such as Log break, under the buttons that matter. */
   .fx-button.fx-plain-button[data-variant],
   .fx-button.fx-plain-button[data-variant]:active {

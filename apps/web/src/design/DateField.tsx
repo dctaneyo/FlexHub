@@ -1,4 +1,16 @@
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { useLayout } from '../shell/useLayout'
 import { Button } from './Button'
 import {
   addDays,
@@ -13,7 +25,9 @@ import {
   WEEKDAY_LABELS,
 } from './date'
 import { IconButton } from './IconButton'
+import { useSlideOut } from './leave'
 import { PickerTrigger } from './PickerTrigger'
+import { placePopover } from './placePopover'
 import { Sheet } from './Sheet'
 import { Text } from './Text'
 import './calendar.css'
@@ -51,13 +65,35 @@ export function DateField({
   const choose = (iso: string) => {
     onChange(iso)
     setOpen(false)
+    // Dropped down, focus goes back to the date it came from; a sheet does this itself.
+    if (dropDown) trigger.current?.focus()
   }
 
   const today = todayIso()
-
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  // A phone gets a sheet from the bottom, in reach of a thumb. A wider screen gets a calendar
+  // that drops down from the date, as on macOS, and leaves the page as it is.
+  const dropDown = useLayout() !== 'phone'
+  const close = () => {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+  const calendar = (
+    <Calendar
+      focused={focused}
+      onFocus={setFocused}
+      selected={value}
+      today={today}
+      outside={outside}
+      onChoose={choose}
+    />
+  )
   return (
     <>
       <PickerTrigger
+        triggerRef={trigger}
+        popup="dialog"
+        expanded={dropDown ? open : undefined}
         label={label}
         valueText={value ? formatLong(value) : ''}
         placeholder="Choose a date"
@@ -69,26 +105,96 @@ export function DateField({
           setOpen(true)
         }}
       />
-      <Sheet
-        open={open}
-        title={label}
-        onClose={() => setOpen(false)}
-        footer={
-          <Button disabled={outside(today)} onClick={() => choose(today)}>
-            Today
-          </Button>
-        }
-      >
-        <Calendar
-          focused={focused}
-          onFocus={setFocused}
-          selected={value}
-          today={today}
-          outside={outside}
-          onChoose={choose}
-        />
-      </Sheet>
+      {dropDown ? (
+        open ? (
+          <CalendarPopover label={label} anchor={trigger} onClose={close}>
+            {calendar}
+            <div className="fx-calendar__foot">
+              <Button
+                variant="quiet"
+                className="fx-text-button"
+                disabled={outside(today)}
+                onClick={() => choose(today)}
+              >
+                Today
+              </Button>
+            </div>
+          </CalendarPopover>
+        ) : null
+      ) : (
+        <Sheet
+          open={open}
+          title={label}
+          onClose={() => setOpen(false)}
+          footer={
+            <Button disabled={outside(today)} onClick={() => choose(today)}>
+              Today
+            </Button>
+          }
+        >
+          {calendar}
+        </Sheet>
+      )}
     </>
+  )
+}
+
+/**
+ * The calendar dropped down under its field, centred on it and kept on the screen. A click outside
+ * or Escape closes it; nothing behind it is dimmed.
+ */
+function CalendarPopover(props: {
+  label: string
+  anchor: RefObject<HTMLButtonElement | null>
+  onClose: () => void
+  children: ReactNode
+}) {
+  const scrim = useRef<HTMLDivElement | null>(null)
+  const pop = useRef<HTMLDivElement | null>(null)
+  useSlideOut(scrim, true)
+  const [style, setStyle] = useState<CSSProperties>({ top: 0, left: 0, opacity: 0 })
+  useLayoutEffect(() => {
+    const a = props.anchor.current?.getBoundingClientRect()
+    const el = pop.current
+    if (!a || !el) return
+    const size = { width: el.offsetWidth, height: el.scrollHeight }
+    const viewport = { width: window.innerWidth, height: window.innerHeight }
+    const placed = placePopover({ anchor: a, size, viewport })
+    const centred = a.left + a.width / 2 - size.width / 2
+    const left = Math.max(8, Math.min(centred, viewport.width - 8 - size.width))
+    setStyle({ top: placed.top, left, maxHeight: placed.maxHeight, opacity: 1 })
+  }, [props.anchor])
+  useEffect(() => {
+    pop.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+  }, [])
+  return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: tap-away backdrop; keyboard users close it with Escape
+    <div
+      ref={scrim}
+      role="presentation"
+      className="fx-popover-scrim"
+      data-choices="true"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) props.onClose()
+      }}
+    >
+      <div
+        ref={pop}
+        role="dialog"
+        aria-label={props.label}
+        className="fx-calendar-pop"
+        style={style}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            props.onClose()
+          }
+        }}
+      >
+        {props.children}
+      </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -137,17 +243,19 @@ function Calendar({ focused, onFocus, selected, today, outside, onChoose }: Cale
   return (
     <div className="fx-calendar">
       <div className="fx-calendar__header">
-        <IconButton
-          icon="chevron-left"
-          label="Previous month"
-          onClick={() => onFocus(addMonths(focused, -1))}
-        />
-        <Text as="h3" variant="title3" aria-live="polite">
+        <Text as="h3" variant="lead" className="fx-calendar__title" aria-live="polite">
           {title}
         </Text>
         <IconButton
+          icon="chevron-left"
+          label="Previous month"
+          className="fx-calendar__step"
+          onClick={() => onFocus(addMonths(focused, -1))}
+        />
+        <IconButton
           icon="chevron-right"
           label="Next month"
+          className="fx-calendar__step"
           onClick={() => onFocus(addMonths(focused, 1))}
         />
       </div>
@@ -164,7 +272,7 @@ function Calendar({ focused, onFocus, selected, today, outside, onChoose }: Cale
           <tr>
             {WEEKDAY_LABELS.map((day) => (
               <th key={day} scope="col" className="fx-calendar__weekday">
-                {day.slice(0, 2)}
+                {day}
               </th>
             ))}
           </tr>

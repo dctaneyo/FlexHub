@@ -1,74 +1,93 @@
 @layer components {
+  /* A month as on iOS and macOS: the month on the left with its arrows together on the right,
+     short capital weekdays, and days in circles. The chosen day is a red circle; today is red. */
   .fx-calendar {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
   }
-
   .fx-calendar__header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: var(--space-1);
   }
-
+  .fx-calendar__title {
+    margin-right: auto;
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
+  }
   .fx-calendar__grid {
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
   }
-
   .fx-calendar__grid td {
     padding: 0;
   }
-
   .fx-calendar__weekday {
     padding: var(--space-2) 0;
     color: var(--graphite);
-    font-size: var(--text-label);
+    font-size: var(--text-caption);
     font-weight: var(--weight-label);
+    letter-spacing: 0.08em;
     text-align: center;
+    text-transform: uppercase;
   }
-
   .fx-calendar__cell,
   .fx-calendar__blank {
-    height: var(--target-min);
+    height: calc(var(--target-min) + var(--space-1));
     text-align: center;
   }
-
   .fx-calendar__day {
-    width: 100%;
-    min-width: var(--target-min);
-    min-height: var(--target-min);
-    margin: 0;
+    display: block;
+    width: min(var(--target-min), 100%);
+    aspect-ratio: 1;
+    margin: 0 auto;
     padding: 0;
-    border: var(--hairline) solid transparent;
-    border-radius: var(--radius-control);
+    border: 0;
     background: transparent;
     color: var(--ink);
-    font-family: var(--font-data);
-    font-size: var(--text-body);
-    font-weight: var(--weight-data);
+    font: inherit;
+    font-size: var(--text-lead);
     font-variant-numeric: tabular-nums;
   }
-
   .fx-calendar__day:active {
     background: var(--press);
   }
-
-  /* Today is drawn with a rule under the number, not a colored circle */
   .fx-calendar__day[data-today="true"] {
-    border-bottom: var(--stroke) solid var(--spruce);
-    border-radius: 0;
+    color: var(--spruce);
+    font-weight: var(--weight-title);
   }
-
   .fx-calendar__day[aria-pressed="true"] {
     background: var(--spruce);
     color: var(--on-spruce);
+    font-weight: var(--weight-title);
   }
-
   .fx-calendar__day:disabled {
     color: var(--graphite);
     background: transparent;
     text-decoration: line-through;
+  }
+  /* Dropped down from its date on a wider screen: a small pane with Today under the month. */
+  .fx-calendar-pop {
+    position: fixed;
+    /* Seven full-size days across, so each is still a whole tap target on a tablet. */
+    width: calc(7 * var(--target-min) + 2 * var(--space-4));
+    max-width: calc(100vw - var(--space-4));
+    padding: var(--space-4) var(--space-4) var(--space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--menu-fill);
+    box-shadow: var(--glass-shadow);
+    color: var(--ink);
+  }
+  .fx-popover-scrim[data-leaving] .fx-calendar-pop {
+    visibility: hidden;
+  }
+  .fx-calendar__foot {
+    display: flex;
+    justify-content: center;
   }
 }
