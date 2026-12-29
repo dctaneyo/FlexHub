@@ -407,12 +407,15 @@
   .fx-batches__top-spacer {
     flex: 1 1 auto;
   }
-  /* One row: the stats, then Log and the options menu at the right edge. */
+  /* One row: the stats on the left; History and the options menu against the right edge. */
   .fx-batches__top {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-1);
+  }
+  .fx-batches__top > .fx-button {
+    margin-inline-start: auto;
   }
 
   /* ---- The Floor on bigger screens ---- */
