@@ -33,6 +33,29 @@
     padding-inline-start: var(--space-6);
     color: var(--graphite);
   }
+  /* A name is tapped to give it a short name, shown after it in grey. */
+  .fx-settings__name {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .fx-settings__name:active {
+    opacity: 0.6;
+  }
+  .fx-settings__short {
+    color: var(--graphite);
+    font-size: var(--text-label);
+    font-stretch: var(--stretch-label);
+  }
   .fx-settings__add {
     display: flex;
     flex-direction: column;

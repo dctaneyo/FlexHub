@@ -1,6 +1,6 @@
 import { stableUuid } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
-import { PRINT_HIDDEN, SETTING_KEYS, WORK_CENTERS } from './model'
+import { PRINT_HIDDEN, SETTING_KEYS, SHORT_NAMES, TASKS, WORK_CENTERS } from './model'
 
 const idFor = (key: string) => stableUuid(`setting:${key}`)
 
@@ -21,6 +21,22 @@ export async function saveCenters(list: readonly string[]): Promise<void> {
   await (await engine()).update('settings', await idFor(WORK_CENTERS), {
     key: WORK_CENTERS,
     value: [...list],
+    deletedAt: null,
+  })
+}
+/** Saves the list of tasks someone can be taken off batches for. */
+export async function saveTasks(list: readonly string[]): Promise<void> {
+  await (await engine()).update('settings', await idFor(TASKS), {
+    key: TASKS,
+    value: [...list],
+    deletedAt: null,
+  })
+}
+/** Saves the short names shown on a tile's sash. */
+export async function saveShortNames(names: Readonly<Record<string, string>>): Promise<void> {
+  await (await engine()).update('settings', await idFor(SHORT_NAMES), {
+    key: SHORT_NAMES,
+    value: { ...names },
     deletedAt: null,
   })
 }

@@ -87,8 +87,12 @@ test('the floor says what is coming, sends people out and brings them back', asy
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Change shift' })).toHaveCount(
     0,
   )
+  // On a phone More is a sheet of its own on top, so this one stays short.
   await page.getByRole('dialog').getByRole('button', { name: /^More/ }).click()
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Change shift' })).toBeVisible()
+  const more = page.getByRole('dialog', { name: /^More for/ })
+  await expect(more.getByRole('button', { name: 'Change shift' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(more).toHaveCount(0)
   await page.getByRole('dialog').getByRole('button', { name: 'Send Break' }).click()
   await expect(page.getByText(`${who} break taken`)).toBeVisible()
   await expect(tile(page, who)).toContainText('On break')
@@ -129,8 +133,8 @@ test('a break that was missed can be marked taken, and someone can be sent home 
   // Marking it taken after the fact does not send them on a break.
   await due.click()
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Send Break' })).toBeVisible()
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Break done' })).toBeVisible()
-  await page.getByRole('dialog').getByRole('button', { name: 'Break done' }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Log break' })).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Log break' }).click()
   await expect(
     tile(page, who).locator('.fx-strip__mark[data-kind="break"][data-state="soon"]'),
   ).toHaveCount(0)
@@ -138,19 +142,21 @@ test('a break that was missed can be marked taken, and someone can be sent home 
   // Called out: they come off the floor, and Undo brings them back.
   await tile(page, who).click()
   await page.getByRole('dialog').getByRole('button', { name: /^More/ }).click()
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Early Out' })).toBeVisible()
-  await page.getByRole('dialog').getByRole('button', { name: 'Called out' }).click()
+  const more = page.getByRole('dialog', { name: /^More for/ })
+  await expect(more.getByRole('button', { name: 'Early out' })).toBeVisible()
+  await more.getByRole('button', { name: 'Called out' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(tile(page, who)).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(tile(page, who)).toBeVisible()
-  // Early Out: they leave the floor at once. The tile moves to those not on shift now, and says
+  // Early out: they leave the floor at once. The tile moves to those not on shift now, and says
   // the minute they were sent.
   await tile(page, who).click()
   await page.getByRole('dialog').getByRole('button', { name: /^More/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Early Out' }).click()
+  await more.getByRole('button', { name: 'Early out' }).click()
   await expect(tile(page, who)).toHaveCount(0)
   await page.getByRole('button', { name: /^Show \d+ not on shift now/ }).click()
-  await expect(tile(page, who)).toContainText(/Early Out \d+:\d\d[ap]/)
+  await expect(tile(page, who)).toContainText(/Early out \d+:\d\d[ap]/)
 })
 test('the menu shows the whole day, and a break missed an hour ago is asked about and can be marked done', async ({
   page,
@@ -193,10 +199,10 @@ test('the menu shows the whole day, and a break missed an hour ago is asked abou
   // A break that looks missed asks right away, with both answers on the first page.
   await asked.click()
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Start timer' })).toBeVisible()
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Break done' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Log break' })).toBeVisible()
   // A paid break taken and one skipped come to the same, so there is only "done".
   await expect(page.getByRole('dialog').getByRole('button', { name: /skip/i })).toHaveCount(0)
-  await page.getByRole('dialog').getByRole('button', { name: 'Break done' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Log break' }).click()
   await expect(page.getByText(`${who} break taken`)).toBeVisible()
   await expect(tile(page, who).locator('.fx-strip__mark[data-state="lapsed"]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -266,9 +272,7 @@ test('a meal pill is filled from 30 minutes out, with or without a timer running
   await expect(near.locator('.fx-tile__clock')).toHaveCount(0)
   await near.click()
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Send Meal' })).toBeVisible()
-  await expect(
-    page.getByRole('dialog').getByRole('button', { name: 'Meal already taken' }),
-  ).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Log meal' })).toBeVisible()
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Start timer' })).toBeVisible()
 })
 test('those going home within the hour sit above a line, those coming in below it, and a start is 5 minutes early', async ({
@@ -357,9 +361,7 @@ test('a meal not taken at 5.75 hours shows on the Floor, quietly and in red, and
   await hot.first().click()
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Start timer' })).toBeVisible()
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Send Meal' })).toBeVisible()
-  await expect(
-    page.getByRole('dialog').getByRole('button', { name: 'Meal already taken' }),
-  ).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Log meal' })).toBeVisible()
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Skip meal/ })).toHaveCount(0)
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Skip meal/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -381,17 +383,21 @@ test('on a phone a name opens their day in a sheet, where the shift can be chang
   const sheet = page.getByRole('dialog', { name: 'Ren' })
   await expect(sheet).toContainText('6a–2:30p')
   await expect(sheet.getByRole('group', { name: "Ren's day" })).toContainText('2:30p')
+  // Every button in the sheet, and in More on top of it, is a full-size tap target.
+  const small = (dialog: typeof sheet) =>
+    dialog
+      .getByRole('button')
+      .evaluateAll((els) =>
+        els
+          .map((el) => ({ t: el.textContent?.trim(), h: el.getBoundingClientRect().height }))
+          .filter((b) => b.h > 0 && b.h < 47.5),
+      )
+  expect(await small(sheet)).toEqual([])
   await sheet.getByRole('button', { name: /^More/ }).click()
-  // Every button in the sheet is a full-size tap target, not squeezed to its text.
-  const small = await sheet
-    .getByRole('button')
-    .evaluateAll((els) =>
-      els
-        .map((el) => ({ t: el.textContent?.trim(), h: el.getBoundingClientRect().height }))
-        .filter((b) => b.h > 0 && b.h < 47.5),
-    )
-  expect(small).toEqual([])
-  await sheet.getByRole('button', { name: 'Change shift' }).click()
+  const more = page.getByRole('dialog', { name: 'More for Ren' })
+  await expect(more.getByRole('button', { name: 'Change shift' })).toBeVisible()
+  expect(await small(more)).toEqual([])
+  await more.getByRole('button', { name: 'Change shift' }).click()
   // The first sheet gives way to the shift sheet, so there is only ever one.
   const shift = page.getByRole('dialog', { name: 'Shift for Ren' })
   await shift.getByRole('button', { name: /^Starts/ }).click()

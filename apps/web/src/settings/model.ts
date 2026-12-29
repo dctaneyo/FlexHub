@@ -1,6 +1,7 @@
 import { DEFAULT_RULES, type Rules } from '@flexhub/shared'
 import type { StoredRow } from '../sync/db'
 import { resolveCenters } from '../team/centers'
+import { DEFAULT_TASKS, MAX_SHORT_LENGTH } from '../team/support'
 
 /** Every number that can be changed, by the name it is saved under. */
 export type FieldId =
@@ -41,6 +42,10 @@ export interface AppSettings {
   centers: string[]
   /** Work centers left off the printed grid. New ones are on until they are turned off. */
   printHidden: string[]
+  /** Things a team member can be taken off batches for that are not a work center: Freight, RTS. */
+  tasks: string[]
+  /** Short names for the sash on a tile, by work center or task: "OPU" for Order Pickup. */
+  shortNames: Record<string, string>
 }
 
 const R = DEFAULT_RULES
@@ -186,6 +191,35 @@ export const KEEP_AWAKE = 'keepAwake'
 /** Saved on its own and kept when every setting is put back, since it is a list, not a rule. */
 export const WORK_CENTERS = 'workCenters'
 export const PRINT_HIDDEN = 'printHidden'
+export const TASKS = 'offTasks'
+export const SHORT_NAMES = 'shortNames'
+const MAX_TASKS = 40
+/** The saved tasks, tidied; with nothing saved, the usual ones. */
+function resolveTasks(saved: unknown): string[] {
+  if (!Array.isArray(saved)) return [...DEFAULT_TASKS]
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of saved) {
+    if (typeof item !== 'string') continue
+    const name = item.trim().replace(/\s+/g, ' ')
+    if (name === '' || name.length > 80 || seen.has(name.toLowerCase())) continue
+    seen.add(name.toLowerCase())
+    out.push(name)
+    if (out.length >= MAX_TASKS) break
+  }
+  return out
+}
+/** The saved short names, keeping only short pieces of text. */
+function resolveShortNames(saved: unknown): Record<string, string> {
+  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return {}
+  const out: Record<string, string> = {}
+  for (const [name, short] of Object.entries(saved)) {
+    if (typeof short !== 'string') continue
+    const s = short.trim()
+    if (s !== '' && s.length <= MAX_SHORT_LENGTH && name.length <= 100) out[name] = s
+  }
+  return out
+}
 /** Every name a setting can be saved under. */
 export const SETTING_KEYS: readonly string[] = [...FIELDS.map((f) => f.id), KEEP_AWAKE]
 
@@ -251,6 +285,8 @@ export function resolveSettings(saved: Readonly<Record<string, unknown>>): AppSe
           .filter((v): v is string => typeof v === 'string' && v.length <= 100)
           .slice(0, 100)
       : [],
+    tasks: resolveTasks(saved[TASKS]),
+    shortNames: resolveShortNames(saved[SHORT_NAMES]),
   }
 }
 

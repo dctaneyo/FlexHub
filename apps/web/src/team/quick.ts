@@ -55,7 +55,7 @@ export function quickActions(m: Member, nowMin: number | null): QuickAction[] {
     const start = working(m).startMin
     out.push({
       id: 'early-out',
-      label: 'Early Out',
+      label: 'Early out',
       // From this minute, exactly, so they leave the floor now and the tile can say when. Never at or
       // before the start, which would leave no shift.
       patch: { leftMin: Math.max(nowMin, start + 1) },

@@ -150,6 +150,18 @@
   .fx-button.fx-text-button[data-variant]:active {
     opacity: 0.6;
   }
+  /* The same, in ink: a secondary choice such as Log break, under the buttons that matter. */
+  .fx-button.fx-plain-button[data-variant],
+  .fx-button.fx-plain-button[data-variant]:active {
+    padding-inline: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    color: var(--ink);
+  }
+  .fx-button.fx-plain-button[data-variant]:active {
+    opacity: 0.6;
+  }
   /* By person: a break or meal is its time in words, tapped to open it. No capsule. */
   .fx-schedule__picks .fx-button[data-variant],
   .fx-schedule__picks .fx-button[data-variant]:active {

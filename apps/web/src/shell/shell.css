@@ -441,7 +441,6 @@
       width: 100%;
       min-height: var(--target-min);
       padding: 0 var(--space-3);
-      overflow: hidden;
       border-radius: var(--radius-control);
       color: var(--ink);
       font-size: var(--text-body);
@@ -450,6 +449,13 @@
     }
     .fx-tab .fx-icon {
       flex: none;
+    }
+    /* The name is what the slim sidebar hides, so only the name is cut off: the count on the
+       icon's corner stays whole. */
+    .fx-tab__label {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
     }
     .fx-tab:active {
       background: var(--press);

@@ -124,7 +124,7 @@ export function floorInfo(
   if (nowMin >= endMin) {
     // Sent out early: their end is the minute that was set, and the tile says so.
     const early = member.leftMin !== null && member.leftMin < member.endMin
-    return { ...base, line: line('ends', early ? 'Early Out' : 'Ended', endMin) }
+    return { ...base, line: line('ends', early ? 'Early out' : 'Ended', endMin) }
   }
   // A break or meal that is coming or due reads the same, "Break 8:30a": the bar and the pulse on
   // the tile say how close it is, and the time says what it was planned for.

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { endSupport, parseSupport, startSupport, stintText, supportingNow } from './support'
+import {
+  addTask,
+  endSupport,
+  parseSupport,
+  shortName,
+  startSupport,
+  stintText,
+  supportingNow,
+} from './support'
 
 const at = (h: number, m = 0) => new Date(2032, 0, 10, h, m).getTime()
 
@@ -27,5 +35,17 @@ describe('support stints', () => {
     expect(
       parseSupport([{ center: 'Grocery', from: 1, to: null }, { center: '' }, 'x', null]),
     ).toEqual([{ center: 'Grocery', from: 1, to: null }])
+  })
+})
+describe('tasks and short names', () => {
+  it('uses the short name from Settings on the sash, else the name inside its parent', () => {
+    expect(shortName('Space Management', { 'Space Management': 'Space Mgmt' })).toBe('Space Mgmt')
+    expect(shortName('Service and Engagement › Order Pickup', {})).toBe('Order Pickup')
+    expect(shortName('Freight', {})).toBe('Freight')
+  })
+  it('adds a task once, whatever the letters', () => {
+    expect(addTask(['Freight'], '  Pallet   pulls ')).toEqual({ list: ['Freight', 'Pallet pulls'] })
+    expect(addTask(['Freight'], 'freight')).toEqual({ error: 'That one is already on the list.' })
+    expect(addTask([], ' ')).toEqual({ error: 'Enter a name.' })
   })
 })

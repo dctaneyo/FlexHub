@@ -126,3 +126,21 @@ describe('work centers', () => {
     expect(SETTING_KEYS).not.toContain('workCenters')
   })
 })
+describe('tasks and short names', () => {
+  it('start with Freight, Space Management and RTS, and use a saved list once there is one', () => {
+    expect(resolveSettings({}).tasks).toEqual(['Freight', 'Space Management', 'RTS'])
+    expect(resolveSettings({ offTasks: ['RTS', ' rts ', '', 5, 'Pallets'] }).tasks).toEqual([
+      'RTS',
+      'Pallets',
+    ])
+    expect(resolveSettings({ offTasks: [] }).tasks).toEqual([])
+  })
+  it('keep only short names that fit', () => {
+    expect(
+      resolveSettings({
+        shortNames: { 'Space Management': ' Space Mgmt ', Freight: 'x'.repeat(13), RTS: 3 },
+      }).shortNames,
+    ).toEqual({ 'Space Management': 'Space Mgmt' })
+    expect(resolveSettings({ shortNames: ['OPU'] }).shortNames).toEqual({})
+  })
+})

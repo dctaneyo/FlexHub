@@ -78,7 +78,7 @@ test('someone from another work center is marked trained on their profile, and b
   await helping.locator('.fx-tile').first().click()
   await page.getByRole('dialog', { name: 'Dee' }).getByRole('button', { name: /^More/ }).click()
   await page
-    .getByRole('dialog', { name: 'Dee' })
+    .getByRole('dialog', { name: 'More for Dee' })
     .getByRole('button', { name: 'Stop helping' })
     .click()
   await expect(helping).toHaveCount(0)

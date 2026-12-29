@@ -27,7 +27,7 @@ export interface PlanData {
   sfs: string[]
   /** Names for the Workday Training box. */
   training: string[]
-  /** Who supported another work center, where and when: "Ren: Grocery 10:15a–12:00p". */
+  /** Who was off batches, for what and when: "Ren: Freight 10:15a–12:00p". */
   support: string[]
   spikes: Array<{ time: string; delta: string }>
   callOuts: string[]

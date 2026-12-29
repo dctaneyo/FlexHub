@@ -41,7 +41,7 @@ describe('quickActions', () => {
     const [, arrived, earlyOut] = quickActions(member(), 8 * 60 + 7)
     expect(arrived?.patch).toEqual({ arrivedMin: 480 })
     expect(earlyOut?.patch).toEqual({ leftMin: 8 * 60 + 7 })
-    expect(earlyOut?.label).toBe('Early Out')
+    expect(earlyOut?.label).toBe('Early out')
     expect(quickActions(member(), 8 * 60 + 9)[1]?.patch).toEqual({ arrivedMin: 495 })
   })
   it('never makes someone leave at or before the minute they started', () => {

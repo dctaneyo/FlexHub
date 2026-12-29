@@ -4,9 +4,8 @@ import { Icon } from '../design/Icon'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
-import { leafName } from '../team/centers'
 import type { Member } from '../team/roster'
-import { supportingNow } from '../team/support'
+import { shortName, supportingNow } from '../team/support'
 import type { FloorInfo } from './floor'
 import { useLimits } from './limits'
 import { ShiftStrip, type StripSpan } from './ShiftStrip'
@@ -40,6 +39,7 @@ function Tile({
   onHold,
   onSelect,
   selected,
+  shortNames,
 }: {
   member: Member
   running: RunningInfo | undefined
@@ -53,6 +53,8 @@ function Tile({
   /** On a bigger screen a tap picks the person, and the panel beside the grid does the rest. */
   onSelect?: () => void
   selected?: boolean
+  /** Short names for the sash, by task or work center. */
+  shortNames: Readonly<Record<string, string>>
   onStop: () => void
   onHold: () => void
 }) {
@@ -86,12 +88,12 @@ function Tile({
         .join(' · ')
     : (next?.sub ?? '')
   const out = !running && view?.out ? view.out : null
-  // Supporting another work center: a sash across the corner names where.
+  // Off batches for a task or another work center: a sash across the corner says what.
   const supporting = supportingNow(member.support ?? [])
   // The name says exactly what is on the tile, in the same order.
   const said = [
     member.name,
-    supporting ? `Supporting ${leafName(supporting)}` : '',
+    supporting ? `Off batches: ${supporting}` : '',
     view ? view.range : '',
     running ? formatElapsed(running.ms) : (next?.text ?? ''),
     sub,
@@ -130,7 +132,7 @@ function Tile({
     >
       {supporting ? (
         <span className="fx-tile__sash" aria-hidden="true">
-          {leafName(supporting)}
+          {shortName(supporting, shortNames)}
         </span>
       ) : null}
       <span className="fx-tile__head" aria-hidden="true">
@@ -167,7 +169,10 @@ function Tile({
     </button>
   )
 }
+const NO_SHORT_NAMES: Readonly<Record<string, string>> = {}
 export interface GridViewProps {
+  /** Short names for the sash on a tile off batches, by task or work center. */
+  shortNames?: Readonly<Record<string, string>>
   /** Going home within the hour, or past it and still timing. Shown first. */
   leaving: readonly Member[]
   /** People from other work centers who are here now, in a group under the tiles. */
@@ -219,6 +224,7 @@ export function GridView(props: GridViewProps) {
           onOpen={(anchor) => props.onOpen(m, anchor)}
           onSelect={props.select ? () => props.select?.onSelect(m) : undefined}
           selected={props.select?.selectedId === m.id}
+          shortNames={props.shortNames ?? NO_SHORT_NAMES}
           onStop={() => {
             const r = props.running.get(m.id)
             if (r) props.onStop(r)

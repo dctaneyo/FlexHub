@@ -9,8 +9,9 @@ import { Text } from '../design/Text'
 import { TextField } from '../design/TextField'
 import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
-import { addCenter, leafName, OWNED_CENTER, removeCenter, SEPARATOR } from '../team/centers'
-import { resetSettings, saveCenters, saveSetting } from './actions'
+import { addCenter, OWNED_CENTER, removeCenter } from '../team/centers'
+import { addTask } from '../team/support'
+import { resetSettings, saveCenters, saveSetting, saveShortNames, saveTasks } from './actions'
 import {
   boundsFor,
   FIELDS,
@@ -20,6 +21,7 @@ import {
   lengthText,
   resolveSettings,
 } from './model'
+import { NameList } from './NameList'
 import { useSettings } from './useSettings'
 import './settings.css'
 
@@ -47,8 +49,19 @@ export function SettingsScreen() {
   const { settings, saved } = useSettings()
   const { toast } = useToast()
   const [asking, setAsking] = useState(false)
-  const [newCenter, setNewCenter] = useState('')
-  const [centerError, setCenterError] = useState<string | undefined>(undefined)
+  /** A short name for the sash, or none to go back to the name itself, with Undo. */
+  const setShort = (name: string, short: string) => {
+    const before = settings.shortNames
+    const next = { ...before }
+    if (short) next[name] = short
+    else delete next[name]
+    void saveShortNames(next)
+    toast({
+      message: short ? `${name} shows as ${short}` : `${name} shows its own name`,
+      actionLabel: 'Undo',
+      onAction: () => void saveShortNames(before),
+    })
+  }
 
   // The value of each field now, for working out what the others may be.
   const current = Object.fromEntries(
@@ -150,67 +163,55 @@ export function SettingsScreen() {
               onChange={(on) => void saveSetting(KEEP_AWAKE, on)}
             />
           </section>
-          <section className="fx-settings__section" aria-label="Work centers">
-            <Text as="h2" variant="title3">
-              Work centers
-            </Text>
-            <Text tone="graphite" variant="label">
-              Only {OWNED_CENTER} is scheduled. Use Specialty{' > '}Tech for a sub-center.
-            </Text>
-            <ul className="fx-settings__centers">
-              {settings.centers.map((name) => (
-                <li key={name} className="fx-settings__center">
-                  <span data-sub={name.includes(SEPARATOR) ? 'true' : undefined}>
-                    {name.includes(SEPARATOR) ? leafName(name) : name}
-                  </span>
-                  {name === OWNED_CENTER ? null : (
-                    <Button
-                      variant="quiet"
-                      className="fx-text-button"
-                      aria-label={`Remove ${name}`}
-                      onClick={() => {
-                        const before = settings.centers
-                        void saveCenters(removeCenter(before, name))
-                        toast({
-                          message: `Removed ${name}. People already in it keep it.`,
-                          actionLabel: 'Undo',
-                          onAction: () => void saveCenters(before),
-                        })
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <form
-              className="fx-settings__add"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const result = addCenter(settings.centers, newCenter)
-                if ('error' in result) return setCenterError(result.error)
-                void saveCenters(result.list)
-                setNewCenter('')
-                setCenterError(undefined)
-              }}
-            >
-              <TextField
-                label="New work center"
-                value={newCenter}
-                onChange={(v) => {
-                  setNewCenter(v)
-                  setCenterError(undefined)
-                }}
-                error={centerError}
-                autoComplete="off"
-                autoCapitalize="words"
-              />
-              <Button type="submit" disabled={newCenter.trim() === ''}>
-                Add work center
-              </Button>
-            </form>
-          </section>
+          <NameList
+            title="Work centers"
+            note={`Only ${OWNED_CENTER} is scheduled. Use Specialty > Tech for a sub-center. Tap a name to give it a short name for the Floor.`}
+            names={settings.centers}
+            fixed={[OWNED_CENTER]}
+            shortNames={settings.shortNames}
+            onShortName={setShort}
+            onRemove={(name) => {
+              const before = settings.centers
+              void saveCenters(removeCenter(before, name))
+              toast({
+                message: `Removed ${name}. People already in it keep it.`,
+                actionLabel: 'Undo',
+                onAction: () => void saveCenters(before),
+              })
+            }}
+            addLabel="New work center"
+            addButton="Add work center"
+            onAdd={(typed) => {
+              const result = addCenter(settings.centers, typed)
+              if ('error' in result) return result.error
+              void saveCenters(result.list)
+              return null
+            }}
+          />
+          <NameList
+            title="Tasks"
+            note="What someone can be taken off batches for, besides a work center. Tap a name to give it a short name for the Floor."
+            names={settings.tasks}
+            shortNames={settings.shortNames}
+            onShortName={setShort}
+            onRemove={(name) => {
+              const before = settings.tasks
+              void saveTasks(before.filter((t) => t !== name))
+              toast({
+                message: `Removed ${name}`,
+                actionLabel: 'Undo',
+                onAction: () => void saveTasks(before),
+              })
+            }}
+            addLabel="New task"
+            addButton="Add task"
+            onAdd={(typed) => {
+              const result = addTask(settings.tasks, typed)
+              if ('error' in result) return result.error
+              void saveTasks(result.list)
+              return null
+            }}
+          />
         </div>
       </div>
       <div className="fx-settings__reset">

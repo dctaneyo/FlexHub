@@ -120,9 +120,9 @@ describe('floorInfo', () => {
     const early = member({ leftMin: h(9, 7) })
     expect(floorInfo(early, [], h(9, 7), at(9, 7)).line).toMatchObject({
       kind: 'ends',
-      text: 'Early Out 9:07a',
+      text: 'Early out 9:07a',
     })
-    expect(floorInfo(early, [], h(11), at(11)).line?.text).toBe('Early Out 9:07a')
+    expect(floorInfo(early, [], h(11), at(11)).line?.text).toBe('Early out 9:07a')
     // A planned early leave still ahead is just a shift end.
     const planned = member({ leftMin: h(13) })
     expect(floorInfo(planned, [ate], h(12, 30), at(12, 30)).line?.text).toBe('Ends 1:00p')

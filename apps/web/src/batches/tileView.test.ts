@@ -117,7 +117,7 @@ describe('tileView', () => {
     ])
   })
   it('replaces the lines with a note once the shift is over or cut short', () => {
-    expect(view(member({ leftMin: h(13, 15) }), both, h(13, 30)).note).toBe('Early Out 1:15p')
+    expect(view(member({ leftMin: h(13, 15) }), both, h(13, 30)).note).toBe('Early out 1:15p')
     expect(view(member(), both, h(14, 45)).note).toBe('Ended 2:30p')
   })
   it('says when they are due back from a break or meal', () => {

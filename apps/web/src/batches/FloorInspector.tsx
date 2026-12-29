@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
+import { Sheet } from '../design/Sheet'
 import { Text } from '../design/Text'
 import { formatTime } from '../design/time'
 import type { EntryRow } from '../schedule/model'
@@ -105,6 +106,8 @@ export function SelectedPanel(props: {
   onChangeEntry: (kind: 'break' | 'meal', entry: EntryRow | null) => void
   /** Without the name on top, for a sheet that already has it as its title. */
   bare?: boolean
+  /** In a sheet, More opens a sheet of its own on top instead of making this one longer. */
+  moreInSheet?: boolean
 }) {
   const { member, info, actions, view } = props
   const limits = useLimits()
@@ -146,11 +149,47 @@ export function SelectedPanel(props: {
     : []
   const moreWords = [
     props.editable ? 'Change shift' : '',
-    actions.support ? 'Support' : '',
-    actions.earlyOut ? 'Early Out' : '',
+    actions.support ? 'Off batches' : '',
+    actions.earlyOut ? 'Early out' : '',
     actions.calledOut ? 'Called out' : '',
     running ? 'Adjust the timer' : '',
   ].filter(Boolean)
+  // Everything else, as one list. Picking one in a sheet of its own closes that sheet first.
+  const items: MoreItem[] = [
+    ...(props.editable
+      ? [
+          { label: 'Change shift', onSelect: props.onChangeShift },
+          { label: 'Change work center', onSelect: props.onChangeShift },
+        ]
+      : []),
+    ...changeable.map((kind) => {
+      const entry = entryFor(kind)
+      return {
+        label: `${entry ? 'Change' : 'Add'} ${kind}`,
+        onSelect: () => props.onChangeEntry(kind, entry),
+      }
+    }),
+    ...(actions.stopHelping ? [{ label: 'Stop helping', onSelect: actions.stopHelping }] : []),
+    ...(actions.support
+      ? [
+          {
+            label: supporting ? 'Switch to something else…' : 'Off batches…',
+            onSelect: actions.support,
+          },
+        ]
+      : []),
+    ...(actions.earlyOut ? [{ label: 'Early out', onSelect: actions.earlyOut }] : []),
+    ...(actions.calledOut
+      ? [{ label: 'Called out', onSelect: actions.calledOut, danger: true }]
+      : []),
+    ...(running
+      ? [
+          { label: 'Started a minute earlier', onSelect: actions.earlier, stay: true },
+          { label: 'Started a minute later', onSelect: actions.later, stay: true },
+          { label: 'Discard this timer', onSelect: actions.discard, danger: true },
+        ]
+      : []),
+  ]
   return (
     <section aria-label={`${member.name}`} className="fx-panel__section fx-selected">
       <div className="fx-selected__head">
@@ -164,15 +203,15 @@ export function SelectedPanel(props: {
         </span>
       </div>
       {supporting && actions.endSupport ? (
-        <div className="fx-support" role="group" aria-label="Supporting">
+        <div className="fx-support" role="group" aria-label="Off batches">
           <span className="fx-eyebrow" aria-hidden="true">
-            Supporting
+            Off batches
           </span>
           <p className="fx-support__line">
             {stintText(stints[stints.length - 1] as (typeof stints)[number])}
           </p>
           <Button variant="primary" onClick={actions.endSupport}>
-            Back to Fulfillment
+            Back to batches
           </Button>
         </div>
       ) : null}
@@ -230,14 +269,25 @@ export function SelectedPanel(props: {
           </div>
           {open.length > 0 || actions.addMeal ? (
             <div className="fx-next__also">
+              {/* Saying it already happened: words only, under the buttons that send them now. */}
               {open.map((e) => (
-                <Button key={`${e.id}-a`} variant="quiet" onClick={() => actions.already(e)}>
-                  {e.kind === 'break' ? `Break${when(e)} done` : `Meal${when(e)} already taken`}
+                <Button
+                  key={`${e.id}-a`}
+                  variant="quiet"
+                  className="fx-plain-button"
+                  onClick={() => actions.already(e)}
+                >
+                  Log {e.kind}
+                  {when(e)}
                 </Button>
               ))}
               {actions.addMeal ? (
-                <Button variant="quiet" onClick={() => actions.addMeal?.(true)}>
-                  Meal already taken
+                <Button
+                  variant="quiet"
+                  className="fx-plain-button"
+                  onClick={() => actions.addMeal?.(true)}
+                >
+                  Log meal
                 </Button>
               ) : null}
             </div>
@@ -273,87 +323,68 @@ export function SelectedPanel(props: {
         </ul>
         {pastStints.length > 0 ? (
           <p className="fx-day__support">
-            Supported {pastStints.map((s) => stintText(s)).join(', ')}
+            Off batches: {pastStints.map((s) => stintText(s)).join(', ')}
           </p>
         ) : null}
       </div>
-      {moreWords.length > 0 || changeable.length > 0 || actions.stopHelping ? (
+      {items.length > 0 ? (
         <div className="fx-more">
           <button
             type="button"
             className="fx-more__toggle"
-            aria-expanded={more}
+            aria-expanded={props.moreInSheet ? undefined : more}
+            aria-haspopup={props.moreInSheet ? 'dialog' : undefined}
             onClick={() => setMore((open) => !open)}
           >
             <span className="fx-more__title">More</span>
-            {more ? null : (
+            {more && !props.moreInSheet ? null : (
               <span className="fx-more__hint" aria-hidden="true">
                 {moreWords.join(' · ')}
               </span>
             )}
-            <Icon name={more ? 'chevron-up' : 'chevron-down'} size="sm" />
+            <Icon
+              name={props.moreInSheet ? 'chevron-right' : more ? 'chevron-up' : 'chevron-down'}
+              size="sm"
+            />
           </button>
-          {more ? (
-            <div className="fx-more__list">
-              {props.editable ? (
-                <>
-                  <Button variant="secondary" onClick={props.onChangeShift}>
-                    Change shift
-                  </Button>
-                  <Button variant="secondary" onClick={props.onChangeShift}>
-                    Change work center
-                  </Button>
-                </>
-              ) : null}
-              {changeable.map((kind) => {
-                const entry = entryFor(kind)
-                return (
-                  <Button
-                    key={kind}
-                    variant="secondary"
-                    onClick={() => props.onChangeEntry(kind, entry)}
-                  >
-                    {entry ? 'Change' : 'Add'} {kind}
-                  </Button>
-                )
-              })}
-              {actions.stopHelping ? (
-                <Button variant="secondary" onClick={actions.stopHelping}>
-                  Stop helping
-                </Button>
-              ) : null}
-              {actions.support ? (
-                <Button variant="secondary" onClick={actions.support}>
-                  {supporting ? 'Support another' : 'Support a work center'}
-                </Button>
-              ) : null}
-              {actions.earlyOut ? (
-                <Button variant="secondary" onClick={actions.earlyOut}>
-                  Early Out
-                </Button>
-              ) : null}
-              {actions.calledOut ? (
-                <Button variant="secondary" onClick={actions.calledOut}>
-                  Called out
-                </Button>
-              ) : null}
-              {running ? (
-                <>
-                  <Button variant="quiet" onClick={actions.earlier}>
-                    Started a minute earlier
-                  </Button>
-                  <Button variant="quiet" onClick={actions.later}>
-                    Started a minute later
-                  </Button>
-                  <Button variant="quiet" onClick={actions.discard}>
-                    Discard this timer
-                  </Button>
-                </>
-              ) : null}
-            </div>
+          {more && !props.moreInSheet ? <MoreList items={items} /> : null}
+          {props.moreInSheet ? (
+            <Sheet open={more} title={`More for ${member.name}`} onClose={() => setMore(false)}>
+              <MoreList items={items} onPicked={() => setMore(false)} />
+            </Sheet>
           ) : null}
         </div>
       ) : null}
     </section>
+  )
+}
+interface MoreItem {
+  label: string
+  onSelect: () => void
+  /** Red: it takes them off the day or throws something away. */
+  danger?: boolean
+  /** Small changes that may be made again at once, so the list stays open. */
+  stay?: boolean
+}
+/** The rest of what can be done for someone, as one grouped list: a row each, words only. */
+function MoreList(props: { items: readonly MoreItem[]; onPicked?: () => void }) {
+  return (
+    <ul className="fx-actlist">
+      {props.items.map((item) => (
+        <li key={item.label}>
+          <button
+            type="button"
+            className="fx-actlist__row"
+            data-tone={item.danger ? 'danger' : undefined}
+            onClick={() => {
+              if (!item.stay) props.onPicked?.()
+              item.onSelect()
+            }}
+          >
+            {item.label}
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }

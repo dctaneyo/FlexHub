@@ -577,7 +577,7 @@
   .fx-next__also {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--space-2);
+    gap: 0 var(--space-6);
   }
   /* Supporting another work center: where and since when, with the way back. */
   .fx-support {
@@ -668,14 +668,51 @@
   .fx-more__toggle .fx-icon {
     margin-inline-start: auto;
   }
-  .fx-more__list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    gap: var(--space-2);
-    padding-bottom: var(--space-2);
+  /* The rest of what can be done, as one grouped list: full-width rows of words, a hairline
+     between them, and no capsule on any of them. Red for what takes someone off the day. */
+  .fx-actlist {
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    overflow: hidden;
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--glass-fill-strong);
+    list-style: none;
   }
-  .fx-more__list .fx-button {
-    min-height: var(--panel-target, var(--target-min));
+  .fx-actlist li + li {
+    border-top: var(--hairline) solid var(--rule);
+  }
+  .fx-actlist__row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 3rem;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-body);
+    text-align: left;
+    cursor: pointer;
+  }
+  .fx-actlist__row:active {
+    background: var(--press);
+  }
+  .fx-actlist__row[data-tone="danger"] {
+    color: var(--over);
+  }
+  .fx-sheet__body .fx-actlist {
+    margin: 0;
+  }
+  /* Off batches: something not on the lists, typed, with its button beside it. */
+  .fx-offbatches__other {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-3);
+  }
+  .fx-offbatches__other > :first-child {
+    flex: 1;
   }
   /* Shift, break and meal, one to a line, each with the button that changes it. */
   .fx-rows {

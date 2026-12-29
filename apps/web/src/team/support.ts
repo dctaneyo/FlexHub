@@ -2,8 +2,9 @@ import { formatTime } from '../design/time'
 import { leafName } from './centers'
 
 /**
- * A stretch of time a Fulfillment team member spent supporting another work center. Times are
- * milliseconds since 1970; no end means they are there now.
+ * A stretch of time a Fulfillment team member spent off batches: on a task such as Freight or RTS,
+ * or helping another work center. Times are milliseconds since 1970; no end means they are there
+ * now. What they were doing is kept in `center`, the name it was first stored under.
  */
 export interface SupportStint {
   center: string
@@ -50,7 +51,26 @@ const clock = (ms: number) => {
   return formatTime(d.getHours() * 60 + d.getMinutes())
 }
 
-/** "Grocery 10:15a–12:00p", or "Grocery since 10:15a" while they are still there. */
+/** The tasks offered until the list is changed in Settings. */
+export const DEFAULT_TASKS: readonly string[] = ['Freight', 'Space Management', 'RTS']
+export const MAX_SHORT_LENGTH = 12
+/** What fits on a tile's sash: the short name set in Settings, else the name inside its parent. */
+export const shortName = (name: string, shortNames: Readonly<Record<string, string>>): string =>
+  shortNames[name] || leafName(name)
+/** Adds a task to the list, or says why not. The same name in other letters is the same task. */
+export function addTask(
+  list: readonly string[],
+  input: string,
+): { list: string[] } | { error: string } {
+  const name = input.trim().replace(/\s+/g, ' ')
+  if (name === '') return { error: 'Enter a name.' }
+  if (name.length > 80) return { error: 'That name is too long.' }
+  if (list.some((t) => t.toLowerCase() === name.toLowerCase()))
+    return { error: 'That one is already on the list.' }
+  if (list.length >= 40) return { error: 'The list is full.' }
+  return { list: [...list, name] }
+}
+/** "Freight 10:15a–12:00p", or "Freight since 10:15a" while they are still on it. */
 export function stintText(s: SupportStint): string {
   const name = leafName(s.center)
   return s.to === null

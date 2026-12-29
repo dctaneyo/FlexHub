@@ -4,7 +4,6 @@ import { ChoicePill } from '../design/ChoicePill'
 import { todayIso } from '../design/date'
 import { buzz } from '../design/haptics'
 import { Menu } from '../design/Menu'
-import { OptionList } from '../design/OptionList'
 import { Sheet } from '../design/Sheet'
 import { Text } from '../design/Text'
 import { useToast } from '../design/Toast'
@@ -19,6 +18,7 @@ import {
 } from '../schedule/actions'
 import { useCarriedCrew } from '../schedule/carried'
 import { entriesFor, needs as needsOf, plannedAt, spikesFor } from '../schedule/model'
+import { saveTasks } from '../settings/actions'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
 import { Loading } from '../shell/Loading'
@@ -26,7 +26,7 @@ import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import { quickUpdate, saveMember, setHelping, setSupport } from '../team/actions'
-import { type Center, isOwned, leafName, OWNED_CENTER, toStored } from '../team/centers'
+import { type Center, isOwned, toStored } from '../team/centers'
 import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
 import { type Member, working } from '../team/roster'
 import { endSupport, startSupport, supportingNow } from '../team/support'
@@ -54,6 +54,7 @@ import { useFadingHint } from './hint'
 import { LimitsProvider } from './limits'
 import { buildLog } from './log'
 import { type NeedItem, needsYou } from './needs'
+import { OffBatchesSheet } from './OffBatchesSheet'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
 import { spanOf } from './ShiftStrip'
@@ -291,19 +292,19 @@ export function FloorScreen() {
     ours.filter((m) => infoById.get(m.id)?.away?.kind === kind).length
   const onBreakNow = outOf('break')
   const onMealNow = outOf('meal')
-  // Someone supporting another work center is not on our floor until they are back.
+  // Someone off batches is not on our floor until they are back.
   const onFloorNow = ours.filter(
     (m) =>
       (runningById.has(m.id) || (minutesNow !== null && onDuty(working(m), minutesNow))) &&
       !infoById.get(m.id)?.away &&
       !supportingNow(m.support ?? []),
   ).length
-  /** Off to support a work center from now, with Undo. Supporting somewhere else first ends there. */
-  const goSupport = (m: Member, center: string) => {
+  /** Off batches from now for a task or a work center, with Undo. Anything they were on ends. */
+  const goSupport = (m: Member, what: string) => {
     const before = m.support ?? []
-    void setSupport(m.id, startSupport(before, center, Date.now()))
+    void setSupport(m.id, startSupport(before, what, Date.now()))
     toast({
-      message: `${m.name} is supporting ${leafName(center)}`,
+      message: `${m.name} is off batches: ${what}`,
       actionLabel: 'Undo',
       onAction: () => void setSupport(m.id, before),
     })
@@ -312,7 +313,7 @@ export function FloorScreen() {
     const before = m.support ?? []
     void setSupport(m.id, endSupport(before, Date.now()))
     toast({
-      message: `${m.name} is back to Fulfillment`,
+      message: `${m.name} is back on batches`,
       actionLabel: 'Undo',
       onAction: () => void setSupport(m.id, before),
     })
@@ -460,7 +461,7 @@ export function FloorScreen() {
               })
             }
           : null,
-      // Only Fulfillment's own go to support, only today, and not in the middle of a batch.
+      // Only Fulfillment's own are taken off batches, only today, and not in the middle of one.
       support: isToday && isOwned(m.workCenter) && !r ? () => setSupportFor(m) : null,
       endSupport: isToday && supportingNow(m.support ?? []) ? () => backFromSupport(m) : null,
     }
@@ -522,6 +523,7 @@ export function FloorScreen() {
           edits.changeEntry(m, kind, entry)
         }}
         bare={opts.sheet}
+        moreInSheet={opts.sheet}
       />
     )
   }
@@ -568,7 +570,7 @@ export function FloorScreen() {
                   <span className="fx-batches__top-spacer" />
                 )}
                 <Button variant="quiet" onClick={() => setLogOpen(true)}>
-                  Log
+                  History
                 </Button>
                 <Menu
                   label="Floor options"
@@ -585,6 +587,7 @@ export function FloorScreen() {
               <GridView
                 leaving={leaving}
                 helping={helping}
+                shortNames={settings.shortNames}
                 onFloor={onFloor}
                 arriving={arriving}
                 others={others}
@@ -688,26 +691,22 @@ export function FloorScreen() {
           {sheetMember ? panelFor(sheetMember, { sheet: true }) : null}
         </Sheet>
         {edits.sheets}
-        <Sheet
-          open={supportFor !== null}
-          title={supportFor ? `${supportFor.name} supports` : 'Support'}
-          onClose={() => setSupportFor(null)}
-        >
-          {supportFor ? (
-            <OptionList
-              label="Work center to support"
-              options={settings.centers
-                .filter((c) => c !== OWNED_CENTER && c !== supportingNow(supportFor.support ?? []))
-                .map((c) => ({ value: c, label: c }))}
-              value={null}
-              onSelect={(center) => {
-                const m = supportFor
-                setSupportFor(null)
-                goSupport(m, center)
-              }}
-            />
-          ) : null}
-        </Sheet>
+        {supportFor ? (
+          <OffBatchesSheet
+            name={supportFor.name}
+            tasks={settings.tasks}
+            centers={settings.centers}
+            current={supportingNow(supportFor.support ?? [])}
+            onClose={() => setSupportFor(null)}
+            onPick={(what, typed) => {
+              const m = supportFor
+              setSupportFor(null)
+              // Something new is kept on the task list, so it is one tap next time.
+              if (typed) void saveTasks([...settings.tasks, what])
+              goSupport(m, what)
+            }}
+          />
+        ) : null}
         {bringing ? (
           <HelperSheet
             people={dayMembers.filter(
@@ -726,7 +725,7 @@ export function FloorScreen() {
             }}
           />
         ) : null}
-        <Sheet open={logOpen} title="Log" onClose={() => setLogOpen(false)}>
+        <Sheet open={logOpen} title="History" onClose={() => setLogOpen(false)}>
           <BatchLog
             log={log}
             onSetMinutes={(entry, minutes) =>

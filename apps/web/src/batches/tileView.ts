@@ -55,7 +55,7 @@ export interface TileView {
   next: TileNext
   /** Break then meal. A pill is always there; one that is not needed has dashes for its time. */
   slots: Slot[]
-  /** Instead of the lines, once the shift is over or cut short: "Early Out 1:15p". */
+  /** Instead of the lines, once the shift is over or cut short: "Early out 1:15p". */
   note: string | null
   /** On a break or meal now, and when they are due back. */
   out: { kind: 'break' | 'meal'; time: string } | null
@@ -112,7 +112,7 @@ export function tileView(
   const away: TileNext | null = out
     ? { text: `Back ${out.time}`, sub: out.kind === 'break' ? 'On break' : 'On meal', tone: 'out' }
     : null
-  const ended = info.line?.kind === 'ends' && /^(Early Out|Ended)/.test(info.line.label)
+  const ended = info.line?.kind === 'ends' && /^(Early out|Ended)/.test(info.line.label)
   if (ended) {
     const note = info.line?.text ?? null
     return { ...base, slots: [], note, next: away ?? { text: note ?? '', sub: '', tone: null } }
