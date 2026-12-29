@@ -238,16 +238,21 @@
     flex-direction: column;
     gap: 2px;
   }
+  /* Set like the rest of the Floor: the number wide and heavy as a tile's clock, the word under
+     it narrow and light as a tile's shift. */
   .fx-stat__n {
-    font-family: var(--font-data);
     font-size: var(--text-title-2);
-    font-weight: var(--weight-data);
-    line-height: var(--leading-numeral);
+    font-weight: var(--weight-title);
+    font-stretch: var(--stretch-display);
     font-variant-numeric: tabular-nums;
+    letter-spacing: var(--tracking-numeral);
+    line-height: var(--leading-numeral);
   }
   .fx-stat__l {
-    color: var(--graphite);
+    color: var(--on-tile-dim);
     font-size: var(--text-caption);
+    font-weight: var(--weight-light);
+    font-stretch: var(--stretch-label);
   }
   /* Nothing flashes or pulses on the Floor. The only colors that change a whole tile are the timer's. */
   /* Solid blocks: green while timing, amber from 25 minutes or when a break is due, red past 30. */
