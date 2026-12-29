@@ -117,15 +117,33 @@ test('on a tablet held upright, a bar says what needs you and a sheet holds the 
   const list = page.getByRole('dialog', { name: 'Needs you' })
   await expect(list.getByRole('button', { name: /^Send Break for / }).first()).toBeVisible()
   await list.getByRole('button', { name: 'Close' }).click()
-  // Picking a person raises a sheet with big buttons, and no menu.
+  // Picking a person raises the same sheet as on a phone, with big buttons.
   await tile(page, 'Ren').tap()
-  await expect(tile(page, 'Ren')).toHaveAttribute('aria-pressed', 'true')
-  const sheet = page.locator('.fx-floor__sheet')
+  const sheet = page.getByRole('dialog', { name: 'Ren' })
   await expect(sheet).toBeVisible()
   await expect(sheet.getByRole('button', { name: 'Start timer' })).toBeVisible()
   const box = await sheet.getByRole('button', { name: 'Start timer' }).boundingBox()
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(56)
+  // Doing something closes it.
   await sheet.getByRole('button', { name: 'Start timer' }).tap()
+  await expect(sheet).toHaveCount(0)
+  await expect(tile(page, 'Ren').locator('.fx-tile__clock')).toBeVisible()
+  // Tapping the page beside it closes it too.
+  await tile(page, 'Sam').tap()
+  await expect(page.getByRole('dialog', { name: 'Sam' })).toBeVisible()
+  await page.mouse.click(20, 400)
+  await expect(page.getByRole('dialog', { name: 'Sam' })).toHaveCount(0)
+})
+test('held sideways on a phone, the picked person is in a sheet that closes after Start timer', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'tablet-light', 'tablet only')
+  await page.setViewportSize({ width: 852, height: 393 })
+  await setup(page, '2031-12-10', ['9874', '9875', '9876'])
+  await tile(page, 'Ren').tap()
+  const sheet = page.getByRole('dialog', { name: 'Ren' })
+  await sheet.getByRole('button', { name: 'Start timer' }).tap()
+  await expect(sheet).toHaveCount(0)
   await expect(tile(page, 'Ren').locator('.fx-tile__clock')).toBeVisible()
 })
 test('on a wide screen a shift is changed from the panel, moves only that person, and can be undone', async ({

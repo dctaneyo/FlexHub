@@ -422,6 +422,12 @@
       --panel-w: 21rem;
     }
   }
+  /* A picked person's sheet on a tablet sits outside the Floor, so it is told the size here. */
+  @media (pointer: coarse) and (min-width: 48rem) {
+    .fx-sheet__body .fx-selected {
+      --panel-target: 3.5rem;
+    }
+  }
   .fx-floor__main {
     display: flex;
     flex-direction: column;
@@ -830,31 +836,6 @@
   .fx-ptabs__tab[aria-selected="true"] {
     border-bottom-color: var(--ink);
     color: var(--ink);
-  }
-  @media (min-width: 48rem) and (max-width: 63.99rem) {
-    .fx-floor__sheet {
-      position: sticky;
-      bottom: calc(var(--space-8) * -1);
-      z-index: 5;
-      margin: var(--space-4) calc(var(--space-4) * -1) calc(var(--space-8) * -1);
-      padding: var(--space-4) var(--space-6) var(--space-6);
-      border-top: var(--hairline) solid var(--rule);
-      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-      background: var(--sheet);
-    }
-    .fx-selected[data-compact="true"] {
-      display: grid;
-      grid-template-columns: minmax(11rem, 1fr) minmax(0, 1.4fr);
-      align-items: start;
-      gap: var(--space-4) var(--space-6);
-    }
-    .fx-selected[data-compact="true"] .fx-next {
-      grid-column: 2;
-      grid-row: 1 / span 2;
-    }
-    .fx-selected[data-compact="true"] .fx-more {
-      grid-column: 1 / -1;
-    }
   }
   /* A wide screen: the grid and one panel, each scrolling on its own, the panel flush to the edge. */
   @media (min-width: 64rem) {

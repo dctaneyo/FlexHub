@@ -398,10 +398,11 @@ export function FloorScreen() {
     if (!action) return null
     return carriedIds.has(m.id) ? () => void runCarried(m, action) : () => void runQuick(m, action)
   }
-  // On a bigger screen a tap picks a person and the panel does the rest; a phone gets a sheet.
+  // On a wide screen a tap picks a person and the panel beside the grid does the rest. Anything
+  // narrower, a phone or a tablet either way up, gets a sheet that closes once something is done.
   const selected = crew.find((m) => m.id === selectedId) ?? null
   const select =
-    layout === 'phone'
+    layout !== 'wide'
       ? undefined
       : {
           selectedId: selected?.id ?? null,
@@ -496,7 +497,7 @@ export function FloorScreen() {
     minutesNow: isToday ? minutesIntoDay(date, now) : null,
   })
   /** Their day and what can be done for them: the same in a panel, under the grid, and in a sheet. */
-  const panelFor = (m: Member, opts: { compact?: boolean; sheet?: boolean }) => {
+  const panelFor = (m: Member, opts: { sheet?: boolean }) => {
     const info = infoById.get(m.id)
     const view = views.get(m.id)
     if (!info || !view) return null
@@ -520,12 +521,11 @@ export function FloorScreen() {
           setSheetId(null)
           edits.changeEntry(m, kind, entry)
         }}
-        compact={opts.compact}
         bare={opts.sheet}
       />
     )
   }
-  const selectedPanel = selected ? panelFor(selected, { compact: layout === 'tablet' }) : null
+  const selectedPanel = selected ? panelFor(selected, {}) : null
   const sheetMember = crew.find((m) => m.id === sheetId) ?? null
   return (
     <LimitsProvider value={limits}>
@@ -612,9 +612,6 @@ export function FloorScreen() {
                 }}
                 onDiscard={discard}
               />
-              {layout === 'tablet' && selectedPanel ? (
-                <div className="fx-floor__sheet">{selectedPanel}</div>
-              ) : null}
             </div>
             {layout === 'wide' ? (
               <aside className="fx-floor__panel" aria-label="Floor details">
@@ -678,13 +675,13 @@ export function FloorScreen() {
               act(item)
             }}
             onSelect={(m) => {
-              setSelectedId(m.id)
               setNeedsOpen(false)
+              setSheetId(m.id)
             }}
           />
         </Sheet>
         <Sheet
-          open={sheetMember !== null && layout === 'phone'}
+          open={sheetMember !== null && layout !== 'wide'}
           title={sheetMember?.name ?? ''}
           onClose={() => setSheetId(null)}
         >

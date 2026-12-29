@@ -103,7 +103,6 @@ export function SelectedPanel(props: {
   editable: boolean
   onChangeShift: () => void
   onChangeEntry: (kind: 'break' | 'meal', entry: EntryRow | null) => void
-  compact?: boolean
   /** Without the name on top, for a sheet that already has it as its title. */
   bare?: boolean
 }) {
@@ -153,11 +152,7 @@ export function SelectedPanel(props: {
     running ? 'Adjust the timer' : '',
   ].filter(Boolean)
   return (
-    <section
-      aria-label={`${member.name}`}
-      className="fx-panel__section fx-selected"
-      data-compact={props.compact ? 'true' : undefined}
-    >
+    <section aria-label={`${member.name}`} className="fx-panel__section fx-selected">
       <div className="fx-selected__head">
         {props.bare ? null : (
           <Text as="h2" variant="title2" className="fx-selected__name">
