@@ -530,19 +530,15 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }
-  /* What comes next, on a brighter pane, with the button that does it. */
+  /* What comes next, with the button that does it: a section of the sheet or panel like Today
+     and More, set off by a hairline instead of a pane of its own. Late or due shows in the red
+     headline and the red button. */
   .fx-next {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-4);
-    border: var(--hairline) solid var(--glass-edge);
-    border-radius: var(--radius-pane);
-    background: var(--glass-fill-strong);
-    box-shadow: var(--glass-lift);
-  }
-  .fx-next[data-tone="risk"] {
-    border-color: var(--over);
+    padding-bottom: var(--space-4);
+    border-bottom: var(--hairline) solid var(--rule);
   }
   .fx-next__line {
     display: flex;
@@ -579,16 +575,13 @@
     flex-wrap: wrap;
     gap: 0 var(--space-6);
   }
-  /* Supporting another work center: where and since when, with the way back. */
+  /* Off batches: for what and since when, with the way back. */
   .fx-support {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-4);
-    border: var(--hairline) solid var(--sash);
-    border-radius: var(--radius-pane);
-    background: var(--glass-fill-strong);
-    box-shadow: var(--glass-lift);
+    padding-bottom: var(--space-4);
+    border-bottom: var(--hairline) solid var(--rule);
   }
   .fx-support__line {
     margin: 0;

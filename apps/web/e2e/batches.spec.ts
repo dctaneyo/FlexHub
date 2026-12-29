@@ -391,7 +391,7 @@ test('the batch log shows every batch per person with its length and times, and 
   await tileOf(page, 'Ren').click()
   await page.getByRole('button', { name: 'History' }).click()
   const log = page.getByRole('dialog', { name: 'History' })
-  await expect(log.getByRole('heading', { name: 'Batch log' })).toBeVisible()
+  await expect(log.getByRole('region', { name: 'Batch history' })).toBeVisible()
   await expect(log.getByText(/2 batches finished, average 29:\d\d, 1 over 30/)).toBeVisible()
   const block = (text: RegExp) => log.locator('.fx-log__block').filter({ hasText: text })
   const first = block(/^27:/)

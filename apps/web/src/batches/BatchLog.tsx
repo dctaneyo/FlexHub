@@ -27,10 +27,8 @@ export function BatchLog({ log, onSetMinutes, onDelete }: BatchLogProps) {
   const [minutes, setMinutes] = useState(0)
   if (log.rows.length === 0) return null
   return (
-    <section className="fx-batches__section fx-log" aria-labelledby="log-h">
-      <Text as="h2" variant="title3" id="log-h">
-        Batch log
-      </Text>
+    // The sheet it sits in is titled History, so it needs no heading of its own.
+    <section className="fx-batches__section fx-log" aria-label="Batch history">
       <Text tone="graphite" data>
         {log.finished === 0
           ? 'None finished yet'

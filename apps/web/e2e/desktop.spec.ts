@@ -123,7 +123,7 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   await page.getByRole('button', { name: 'Stop timer' }).click()
   await expect(page.locator('.fx-tile__clock')).toHaveCount(0)
   await page.getByRole('button', { name: 'History', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Batch log' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Batch history' })).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
