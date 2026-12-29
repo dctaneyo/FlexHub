@@ -108,4 +108,30 @@ test('a team member is taken off batches for a task, a typed task or a work cent
   await expect(
     page.getByText(`Off batches: Ren: Freight 9:00a–10:45a; Sam: ${task} since`, { exact: false }),
   ).toBeVisible()
+  // History is the one place for all of it: each stretch can have its times changed, or go.
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  await page.getByRole('button', { name: 'History', exact: true }).click()
+  const history = page.getByRole('dialog', { name: 'History' })
+  const off = history.getByRole('region', { name: 'Off batches' })
+  await expect(off.getByRole('button', { name: /^Ren Freight 9:00a–10:45a/ })).toBeVisible()
+  await off.getByRole('button', { name: /^Ren Freight/ }).click()
+  const stint = page.getByRole('dialog', { name: 'Ren, Freight' })
+  await stint.getByRole('button', { name: /^Ended/ }).click()
+  await page.getByRole('slider', { name: 'Ended' }).focus()
+  await page.keyboard.press('PageDown')
+  await page.getByRole('button', { name: 'Set time' }).click()
+  await stint.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText("Changed Ren's times")).toBeVisible()
+  await expect(off.getByRole('button', { name: /^Ren Freight 9:00a–9:45a/ })).toBeVisible()
+  // Deleting the one still going puts them back on batches.
+  await off.getByRole('button', { name: new RegExp(`^Sam ${task} since`) }).click()
+  await page
+    .getByRole('dialog', { name: `Sam, ${task}` })
+    .getByRole('button', { name: 'Delete' })
+    .click()
+  await expect(page.getByText(`Deleted Sam's ${task}`)).toBeVisible()
+  await expect(off.getByRole('button', { name: /^Sam/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(tile('Sam').locator('.fx-tile__sash')).toHaveCount(0)
+  await expect(onFloor).toContainText('2')
 })

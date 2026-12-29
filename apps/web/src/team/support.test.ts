@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   addTask,
+  editStint,
   endSupport,
+  midnightOf,
   parseSupport,
+  removeStint,
   shortName,
   startSupport,
   stintText,
+  stintTimesProblem,
   supportingNow,
 } from './support'
 
@@ -47,5 +51,32 @@ describe('tasks and short names', () => {
     expect(addTask(['Freight'], '  Pallet   pulls ')).toEqual({ list: ['Freight', 'Pallet pulls'] })
     expect(addTask(['Freight'], 'freight')).toEqual({ error: 'That one is already on the list.' })
     expect(addTask([], ' ')).toEqual({ error: 'Enter a name.' })
+  })
+})
+describe('changing and deleting stints', () => {
+  const list = endSupport(startSupport([], 'Freight', at(9)), at(10))
+  const two = startSupport(list, 'RTS', at(11))
+  const now = at(12)
+  it('changes one stint and leaves the rest', () => {
+    const next = editStint(two, 0, { from: at(9, 15), to: at(10, 30) })
+    expect(next.map((s) => [s.center, s.from, s.to])).toEqual([
+      ['Freight', at(9, 15), at(10, 30)],
+      ['RTS', at(11), null],
+    ])
+  })
+  it('refuses times that make no sense', () => {
+    expect(stintTimesProblem(two, 0, { from: at(10), to: at(9) }, now)).toMatch(/end after/)
+    expect(stintTimesProblem(two, 0, { from: at(9), to: null }, now)).toMatch(/latest/)
+    expect(stintTimesProblem(two, 0, { from: at(9), to: at(11, 30) }, now)).toMatch(/after it/)
+    expect(stintTimesProblem(two, 1, { from: at(9, 30), to: null }, now)).toMatch(/before it/)
+    expect(stintTimesProblem(two, 1, { from: at(11), to: at(13) }, now)).toMatch(/later than now/)
+    expect(stintTimesProblem(two, 1, { from: at(11), to: at(11, 45) }, now)).toBeNull()
+  })
+  it('deletes one, and deleting the open one puts them back on batches', () => {
+    expect(supportingNow(removeStint(two, 1))).toBeNull()
+    expect(removeStint(two, 0).map((s) => s.center)).toEqual(['RTS'])
+  })
+  it('counts times from the midnight before', () => {
+    expect(midnightOf(at(9, 15))).toBe(at(0))
   })
 })

@@ -703,6 +703,28 @@
   .fx-sheet__body .fx-actlist {
     margin: 0;
   }
+  /* History's Off batches: who, for what, and when, each row opening to change or delete it. */
+  .fx-offlog {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  .fx-offlog__row {
+    display: grid;
+    grid-template-columns: minmax(4rem, auto) minmax(0, 1fr) auto;
+    gap: var(--space-3);
+  }
+  .fx-offlog__row > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fx-offlog__when {
+    color: var(--graphite);
+    font-size: var(--text-label);
+    font-variant-numeric: tabular-nums;
+  }
   /* Off batches: something not on the lists, typed, with its button beside it. */
   .fx-offbatches__other {
     display: flex;

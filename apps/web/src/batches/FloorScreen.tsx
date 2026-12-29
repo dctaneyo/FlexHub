@@ -29,7 +29,7 @@ import { quickUpdate, saveMember, setHelping, setSupport } from '../team/actions
 import { type Center, isOwned, toStored } from '../team/centers'
 import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
 import { type Member, working } from '../team/roster'
-import { endSupport, startSupport, supportingNow } from '../team/support'
+import { endSupport, removeStint, startSupport, supportingNow } from '../team/support'
 import { useDayRoster } from '../team/useDayRoster'
 import { useQuickRun } from '../team/useQuickRun'
 import { useShiftEdits } from '../team/useShiftEdits'
@@ -54,6 +54,7 @@ import { useFadingHint } from './hint'
 import { LimitsProvider } from './limits'
 import { buildLog } from './log'
 import { type NeedItem, needsYou } from './needs'
+import { OffBatchesLog } from './OffBatchesLog'
 import { OffBatchesSheet } from './OffBatchesSheet'
 import { QuickAddSheet } from './QuickAddSheet'
 import { QUICK_SHIFT_MIN, sameName } from './quickAdd'
@@ -740,6 +741,30 @@ export function FloorScreen() {
               })
             }}
           />
+          <OffBatchesLog
+            members={crew}
+            onChange={(m, next, message) => {
+              const before = m.support ?? []
+              void setSupport(m.id, next)
+              toast({
+                message,
+                actionLabel: 'Undo',
+                onAction: () => void setSupport(m.id, before),
+              })
+            }}
+            onDelete={(m, index) => {
+              const before = m.support ?? []
+              void setSupport(m.id, removeStint(before, index))
+              toast({
+                message: `Deleted ${m.name}'s ${before[index]?.center ?? 'time off batches'}`,
+                actionLabel: 'Undo',
+                onAction: () => void setSupport(m.id, before),
+              })
+            }}
+          />
+          {log.rows.length === 0 && !crew.some((m) => (m.support ?? []).length > 0) ? (
+            <Text tone="graphite">Nothing logged yet.</Text>
+          ) : null}
         </Sheet>
         {adding ? (
           <QuickAddSheet

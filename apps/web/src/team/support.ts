@@ -57,6 +57,41 @@ export const MAX_SHORT_LENGTH = 12
 /** What fits on a tile's sash: the short name set in Settings, else the name inside its parent. */
 export const shortName = (name: string, shortNames: Readonly<Record<string, string>>): string =>
   shortNames[name] || leafName(name)
+/** The list with one stint's times changed. A stint may only be left open if it is the last. */
+export function editStint(
+  stints: readonly SupportStint[],
+  index: number,
+  times: { from: number; to: number | null },
+): SupportStint[] {
+  return stints.map((s, i) => (i === index ? { ...s, from: times.from, to: times.to } : s))
+}
+/** The list without one stint. Removing the open one puts them back on batches. */
+export const removeStint = (stints: readonly SupportStint[], index: number): SupportStint[] =>
+  stints.filter((_, i) => i !== index)
+/** Why these times cannot be saved for that stint, or null when they can. */
+export function stintTimesProblem(
+  stints: readonly SupportStint[],
+  index: number,
+  times: { from: number; to: number | null },
+  now: number,
+): string | null {
+  if (times.to === null && index !== stints.length - 1)
+    return 'Only the latest one can still be going.'
+  if (times.to !== null && times.to <= times.from) return 'It has to end after it starts.'
+  if (times.from > now) return 'It cannot start later than now.'
+  if (times.to !== null && times.to > now) return 'It cannot end later than now.'
+  const before = stints[index - 1]
+  if (before && before.to !== null && times.from < before.to)
+    return 'It overlaps the one before it.'
+  const after = stints[index + 1]
+  if (after && times.to !== null && times.to > after.from) return 'It overlaps the one after it.'
+  return null
+}
+/** Midnight before a moment, on the device's clock: what a stint's times are counted from. */
+export function midnightOf(ms: number): number {
+  const d = new Date(ms)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+}
 /** Adds a task to the list, or says why not. The same name in other letters is the same task. */
 export function addTask(
   list: readonly string[],
