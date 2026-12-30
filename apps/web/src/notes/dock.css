@@ -29,79 +29,53 @@
   .fx-notebar__done {
     margin-inline-start: auto;
   }
-  /* On a phone or tablet: a bar above the tab bar, and once open, a sheet on the keyboard. */
+  /* A sheet on the keyboard, over the tab bar. */
   .fx-notedock {
     position: fixed;
-    right: calc(var(--space-3) + env(safe-area-inset-right));
-    bottom: calc(var(--tabbar-h) + var(--space-6) + env(safe-area-inset-bottom));
-    left: calc(var(--space-3) + env(safe-area-inset-left));
-    z-index: 70;
-  }
-  .fx-notedock[data-open] {
     right: 0;
     bottom: var(--kb, 0px);
     left: 0;
+    z-index: 70;
     padding: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
     border-top: var(--hairline) solid var(--rule);
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     background: var(--sheet);
     box-shadow: var(--glass-shadow);
   }
-  .fx-notedock[data-open][data-keyboard="true"] {
-    padding-bottom: var(--space-2);
+  .fx-notedock[data-keyboard="true"] {
+    padding-bottom: var(--space-1);
   }
-  .fx-notedock__open.fx-button {
-    justify-content: space-between;
-    width: 100%;
-    min-height: var(--target-primary);
-    padding-inline: var(--space-4);
+  /* iOS floats its own bar of arrows between the page and the keyboard, and it cannot be taken
+     away. The sheet carries on down behind it, so the two read as one. */
+  .fx-notedock[data-keyboard="true"]::after {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 100vh;
+    background: var(--sheet);
+    content: "";
   }
-  .fx-notedock__words {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* The meal card floats in the same place: the bar sits above it. */
-  :root:has(.fx-mealwatch) .fx-notedock:not([data-open]) {
-    bottom: calc(var(--tabbar-h) + var(--live-h) + var(--space-8) + env(safe-area-inset-bottom));
-  }
-  /* Room for it, so the last note can be scrolled clear, and messages rise above it. */
-  .fx-shell:has(.fx-notes) .fx-shell__main {
+  /* Room for it, so the last line can be scrolled clear, and messages rise above it. */
+  :root:has(.fx-notedock) .fx-shell:has(.fx-notes) .fx-shell__main {
     padding-bottom: calc(
-      var(--note-dock-h, 4rem) +
+      var(--note-dock-h, 8rem) +
       var(--kb, 0px) +
-      var(--tabbar-h) +
       var(--space-12) +
       env(safe-area-inset-bottom)
     );
   }
   :root:has(.fx-notedock) {
     --toast-offset: calc(
-      var(--note-dock-h, 4rem) +
-      var(--tabbar-h) +
-      var(--space-6) +
+      var(--note-dock-h, 8rem) +
+      var(--kb, 0px) +
+      var(--space-4) +
       env(safe-area-inset-bottom)
     );
   }
   @media (min-width: 48rem) {
     .fx-notedock {
-      bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
-      left: calc(var(--rail-w) + var(--space-4) + env(safe-area-inset-left));
-      max-width: 40rem;
-    }
-    .fx-notedock[data-open] {
       left: calc(var(--rail-w) + env(safe-area-inset-left));
-      max-width: none;
-    }
-    :root:has(.fx-mealwatch) .fx-notedock:not([data-open]) {
-      right: calc(24rem + var(--space-6));
-      bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
-    }
-    .fx-shell:has(.fx-notes) .fx-shell__main {
-      padding-bottom: calc(var(--note-dock-h, 4rem) + var(--space-8));
-    }
-    :root:has(.fx-notedock) {
-      --toast-offset: calc(var(--note-dock-h, 4rem) + var(--space-4));
     }
   }
 }

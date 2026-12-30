@@ -1,6 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '../design/Button'
-import { Icon } from '../design/Icon'
 import { Text } from '../design/Text'
 import { useSettings } from '../settings/useSettings'
 import { useDesktop } from '../shell/useLayout'
@@ -36,9 +34,13 @@ function useKeepInView(field: HTMLTextAreaElement | undefined, body: string | un
     const see = () => {
       const row = field.closest('li')
       const main = field.closest('.fx-shell__main')
-      const dock = document.querySelector('.fx-notedock[data-open]')
+      const dock = document.querySelector('.fx-notedock')
       if (!row || !main || !dock) return
-      const over = row.getBoundingClientRect().bottom - dock.getBoundingClientRect().top + 8
+      const box = row.getBoundingClientRect()
+      let over = box.bottom - dock.getBoundingClientRect().top + 8
+      // Typing partway up a long note, its start is not pushed off the top.
+      if (field.selectionStart < field.value.length)
+        over = Math.min(over, box.top - main.getBoundingClientRect().top)
       if (over > 0) main.scrollBy(0, over)
     }
     // After the toolbar has been placed, and again once the keyboard has risen.
@@ -150,16 +152,9 @@ export function NotesScreen() {
           </section>
         </div>
       )}
-      {usable && (focused || !desktop) ? (
-        <NoteDock open={!!focused}>
-          {focused ? (
-            <NoteToolbar editor={editor} candidates={candidates} />
-          ) : (
-            <Button variant="secondary" className="fx-notedock__open" onClick={editor.newLine}>
-              <span className="fx-notedock__words">Write a note</span>
-              <Icon name="plus" size="sm" />
-            </Button>
-          )}
+      {focused ? (
+        <NoteDock>
+          <NoteToolbar editor={editor} candidates={candidates} />
         </NoteDock>
       ) : null}
     </div>

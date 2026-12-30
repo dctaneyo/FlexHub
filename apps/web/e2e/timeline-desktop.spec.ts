@@ -319,10 +319,9 @@ test('a profile opens in a sheet over the team, and Notes are typed into as a pa
   expect(meta?.y).toBeLessThan(body?.y ?? 0)
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  // Notes: a tablet opens a line from the bar; a computer has the cursor ready.
+  // Notes: a tablet opens a line by tapping the page; a computer has the cursor ready.
   await page.getByRole('link', { name: /^Notes/ }).click()
-  if (tablet) await page.getByRole('button', { name: 'Write a note' }).click()
-  else await expect(page.getByRole('button', { name: 'Write a note' })).toHaveCount(0)
+  if (tablet) await page.getByRole('button', { name: 'Tap here and type…' }).click()
   const cursor = page.locator('[data-line]:focus')
   await expect(cursor).toBeFocused()
   await page.keyboard.type('Dock doors need a sweep')

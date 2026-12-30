@@ -222,7 +222,7 @@ test.describe('signing out and back in', () => {
     shared: page,
   }) => {
     const note = async (text: string) => {
-      await page.getByRole('button', { name: 'Write a note' }).click()
+      await page.getByRole('button', { name: 'Tap here and type…' }).click()
       await page.keyboard.type(text)
       await page.getByRole('button', { name: 'Done', exact: true }).click()
       await expect(page.getByRole('listitem').filter({ hasText: text })).toBeVisible()

@@ -52,7 +52,7 @@ test('who, what kind and task are read from each line as it is typed', async ({
   const item = (text: string) => page.getByRole('listitem').filter({ hasText: text })
   const tags = page.getByRole('group', { name: 'Tags' })
   // A computer has the cursor ready; a phone takes one tap.
-  if (phone) await page.getByRole('button', { name: 'Write a note' }).click()
+  if (phone) await page.getByRole('button', { name: 'Tap here and type…' }).click()
   await expect(cursor).toBeFocused()
 
   // A line about several people recognizes every one of them.

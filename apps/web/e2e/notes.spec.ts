@@ -18,7 +18,7 @@ const item = (page: Page, text: string) => page.getByRole('listitem').filter({ h
 const tool = (page: Page, name: string) =>
   page.locator('.fx-notebar').getByRole('button', { name, exact: true })
 const done = (page: Page) => tool(page, 'Done')
-const start = (page: Page) => page.getByRole('button', { name: 'Write a note' }).click()
+const start = (page: Page) => page.getByRole('button', { name: 'Tap here and type…' }).click()
 const texts = (page: Page) =>
   lines(page).evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value))
 /** Everything typed has reached the server, so a reload or another screen has it. */
@@ -165,6 +165,32 @@ test('deletes a line with undo, and keeps no empty ones', async ({ page }) => {
   await expect(lines(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).last().click()
   await expect(item(page, 'First draft')).toBeVisible()
+})
+
+test('with the keyboard up, the line being typed stays above the toolbar', async ({ page }) => {
+  // iOS leaves the page its full height and shrinks only what can be seen: stand in for that.
+  await page.addInitScript(() => {
+    const view = new EventTarget()
+    Object.defineProperty(view, 'height', { get: () => window.innerHeight - 336 })
+    Object.defineProperty(view, 'offsetTop', { get: () => 0 })
+    Object.defineProperty(window, 'visualViewport', { get: () => view })
+  })
+  await page.goto('/notes?day=2030-03-12')
+  await start(page)
+  for (let i = 1; i <= 8; i++) {
+    await page.keyboard.type(`Line ${i} about the back room and the pallets waiting there`)
+    await page.keyboard.press('Enter')
+  }
+  await page.keyboard.type('The last one')
+  const dock = page.locator('.fx-notedock')
+  await expect(dock).toHaveAttribute('data-keyboard', 'true')
+  await expect(async () => {
+    const line = await item(page, 'The last one').boundingBox()
+    const bar = await dock.boundingBox()
+    expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0)
+  }).toPass()
+  await done(page).click()
+  await expect(dock).toHaveCount(0)
 })
 
 test('words typed just before leaving the screen are kept', async ({ page }) => {
