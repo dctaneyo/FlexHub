@@ -5,6 +5,7 @@ import '../batches/batches.css'
 import { formatElapsed, limitsFromMinutes, statusWord } from '../batches/timer'
 import { Button } from '../design/Button'
 import { formatLong } from '../design/date'
+import { Icon } from '../design/Icon'
 import { Rule } from '../design/Rule'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
@@ -193,7 +194,12 @@ export function PersonProfile({
                   {n.isTask ? (
                     <Tag tone={n.doneAt ? 'neutral' : 'watch'}>{n.doneAt ? 'Done' : 'Task'}</Tag>
                   ) : null}
-                  {n.pinned ? <Tag tone="accent">Pinned</Tag> : null}
+                  {n.pinned ? (
+                    <span className="fx-person__pin">
+                      <Icon name="pin" size="sm" />
+                      <span className="fx-visually-hidden">Pinned</span>
+                    </span>
+                  ) : null}
                   {n.date ? (
                     <Text as="span" variant="label" tone="graphite">
                       {formatLong(n.date)}

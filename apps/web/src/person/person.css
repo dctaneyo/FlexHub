@@ -35,6 +35,11 @@
   .fx-person__note .fx-rule {
     margin-top: var(--space-3);
   }
+  .fx-person__pin {
+    display: inline-flex;
+    align-items: center;
+    color: var(--spruce);
+  }
   .fx-person__meta {
     display: flex;
     flex-wrap: wrap;

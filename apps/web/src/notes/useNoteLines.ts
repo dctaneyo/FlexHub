@@ -417,27 +417,7 @@ export function useNoteLines(args: NoteLinesArgs) {
     change(id, { doneAt: line.doneAt === null ? Date.now() : null })
   }
 
-  /** The tag under a line was tapped: take it off. */
-  const untag = (id: string, what: { person: string } | 'kind' | 'pin') => {
-    const line = lineOf(id)
-    if (!line) return
-    const s = session.current?.id === id ? session.current : null
-    if (!s) {
-      if (what === 'kind') change(id, { kind: null })
-      else if (what === 'pin') change(id, { pinned: false })
-      else change(id, { people: line.people.filter((p) => p !== what.person) })
-      return
-    }
-    if (what === 'kind') s.picks.kind = null
-    else if (what === 'pin') s.picks.pinned = false
-    else {
-      s.removed.push(what.person)
-      s.added = s.added.filter((p) => p !== what.person)
-    }
-    retag(line, line.body)
-  }
-
-  /** One of two with the same name was tapped. */
+  /** Tags someone: one of two with the same name, or a name in the words not yet tagged. */
   const choose = (id: string, person: string) => {
     const line = lineOf(id)
     if (!line) return
@@ -445,6 +425,15 @@ export function useNoteLines(args: NoteLinesArgs) {
     if (!s) return change(id, { people: [...line.people, person] })
     s.added.push(person)
     s.removed = s.removed.filter((p) => p !== person)
+    retag(line, line.body)
+  }
+
+  const untag = (id: string, person: string) => {
+    const line = lineOf(id)
+    if (!line) return
+    const s = sessionFor(line)
+    s.removed.push(person)
+    s.added = s.added.filter((p) => p !== person)
     retag(line, line.body)
   }
 
@@ -461,6 +450,8 @@ export function useNoteLines(args: NoteLinesArgs) {
     kind: (kind: NoteKind) => pick({ kind: focused()?.kind === kind ? null : kind }),
     task: () => pick({ isTask: !focused()?.isTask }),
     pin: () => pick({ pinned: !focused()?.pinned }),
+    addPerson: (person: string) => focusId && choose(focusId, person),
+    removePerson: (person: string) => focusId && untag(focusId, person),
     indent: (by: 1 | -1) => focusId && indent(focusId, by),
     /** Puts "@" at the cursor, to find someone by name. */
     at: () => {
@@ -544,7 +535,6 @@ export function useNoteLines(args: NoteLinesArgs) {
     backspace,
     indent,
     toggleDone,
-    untag,
     choose,
     pickTask: () => pick({ isTask: true }),
     toolbar,

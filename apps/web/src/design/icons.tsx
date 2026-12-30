@@ -94,6 +94,8 @@ export const icons = {
 
   more: <path d="M12 6h.01M12 12h.01M12 18h.01" strokeWidth="3" />,
 
+  /** A pushpin: a note that stays in view. */
+  pin: <path d="M8 3h8M9.5 3v6L7 12.5V15h10v-2.5L14.5 9V3M12 15v6" />,
   // Working on a line of notes
   checkbox: (
     <>

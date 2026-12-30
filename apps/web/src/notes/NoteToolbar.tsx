@@ -1,21 +1,31 @@
 import { Button } from '../design/Button'
 import { IconButton } from '../design/IconButton'
-import { type Candidate, suggest } from './detect'
+import { type Candidate, detectNote, suggest } from './detect'
 import { KIND_LABEL, type NoteKind } from './model'
 import type { NoteLines } from './useNoteLines'
+import type { NoteWords } from './words'
 import '../team/team.css'
 
 const KINDS: readonly NoteKind[] = ['recognition', 'coaching', 'training']
 
 /** Above the keyboard while a line has the cursor: its tags, and what can be done to it. */
-export function NoteToolbar(props: { editor: NoteLines; candidates: readonly Candidate[] }) {
-  const { editor, candidates } = props
+export function NoteToolbar(props: {
+  editor: NoteLines
+  candidates: readonly Candidate[]
+  words: NoteWords
+}) {
+  const { editor, candidates, words } = props
   const line = editor.focusedLine
   if (!line) return null
   const chip = (key: string, label: string, pressed: boolean, onClick: () => void) => (
     <button key={key} type="button" className="fx-chip" aria-pressed={pressed} onClick={onClick}>
       {label}
     </button>
+  )
+  const tagged = candidates.filter((c) => line.people.includes(c.id))
+  // Named in the words but not tagged, such as one taken off: a tap puts them back.
+  const named = detectNote(line.body, candidates, words).settled.filter(
+    (c) => !line.people.includes(c.id),
   )
   return (
     // Tapping here must not take the cursor, so the keyboard stays up.
@@ -35,6 +45,34 @@ export function NoteToolbar(props: { editor: NoteLines; candidates: readonly Can
           )
         )}
       </div>
+      {editor.at === null && tagged.length + named.length > 0 ? (
+        <div className="fx-notebar__chips" role="group" aria-label="People">
+          {tagged.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className="fx-chip"
+              aria-pressed="true"
+              aria-label={`Remove ${c.label}`}
+              onClick={() => editor.toolbar.removePerson(c.id)}
+            >
+              {c.label} <span aria-hidden="true">×</span>
+            </button>
+          ))}
+          {named.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className="fx-chip"
+              aria-pressed="false"
+              aria-label={`Tag ${c.label}`}
+              onClick={() => editor.toolbar.addPerson(c.id)}
+            >
+              <span aria-hidden="true">+</span> {c.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="fx-notebar__row">
         <div className="fx-glass-group" role="group" aria-label="Line">
           <IconButton

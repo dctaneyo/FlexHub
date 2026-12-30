@@ -56,6 +56,16 @@
     padding: 0 var(--space-1);
     border-radius: var(--radius-control);
   }
+  .fx-line:has(.fx-line__pin) {
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+  }
+  .fx-line__pin {
+    display: grid;
+    place-items: center;
+    min-height: 2.25rem;
+    padding-inline: var(--space-2) var(--space-1);
+    color: var(--spruce);
+  }
   .fx-line[data-depth="1"] {
     padding-inline-start: 1.875rem;
   }

@@ -58,9 +58,21 @@ test('who, what kind and task are read from each line as it is typed', async ({
   // A line about several people recognizes every one of them.
   await page.keyboard.type(`great job sam and moe for helping ${word}`)
   const many = item(`helping ${word}`)
-  await expect(many.getByRole('button', { name: 'Remove Sam' })).toBeVisible()
-  await expect(many.getByRole('button', { name: 'Remove Moe' })).toBeVisible()
+  const people = page.getByRole('group', { name: 'People' })
+  await expect(people.getByRole('button', { name: 'Remove Sam' })).toBeVisible()
+  await expect(people.getByRole('button', { name: 'Remove Moe' })).toBeVisible()
   await expect(many).toContainText('Recognition')
+  // The labels under a line are only labels: tapping them takes nothing off.
+  await many.getByText('Recognition').click()
+  await many.getByText('Sam', { exact: true }).last().click()
+  await expect(many).toContainText('Recognition')
+  await expect(many.getByText('Sam', { exact: true }).last()).toBeVisible()
+  // With the cursor in the line, the toolbar takes a name off and puts it back.
+  await people.getByRole('button', { name: 'Remove Moe' }).click()
+  await expect(cursor).toBeFocused()
+  await expect(many.getByText('Moe', { exact: true })).toHaveCount(0)
+  await people.getByRole('button', { name: 'Tag Moe' }).click()
+  await expect(people.getByRole('button', { name: 'Remove Moe' })).toBeVisible()
 
   // Two called Alex: it asks, and both can be taken.
   await page.keyboard.press('Enter')
@@ -68,16 +80,20 @@ test('who, what kind and task are read from each line as it is typed', async ({
   const two = item(`was late ${word}`)
   await two.getByRole('button', { name: 'Tag Alex Qc' }).click()
   await expect(cursor).toBeFocused()
-  await expect(two.getByRole('button', { name: 'Remove Alex Qc' })).toBeVisible()
+  await expect(people.getByRole('button', { name: 'Remove Alex Qc' })).toBeVisible()
   await expect(two.getByRole('button', { name: /^Tag / })).toHaveCount(0)
 
   // A tag taken off stays off while the line is typed, and "@" finds a name.
-  await two.getByRole('button', { name: 'Remove Coaching' }).click()
+  await tags.getByRole('button', { name: 'Coaching' }).click()
   await page.keyboard.type(' with @sa')
   await tags.getByRole('button', { name: '@Sam', exact: true }).click()
   await expect(cursor).toHaveValue(`alex was late ${word} with Sam `)
-  await expect(two.getByRole('button', { name: 'Remove Sam' })).toBeVisible()
-  await expect(two.getByRole('button', { name: 'Remove Coaching' })).toHaveCount(0)
+  await expect(people.getByRole('button', { name: 'Remove Sam' })).toBeVisible()
+  await expect(tags.getByRole('button', { name: 'Coaching' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+  await expect(two).not.toContainText('Coaching')
 
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])

@@ -154,7 +154,7 @@ export function NotesScreen() {
       )}
       {focused ? (
         <NoteDock>
-          <NoteToolbar editor={editor} candidates={candidates} />
+          <NoteToolbar editor={editor} candidates={candidates} words={words} />
         </NoteDock>
       ) : null}
     </div>

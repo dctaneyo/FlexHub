@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Checkbox } from '../design/Checkbox'
+import { Icon } from '../design/Icon'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import type { Candidate } from './detect'
@@ -22,21 +23,6 @@ function marked(body: string, people: Candidate[]): ReactNode[] {
     // Every second piece is a name, and none of them ever moves.
     // biome-ignore lint/suspicious/noArrayIndexKey: the pieces are redrawn together
     i % 2 ? <mark key={i}>{part}</mark> : part,
-  )
-}
-
-/** A tag under a line that can be tapped. It must not take the cursor, so the keyboard stays. */
-function Tap(props: { label: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      className="fx-line__tap"
-      aria-label={props.label}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={props.onClick}
-    >
-      {props.children}
-    </button>
   )
 }
 
@@ -120,35 +106,35 @@ export function NoteLine(props: {
             }}
           />
         </div>
-        <div className="fx-line__meta">
-          {line.pinned ? (
-            <Tap label="Remove Pinned" onClick={() => editor.untag(line.id, 'pin')}>
-              <Tag tone="accent">Pinned</Tag>
-            </Tap>
-          ) : null}
-          {line.kind ? (
-            <Tap
-              label={`Remove ${KIND_LABEL[line.kind]}`}
-              onClick={() => editor.untag(line.id, 'kind')}
-            >
-              <Tag>{KIND_LABEL[line.kind]}</Tag>
-            </Tap>
-          ) : null}
+        {/* What the line is tagged with. These are only labels, so a stray tap takes nothing off:
+            it puts the cursor in the line, and the toolbar is where tags are removed. */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the field itself is the way in by keyboard */}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: the field itself is the way in by keyboard */}
+        <div
+          className="fx-line__meta"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            if (editor.focusId === line.id || (e.target as Element).closest('button')) return
+            editor.focus(line.id)
+          }}
+        >
+          {line.kind ? <Tag>{KIND_LABEL[line.kind]}</Tag> : null}
           {people.map((p) => (
-            <Tap
-              key={p.id}
-              label={`Remove ${p.label}`}
-              onClick={() => editor.untag(line.id, { person: p.id })}
-            >
-              <Text as="span" variant="label" tone="graphite">
-                {p.label}
-              </Text>
-            </Tap>
+            <Text key={p.id} as="span" variant="label" tone="graphite">
+              {p.label}
+            </Text>
           ))}
+          {/* Asking is the one thing tapped here: it only ever adds. */}
           {asked.map((p) => (
-            <Tap key={p.id} label={`Tag ${p.label}`} onClick={() => editor.choose(line.id, p.id)}>
+            <button
+              key={p.id}
+              type="button"
+              className="fx-line__tap"
+              aria-label={`Tag ${p.label}`}
+              onClick={() => editor.choose(line.id, p.id)}
+            >
               <Tag className="fx-line__ask">{p.label}?</Tag>
-            </Tap>
+            </button>
           ))}
           {from ? (
             <Text as="span" variant="label" tone="graphite">
@@ -157,6 +143,12 @@ export function NoteLine(props: {
           ) : null}
         </div>
       </div>
+      {line.pinned ? (
+        <span className="fx-line__pin">
+          <Icon name="pin" size="sm" />
+          <span className="fx-visually-hidden">Pinned</span>
+        </span>
+      ) : null}
     </li>
   )
 }
