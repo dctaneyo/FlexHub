@@ -335,4 +335,77 @@
       opacity: 0.7;
     }
   }
+  /* Just signed in: the same screen, shut over the app as two doors that meet at --cut. Behind
+     each is the whole page's color field, cut to its side of that line, so there is no seam while
+     they are shut and each takes its own half of the picture with it. */
+  .fx-auth.fx-auth--vault {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    min-height: 0;
+    overflow: hidden;
+    background: none;
+  }
+  .fx-auth--vault > .fx-pin::before,
+  .fx-auth--vault > .fx-pin::after {
+    position: absolute;
+    inset: 0;
+    background: var(--field);
+    content: "";
+  }
+  .fx-auth--vault > .fx-pin::before {
+    clip-path: inset(0 0 calc(100% - var(--cut)) 0);
+  }
+  .fx-auth--vault > .fx-pin::after {
+    clip-path: inset(var(--cut) 0 0 0);
+  }
+  .fx-auth--vault .fx-auth__hero,
+  .fx-auth--vault .fx-auth__body {
+    position: relative;
+    z-index: 1;
+  }
+  .fx-auth--vault > .fx-pin::before,
+  .fx-auth--vault > .fx-pin::after,
+  .fx-auth--vault .fx-auth__hero,
+  .fx-auth--vault .fx-auth__body {
+    transition: transform var(--dur-vault) var(--ease-vault);
+    will-change: transform;
+  }
+  /* A phone: the red goes up and the keypad down. */
+  .fx-auth--vault[data-open] > .fx-pin::before,
+  .fx-auth--vault[data-open] .fx-auth__hero {
+    transform: translateY(calc(var(--cut) * -1));
+  }
+  .fx-auth--vault[data-open] > .fx-pin::after,
+  .fx-auth--vault[data-open] .fx-auth__body {
+    transform: translateY(calc(100dvh - var(--cut)));
+  }
+  /* A tablet or computer: the red goes left and the keypad right. */
+  @media (min-width: 48rem) {
+    .fx-auth--vault[data-open] > .fx-pin::before,
+    .fx-auth--vault[data-open] .fx-auth__hero {
+      transform: translateX(-100vw);
+    }
+    .fx-auth--vault[data-open] > .fx-pin::after,
+    .fx-auth--vault[data-open] .fx-auth__body {
+      transform: translateX(100vw);
+    }
+  }
+  /* Side by side, the doors meet down the screen instead of across it. */
+  @media (min-width: 48rem) and (orientation: landscape) {
+    .fx-auth--vault > .fx-pin::before {
+      clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+    }
+    .fx-auth--vault > .fx-pin::after {
+      clip-path: inset(0 0 0 var(--cut));
+    }
+    .fx-auth--vault[data-open] > .fx-pin::before,
+    .fx-auth--vault[data-open] .fx-auth__hero {
+      transform: translateX(calc(var(--cut) * -1));
+    }
+    .fx-auth--vault[data-open] > .fx-pin::after,
+    .fx-auth--vault[data-open] .fx-auth__body {
+      transform: translateX(calc(100vw - var(--cut)));
+    }
+  }
 }

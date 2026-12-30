@@ -215,6 +215,10 @@ test.describe('signing out and back in', () => {
     // nothing to receive it.
     await expect(page.getByRole('group', { name: 'Enter your PIN' })).toBeVisible()
     await page.keyboard.type(E2E_PIN)
+    // The doors stay shut over the app while it loads, then part and are gone.
+    const doors = page.locator('.fx-auth--vault')
+    await expect(doors).toContainText('Loading your day')
+    await expect(doors).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 1, name: 'Schedule' })).toBeVisible()
   })
 

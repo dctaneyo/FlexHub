@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +12,7 @@ import {
 import { Button } from '../design/Button'
 import { Text } from '../design/Text'
 import { TextField } from '../design/TextField'
+import { useFirstSync } from '../sync/runtime'
 import { type AuthClient, createAuthClient, formatWait } from './client'
 import { PinPad } from './PinPad'
 import './auth.css'
@@ -41,6 +43,13 @@ export interface AuthGateProps {
 export function AuthGate({ children, client = defaultClient }: AuthGateProps) {
   const [phase, setPhase] = useState<Phase>(() => (client.remembered() ? 'ready' : 'checking'))
 
+  // Just signed in: the sign-in screen stays in front, shut, while the app loads behind it.
+  const [opening, setOpening] = useState(false)
+  const enter = useCallback(() => {
+    setOpening(true)
+    setPhase('ready')
+  }, [])
+  const opened = useCallback(() => setOpening(false), [])
   const check = useCallback(async () => {
     const result = await client.status()
     if (result.kind === 'unreachable') {
@@ -77,7 +86,12 @@ export function AuthGate({ children, client = defaultClient }: AuthGateProps) {
   const context = useMemo(() => signOut, [signOut])
 
   if (phase === 'ready')
-    return <SignOutContext.Provider value={context}>{children}</SignOutContext.Provider>
+    return (
+      <SignOutContext.Provider value={context}>
+        {children}
+        {opening ? <Vault onOpened={opened} /> : null}
+      </SignOutContext.Provider>
+    )
 
   return (
     <main className="fx-auth">
@@ -90,23 +104,81 @@ export function AuthGate({ children, client = defaultClient }: AuthGateProps) {
       ) : phase === 'unreachable' ? (
         <Unreachable onRetry={() => void check()} />
       ) : phase === 'login' ? (
-        <Login
-          client={client}
-          onSignedIn={() => setPhase('ready')}
-          onNeedsSetup={() => void check()}
-        />
+        <Login client={client} onSignedIn={enter} onNeedsSetup={() => void check()} />
       ) : phase === 'setup-off' ? (
         <SetupOff />
       ) : (
-        <Setup
-          client={client}
-          onSignedIn={() => setPhase('ready')}
-          onAlreadySetUp={() => setPhase('login')}
-        />
+        <Setup client={client} onSignedIn={enter} onAlreadySetUp={() => setPhase('login')} />
       )}
     </main>
   )
 }
+/** The doors stay shut at least this long, so the opening reads as one, not a flicker. */
+const SHUT_MS = 900
+/** And no longer than this, however slowly the day arrives: the app says it is loading itself. */
+const LIMIT_MS = 6000
+/** How long the doors take to slide away: --dur-vault in tokens.css. */
+const OPEN_MS = 700
+
+/**
+ * The sign-in screen once more, over the app: it waits for the day to load, then the red block
+ * slides one way and the keypad the other, like a vault door, and it is gone.
+ */
+function Vault({ onOpened }: { onOpened: () => void }) {
+  const { loading } = useFirstSync()
+  const [shut, setShut] = useState(true)
+  const [late, setLate] = useState(false)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const least = setTimeout(() => setShut(false), SHUT_MS)
+    const most = setTimeout(() => setLate(true), LIMIT_MS)
+    return () => {
+      clearTimeout(least)
+      clearTimeout(most)
+    }
+  }, [])
+  const ready = !shut && (!loading || late)
+  // Where the two doors meet: under the red block, or beside it when they stand side by side.
+  const doors = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = doors.current
+    const red = el?.querySelector('.fx-auth__hero')?.getBoundingClientRect()
+    if (!el || !red) return
+    const beside = window.matchMedia?.('(min-width: 48rem) and (orientation: landscape)').matches
+    el.style.setProperty('--cut', `${beside ? red.right : red.bottom}px`)
+  }, [])
+  // Two frames on, so what the app drew on arriving is out of the way before anything moves.
+  useEffect(() => {
+    if (!ready || open) return
+    let next = 0
+    const first = requestAnimationFrame(() => {
+      next = requestAnimationFrame(() => setOpen(true))
+    })
+    return () => {
+      cancelAnimationFrame(first)
+      cancelAnimationFrame(next)
+    }
+  }, [ready, open])
+  useEffect(() => {
+    if (!open) return
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const gone = setTimeout(onOpened, still ? 0 : OPEN_MS)
+    return () => clearTimeout(gone)
+  }, [open, onOpened])
+  return (
+    <div ref={doors} className="fx-auth fx-auth--vault" data-open={open || undefined}>
+      <PinPad
+        subtitle="Unlocked."
+        label="Opening FlexHub"
+        onComplete={() => {}}
+        disabled
+        checking
+        checkingText="Loading your day"
+      />
+    </div>
+  )
+}
+
 /** The name on the red block, as on every sign-in screen. */
 const WORD = 'FlexHub'
 /**

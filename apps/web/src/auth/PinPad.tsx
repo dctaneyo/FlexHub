@@ -31,6 +31,8 @@ export interface PinPadProps {
   disabled?: boolean
   /** The PIN is with the server: the marks move and it says so, so the wait is not a freeze. */
   checking?: boolean
+  /** What it says while the marks move. */
+  checkingText?: string
   /** The top of the red block: the name, as the page's heading or not, and a line under it. */
   heading?: ReactNode
   subtitle?: string
@@ -47,6 +49,7 @@ export function PinPad({
   error,
   disabled = false,
   checking = false,
+  checkingText = 'Checking your PIN',
   heading = (
     <p className="fx-auth__word" aria-hidden="true">
       FlexHub
@@ -148,7 +151,7 @@ export function PinPad({
         <div className="fx-pin__labels">
           <span aria-hidden="true">Start</span>
           <p role="status" className="fx-pin__count">
-            {checking ? 'Checking your PIN' : `${digits.length} of ${LENGTH} digits`}
+            {checking ? checkingText : `${digits.length} of ${LENGTH} digits`}
           </p>
           <span aria-hidden="true">In</span>
         </div>
