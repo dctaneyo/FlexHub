@@ -4,15 +4,6 @@
     width: 100%;
     gap: var(--space-6);
   }
-  /* Buttons in the editor: comfortable under a mouse, large under a finger. */
-  .fx-notes {
-    --panel-target: var(--target-min);
-  }
-  @media (pointer: coarse) {
-    .fx-notes {
-      --panel-target: var(--target-primary);
-    }
-  }
   .fx-notes__count {
     margin-inline-start: var(--space-1);
     color: var(--graphite);
@@ -86,7 +77,6 @@
   .fx-notes__item[data-selected] > .fx-notes__body {
     background: var(--rail-active);
   }
-  /* A tablet: the editor is open above the notes, so there is nothing to press first. */
   .fx-notes__main {
     display: flex;
     flex-direction: column;
@@ -108,55 +98,24 @@
       max-width: none;
     }
   }
-  /* A wide screen: the notes beside an editor that is always open, level with Floor's panel and
-     running to the bottom of the window. Still open on one side, this day on the other. */
-  @media (min-width: 64rem) {
-    .fx-shell__main:has(.fx-notes__panel) {
-      padding: 0;
-      overflow: hidden;
-    }
-    .fx-shell__content:has(.fx-notes__panel) {
-      height: 100%;
-      margin: 0;
-    }
-    .fx-team.fx-notes--split {
-      --panel-w: 22.5rem;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) var(--panel-w);
-      align-items: stretch;
-      gap: 0;
-      height: 100%;
-    }
-    .fx-notes--split > .fx-notes__main {
-      overflow-y: auto;
-      padding: var(--space-6) var(--space-8);
-    }
-    .fx-notes--split .fx-notes__lists {
+  /* A computer: the note line in a pane above the notes, then still open beside this day. */
+  .fx-notes__compose {
+    max-width: 44rem;
+    padding: var(--space-4);
+    border: var(--hairline) solid var(--glass-edge);
+    border-radius: var(--radius-pane);
+    background: var(--glass-fill-strong);
+    box-shadow: var(--glass-shadow);
+  }
+  @media (min-width: 64rem) and (pointer: fine) {
+    .fx-notes__lists {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--space-12);
+      column-gap: var(--space-8);
       align-items: start;
     }
-    .fx-notes--split .fx-notes__section:only-child {
+    .fx-notes__section:only-child {
       grid-column: 1 / -1;
-    }
-    /* The same floating pane of glass as Floor's panel, so the two screens match. */
-    .fx-notes__panel {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-6);
-      overflow-y: auto;
-      margin: var(--space-3) var(--space-3) var(--space-3) 0;
-      padding: var(--space-6);
-      border: var(--hairline) solid var(--glass-edge);
-      border-radius: var(--radius-sheet);
-      background: var(--glass-fill-strong);
-      box-shadow: var(--glass-shadow);
-    }
-  }
-  @media (pointer: coarse) and (min-width: 64rem) {
-    .fx-team.fx-notes--split {
-      --panel-w: 21rem;
     }
   }
 }

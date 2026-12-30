@@ -7,6 +7,7 @@ import { IconButton } from '../design/IconButton'
 import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
+import { askForNoteLine } from '../notes/draft'
 import { DayBanner, DayControl } from '../team/DayBar'
 import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
@@ -49,6 +50,21 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
   const [sideOpen, setSideOpen] = useState(false)
   const side = useRef<HTMLDivElement | null>(null)
   const sideButton = useRef<HTMLButtonElement | null>(null)
+  // "N" on a keyboard starts a note from any screen.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'n' || event.repeat || event.defaultPrevented) return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return
+      if (document.querySelector('.fx-scrim, .fx-popover-scrim')) return
+      event.preventDefault()
+      askForNoteLine()
+      if (normalizePath(location.pathname) !== '/notes') navigate('/notes')
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [navigate])
   useEffect(() => {
     if (!sideOpen) return
     const outside = (event: Event) => {

@@ -1,0 +1,175 @@
+@layer components {
+  .fx-composer {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  /* Saved, or which note is being changed. Takes no room when there is nothing to say. */
+  .fx-composer__status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding-inline: var(--space-1);
+    font-size: var(--text-label);
+  }
+  .fx-composer__status:empty {
+    display: none;
+  }
+  .fx-composer__status strong,
+  .fx-composer__saved {
+    margin-inline-end: auto;
+  }
+  .fx-composer__saved {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--graphite);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fx-composer__error {
+    padding: var(--space-2) 0;
+    color: var(--over);
+    font-weight: var(--weight-label);
+  }
+  .fx-composer__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  /* One row each for who and what, sliding sideways so the line never moves. */
+  .fx-composer__chips {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    min-height: var(--target-min);
+    padding-block: var(--space-1);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  /* Snug enough that all five kinds fit across a phone. */
+  .fx-composer__chips .fx-chip {
+    flex: none;
+    justify-content: center;
+    min-width: var(--target-min);
+    padding-inline: var(--space-2);
+    white-space: nowrap;
+  }
+  /* A name that could be the word or the person: outlined, waiting to be tapped. */
+  .fx-composer__chips .fx-chip[data-unsure]::before {
+    border: var(--stroke) dashed var(--watch);
+  }
+  .fx-composer__label {
+    flex: none;
+    padding-inline: var(--space-1);
+    color: var(--graphite);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .fx-composer__line {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+  .fx-composer__field {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--target-min);
+    max-height: 7.5rem;
+    margin: 0;
+    padding: 0.7rem var(--space-4);
+    border: var(--hairline) solid var(--edge);
+    border-radius: var(--radius-pane);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    /* 1rem or more, so iOS does not zoom the page when the cursor goes in. */
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    resize: none;
+  }
+  .fx-composer__send {
+    flex: none;
+  }
+
+  /* On a phone or tablet: a bar above the tab bar, and once open, a sheet on the keyboard. */
+  .fx-notedock {
+    position: fixed;
+    right: calc(var(--space-3) + env(safe-area-inset-right));
+    bottom: calc(var(--tabbar-h) + var(--space-6) + env(safe-area-inset-bottom));
+    left: calc(var(--space-3) + env(safe-area-inset-left));
+    z-index: 70;
+  }
+  .fx-notedock[data-open] {
+    right: 0;
+    bottom: var(--kb, 0px);
+    left: 0;
+    padding: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-top: var(--hairline) solid var(--rule);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    background: var(--sheet);
+    box-shadow: var(--glass-shadow);
+  }
+  .fx-notedock[data-open][data-keyboard="true"] {
+    padding-bottom: var(--space-2);
+  }
+  .fx-notedock__open.fx-button {
+    justify-content: space-between;
+    width: 100%;
+    min-height: var(--target-primary);
+    padding-inline: var(--space-4);
+  }
+  .fx-notedock__words {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The meal card floats in the same place: the bar sits above it. */
+  :root:has(.fx-mealwatch) .fx-notedock:not([data-open]) {
+    bottom: calc(var(--tabbar-h) + var(--live-h) + var(--space-8) + env(safe-area-inset-bottom));
+  }
+  /* Room for it, so the last note can be scrolled clear, and messages rise above it. */
+  .fx-shell:has(.fx-notes) .fx-shell__main {
+    padding-bottom: calc(
+      var(--note-dock-h, 4rem) +
+      var(--kb, 0px) +
+      var(--tabbar-h) +
+      var(--space-12) +
+      env(safe-area-inset-bottom)
+    );
+  }
+  :root:has(.fx-notedock) {
+    --toast-offset: calc(
+      var(--note-dock-h, 4rem) +
+      var(--tabbar-h) +
+      var(--space-6) +
+      env(safe-area-inset-bottom)
+    );
+  }
+  @media (min-width: 48rem) {
+    .fx-notedock {
+      bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+      left: calc(var(--rail-w) + var(--space-4) + env(safe-area-inset-left));
+      max-width: 40rem;
+    }
+    .fx-notedock[data-open] {
+      left: calc(var(--rail-w) + env(safe-area-inset-left));
+      max-width: none;
+    }
+    :root:has(.fx-mealwatch) .fx-notedock:not([data-open]) {
+      right: calc(24rem + var(--space-6));
+      bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    }
+    .fx-shell:has(.fx-notes) .fx-shell__main {
+      padding-bottom: calc(var(--note-dock-h, 4rem) + var(--space-8));
+    }
+    :root:has(.fx-notedock) {
+      --toast-offset: calc(var(--note-dock-h, 4rem) + var(--space-4));
+    }
+  }
+}

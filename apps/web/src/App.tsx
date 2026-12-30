@@ -3,6 +3,7 @@ import { useSignOut } from './auth/AuthGate'
 import { FloorScreen } from './batches/FloorScreen'
 import { ConfirmDialog } from './design/ConfirmDialog'
 import { StyleGuide } from './design/StyleGuide'
+import { EMPTY_DRAFT, writeDraft } from './notes/draft'
 import { NotesScreen } from './notes/NotesScreen'
 import { PersonScreen } from './person/PersonScreen'
 import { ScheduleScreen } from './schedule/ScheduleScreen'
@@ -31,6 +32,7 @@ export function App() {
   const [asking, setAsking] = useState(false)
   const leave = async () => {
     await wipeLocalData()
+    writeDraft(EMPTY_DRAFT)
     signOut()
   }
   // Signing out clears the device, so anything not yet sent would be lost: say so first.

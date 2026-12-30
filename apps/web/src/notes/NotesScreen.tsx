@@ -1,7 +1,7 @@
-import { displayName } from '@flexhub/shared'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Button } from '../design/Button'
-import { cx } from '../design/cx'
+import { Icon } from '../design/Icon'
 import { Rule } from '../design/Rule'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
@@ -10,10 +10,12 @@ import { EmptyState } from '../shell/EmptyState'
 import { useDesktop } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import { useDayRoster } from '../team/useDayRoster'
-import { removeNote, restoreNote, saveNote, setDone } from './actions'
+import { removeNote, restoreNote, setDone } from './actions'
+import { Composer } from './Composer'
+import { onNoteLineWanted, readDraft } from './draft'
 import { KIND_LABEL, type Note, notesForDay, readNotes } from './model'
-import { NoteEditor } from './NoteEditor'
-import { NoteSheet } from './NoteSheet'
+import { NoteDock } from './NoteDock'
+import { useCandidates } from './useCandidates'
 import './notes.css'
 
 const short = (iso: string | null) => {
@@ -32,31 +34,54 @@ const short = (iso: string | null) => {
 /** What to remember and follow up on. Pinned notes and open tasks stay in view until you are done. */
 export function NotesScreen() {
   const { toast } = useToast()
-  const { date, dayId, known, ready } = useDayRoster()
+  const { date, dayId, ready } = useDayRoster()
+  const candidates = useCandidates()
   const noteRows = useRows('notes')
   const dayRows = useRows('days')
-  const [editing, setEditing] = useState<Note | 'new' | null>(null)
-  // A computer keeps the editor open beside the notes, so there is no "New note" to press. A
-  // phone, a tablet and a Duo have New note, which opens the editor in a sheet.
+  // A computer keeps the note line at the top. A phone, a tablet and a Duo have a bar at the
+  // bottom that opens into it, over the keyboard.
   const desktop = useDesktop()
-  const inline = desktop
-  const split = desktop
-  const [pickedId, setPickedId] = useState<string | null>(null)
-  // A new key makes the editor start again, blank, after a save.
-  const [fresh, setFresh] = useState(0)
-
+  const [open, setOpen] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [wanted, setWanted] = useState(0)
+  const field = useRef<HTMLTextAreaElement>(null)
   const notes = useMemo(() => readNotes(noteRows.rows, dayRows.rows), [noteRows.rows, dayRows.rows])
   const { carried, today } = useMemo(() => notesForDay(notes, dayId, date), [notes, dayId, date])
-  const people = useMemo(
-    () => known.map((p) => ({ id: p.id, label: displayName(p, known) })),
-    [known],
-  )
-  const nameOf = (id: string | null) => people.find((p) => p.id === id)?.label
+  const editing = notes.find((n) => n.id === editingId) ?? null
+  const nameOf = (id: string | null) => candidates.find((c) => c.id === id)?.label
 
-  const picked = notes.find((n) => n.id === pickedId) ?? null
+  // "N" on a keyboard, from here or any other screen.
+  useEffect(
+    () =>
+      onNoteLineWanted(() => {
+        setEditingId(null)
+        setOpen(true)
+        setWanted((n) => n + 1)
+      }),
+    [],
+  )
+  useEffect(() => {
+    if (wanted) field.current?.focus()
+  }, [wanted])
+
+  /** Opens the line with the cursor in it. Both at once, inside the tap, or iOS keeps the keyboard down. */
+  const write = () => {
+    flushSync(() => {
+      setEditingId(null)
+      setOpen(true)
+    })
+    field.current?.focus({ preventScroll: true })
+  }
+  const change = (note: Note) => {
+    setEditingId(note.id)
+    setOpen(true)
+  }
+  const putAway = () => {
+    setEditingId(null)
+    setOpen(false)
+  }
   const remove = (note: Note) => {
-    setEditing(null)
-    if (note.id === pickedId) setPickedId(null)
+    putAway()
     void removeNote(note.id)
     toast({
       message: 'Deleted the note',
@@ -64,7 +89,6 @@ export function NotesScreen() {
       onAction: () => void restoreNote(note.id),
     })
   }
-
   const list = (items: Note[], fromEarlier: boolean) => (
     <ul className="fx-notes__list">
       {items.map((n) => (
@@ -72,13 +96,13 @@ export function NotesScreen() {
           key={n.id}
           className="fx-notes__item"
           data-done={n.doneAt !== null || undefined}
-          data-selected={n.id === pickedId || undefined}
+          data-selected={n.id === editingId || undefined}
         >
           <button
             type="button"
             className="fx-notes__body"
-            aria-pressed={inline ? n.id === pickedId : undefined}
-            onClick={() => (inline ? setPickedId(n.id) : setEditing(n))}
+            aria-pressed={n.id === editingId}
+            onClick={() => change(n)}
           >
             <span className="fx-notes__meta">
               {n.pinned ? <Tag tone="accent">Pinned</Tag> : null}
@@ -117,20 +141,22 @@ export function NotesScreen() {
     </ul>
   )
 
-  const editor = (
-    <NoteEditor
-      key={picked ? picked.id : `new-${fresh}`}
-      note={picked}
-      people={people}
-      focus={split}
-      onNew={() => setPickedId(null)}
-      onRemove={() => picked && remove(picked)}
-      onSave={(form) => {
-        void saveNote({ date, id: picked?.id, form })
-        toast({ message: picked ? 'Note saved' : 'Note added', duration: 2000 })
-        setPickedId(null)
-        setFresh((n) => n + 1)
+  const composer = (
+    <Composer
+      key={editing?.id ?? 'new'}
+      date={date}
+      candidates={candidates}
+      note={editing}
+      keepDraft
+      fieldRef={field}
+      autoFocus={desktop}
+      onChanged={() => {
+        toast({ message: 'Note saved', duration: 2000 })
+        putAway()
       }}
+      onDelete={remove}
+      onCancelEdit={putAway}
+      onDone={desktop ? undefined : putAway}
     />
   )
   const sections = (
@@ -154,52 +180,43 @@ export function NotesScreen() {
     </>
   )
   const empty = ready && carried.length === 0 && today.length === 0
+  const kept = open ? '' : readDraft().text.trim()
   return (
-    <div className={cx('fx-team', 'fx-notes', split && 'fx-notes--split')}>
-      {inline ? (
-        <>
-          <div className="fx-notes__main">
-            {empty ? (
-              <Text tone="graphite">No notes yet.</Text>
-            ) : (
-              <div className="fx-notes__lists">{sections}</div>
-            )}
-          </div>
-          {split ? (
-            <aside className="fx-notes__panel" aria-label="Note editor">
-              {editor}
-            </aside>
-          ) : null}
-        </>
-      ) : !ready ? null : empty ? (
-        <EmptyState
-          icon="notes"
-          title="No notes today"
-          action={{ label: 'New note', onClick: () => setEditing('new') }}
-        />
+    <div className="fx-team fx-notes">
+      {desktop ? (
+        <div className="fx-notes__main">
+          <section className="fx-notes__compose" aria-label={editing ? 'Edit note' : 'New note'}>
+            {composer}
+          </section>
+          {empty ? (
+            <Text tone="graphite">No notes yet.</Text>
+          ) : (
+            <div className="fx-notes__lists">{sections}</div>
+          )}
+        </div>
       ) : (
         <>
-          <div className="fx-notes__head">
-            <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>
-              New note
-            </Button>
-          </div>
-          {sections}
+          {!ready ? (
+            <Text tone="graphite" role="status">
+              Loading notes
+            </Text>
+          ) : empty ? (
+            <EmptyState icon="notes" title="No notes today" />
+          ) : (
+            sections
+          )}
+          <NoteDock open={open}>
+            {open ? (
+              composer
+            ) : (
+              <Button variant="secondary" className="fx-notedock__open" onClick={write}>
+                <span className="fx-notedock__words">{kept || 'Write a note'}</span>
+                <Icon name="plus" size="sm" />
+              </Button>
+            )}
+          </NoteDock>
         </>
       )}
-      {editing ? (
-        <NoteSheet
-          key={editing === 'new' ? 'new' : editing.id}
-          note={editing === 'new' ? null : editing}
-          people={people}
-          onClose={() => setEditing(null)}
-          onRemove={() => editing !== 'new' && remove(editing)}
-          onSave={(form) => {
-            void saveNote({ date, id: editing === 'new' ? undefined : editing.id, form })
-            setEditing(null)
-          }}
-        />
-      ) : null}
     </div>
   )
 }

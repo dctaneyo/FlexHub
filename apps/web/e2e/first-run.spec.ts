@@ -222,10 +222,10 @@ test.describe('signing out and back in', () => {
     shared: page,
   }) => {
     const note = async (text: string) => {
-      await page.getByRole('button', { name: 'New note' }).click()
-      await page.getByLabel('Note', { exact: true }).fill(text)
+      await page.getByRole('button', { name: 'Write a note' }).click()
+      await page.getByRole('textbox', { name: 'Note' }).fill(text)
       await page.getByRole('button', { name: 'Save', exact: true }).click()
-      // In the list on the page, not the copy of the sheet sliding away.
+      await page.getByRole('button', { name: 'Done', exact: true }).click()
       await expect(page.getByRole('main').getByText(text)).toBeVisible()
     }
     const openSignOut = async () => {

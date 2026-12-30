@@ -1,5 +1,6 @@
 import { splitName } from '@flexhub/shared'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import '../batches/batches.css'
 import { formatElapsed, limitsFromMinutes, statusWord } from '../batches/timer'
 import { Button } from '../design/Button'
@@ -8,9 +9,8 @@ import { Rule } from '../design/Rule'
 import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
 import { formatTime } from '../design/time'
-import { saveNote } from '../notes/actions'
+import { Composer } from '../notes/Composer'
 import { KIND_LABEL, readNotes } from '../notes/model'
-import { NoteSheet } from '../notes/NoteSheet'
 import { shiftLength } from '../plan/data'
 import { useSettings } from '../settings/useSettings'
 import { EmptyState } from '../shell/EmptyState'
@@ -44,6 +44,7 @@ export function PersonProfile({
   const batchRows = useRows('batchEvents')
   const noteRows = useRows('notes')
   const [writing, setWriting] = useState(false)
+  const noteField = useRef<HTMLTextAreaElement>(null)
   const limits = useMemo(
     () => limitsFromMinutes(settings.timer.watchMin, settings.timer.overMin),
     [settings.timer.watchMin, settings.timer.overMin],
@@ -159,11 +160,29 @@ export function PersonProfile({
         <Text as="h3" variant="title3" id="pn-h">
           Notes
         </Text>
-        <div>
-          <Button icon="plus" onClick={() => setWriting(true)}>
-            Add a note about {first}
-          </Button>
-        </div>
+        {writing ? (
+          <Composer
+            date={today}
+            candidates={[{ id: person.id, label: first, names: [first], last: '', tier: 0 }]}
+            note={null}
+            personId={person.id}
+            fieldRef={noteField}
+            onDone={() => setWriting(false)}
+          />
+        ) : (
+          <div>
+            <Button
+              icon="plus"
+              onClick={() => {
+                // Both inside the tap, so the keyboard comes up.
+                flushSync(() => setWriting(true))
+                noteField.current?.focus()
+              }}
+            >
+              Add a note about {first}
+            </Button>
+          </div>
+        )}
         {notes.length === 0 ? (
           <Text tone="graphite">Nothing written about {first} yet.</Text>
         ) : (
@@ -225,20 +244,6 @@ export function PersonProfile({
           </ul>
         )}
       </section>
-
-      {writing ? (
-        <NoteSheet
-          note={null}
-          people={[{ id: person.id, label: first }]}
-          initialPersonId={person.id}
-          onClose={() => setWriting(false)}
-          onRemove={() => {}}
-          onSave={(form) => {
-            void saveNote({ date: today, form })
-            setWriting(false)
-          }}
-        />
-      ) : null}
     </div>
   )
 }

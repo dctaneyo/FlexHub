@@ -24,9 +24,9 @@ test('on Schedule and Notes with nothing yet, the button leads and the notice fo
   // Tasks carry forward from earlier days, so this is a day before every other test's.
   await page.goto('/notes?day=2029-06-02')
   const heading = page.getByRole('heading', { name: 'No notes today' })
-  // A phone has the button; a tablet or desktop has the editor open instead.
-  const add = page.getByRole('button', { name: 'New note' })
-  test.skip((await add.count()) === 0, 'the editor is already open here')
+  // A phone or tablet has the note bar under the notice; a computer has the line at the top.
+  const bar = page.getByRole('button', { name: 'Write a note' })
+  test.skip((await bar.count()) === 0, 'the line is already open here')
   await expect(heading).toBeVisible()
-  expect((await add.boundingBox())?.y).toBeLessThan((await heading.boundingBox())?.y ?? 0)
+  expect((await bar.boundingBox())?.y).toBeGreaterThan((await heading.boundingBox())?.y ?? 0)
 })

@@ -131,10 +131,13 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   // Notes: what is still open beside what was written on the day.
   await page.getByRole('link', { name: 'Notes' }).click()
   const note = async (text: string, task: boolean) => {
-    // The editor is already open beside the notes: no button to press first.
-    await page.getByLabel('Note', { exact: true }).fill(text)
-    if (task) await page.getByRole('switch', { name: /Task/ }).locator('..').click()
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    // The line is already open above the notes: no button to press first.
+    const line = page.getByRole('textbox', { name: 'Note' })
+    await line.fill(text)
+    if (task)
+      await page.getByRole('group', { name: 'Type' }).getByRole('button', { name: 'Task' }).click()
+    await line.press('Enter')
+    await expect(line).toHaveValue('')
   }
   await note('Order more tape', true)
   await page.getByRole('button', { name: 'Next day' }).click()

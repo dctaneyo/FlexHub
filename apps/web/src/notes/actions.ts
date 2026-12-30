@@ -22,7 +22,7 @@ export async function saveNote(args: {
   id?: string
   form: NoteForm
   now?: number
-}): Promise<void> {
+}): Promise<string> {
   const e = await engine()
   const { form } = args
   const fields = {
@@ -36,18 +36,20 @@ export async function saveNote(args: {
   }
   if (args.id) {
     await e.update('notes', args.id, fields)
-    return
+    return args.id
   }
   const dayId = await dayIdFor(args.date)
   if (!(await e.row('days', dayId)))
     await e.update('days', dayId, { date: args.date, deletedAt: null })
-  await e.update('notes', uuidv7(), {
+  const id = uuidv7()
+  await e.update('notes', id, {
     ...fields,
     dayId,
     doneAt: null,
     createdAt: args.now ?? Date.now(),
     deletedAt: null,
   })
+  return id
 }
 
 export async function setDone(id: string, done: boolean, now = Date.now()): Promise<void> {

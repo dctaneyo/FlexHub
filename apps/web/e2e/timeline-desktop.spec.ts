@@ -304,55 +304,52 @@ test('a profile opens in a sheet over the team, and Notes keep an editor open be
   await expect(sheet).toBeVisible()
   await expect(sheet.getByRole('heading', { name: 'Batches' })).toBeVisible()
   await expect(page).toHaveURL(/\/team$/)
-  // A note about them is written from there, in a sheet over the sheet.
+  // A note about them is written right there, already about them, with the cursor in it.
   await sheet.getByRole('button', { name: /Add a note about/ }).click()
-  await page.getByLabel('Note', { exact: true }).fill('Needs a second pair of hands on pallets')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(sheet.getByText('Needs a second pair of hands on pallets')).toBeVisible()
+  await expect(sheet.getByRole('textbox', { name: 'Note' })).toBeFocused()
+  await expect(sheet.getByRole('button', { name: 'About Ren. Remove' })).toBeVisible()
+  await sheet.getByRole('textbox', { name: 'Note' }).fill('Needs a second pair of hands on pallets')
+  await sheet.getByRole('textbox', { name: 'Note' }).press('Enter')
+  await expect(sheet.locator('.fx-person__text').first()).toHaveText(
+    'Needs a second pair of hands on pallets',
+  )
   // As in Notes: the tags and date first, the note itself under them.
   const meta = await sheet.locator('.fx-person__note .fx-person__meta').first().boundingBox()
   const body = await sheet.locator('.fx-person__text').first().boundingBox()
   expect(meta?.y).toBeLessThan(body?.y ?? 0)
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  // Notes on a tablet: as on a phone, New note opens the editor in a sheet.
+  // Notes on a tablet: as on a phone, a bar at the bottom opens the note line.
   await page.getByRole('link', { name: /^Notes/ }).click()
+  const line = page.getByRole('textbox', { name: 'Note' })
   if (tablet) {
-    await page.getByRole('button', { name: 'New note' }).click()
-    await page.getByLabel('Note', { exact: true }).fill('Dock doors need a sweep')
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Write a note' }).click()
+    await line.fill('Dock doors need a sweep')
+    await line.press('Enter')
+    await expect(line).toHaveValue('')
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
     await expect(page.getByRole('button', { name: /Dock doors need a sweep/ })).toBeVisible()
     await page.waitForFunction(() => document.getAnimations().length === 0)
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
     return
   }
-  // Notes on a computer: the editor is open, so typing is the first step.
-  await expect(page.getByRole('button', { name: 'New note' })).toHaveCount(0)
-  await page.getByLabel('Note', { exact: true }).fill('Dock doors need a sweep')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Note added')).toBeVisible()
-  // It is listed, the editor is blank again, and picking the note loads it for editing.
-  const listed = page.getByRole('button', { name: /Dock doors need a sweep/ })
+  // Notes on a computer: the line is already there, so typing is the first step.
+  await expect(page.getByRole('button', { name: 'Write a note' })).toHaveCount(0)
+  await expect(line).toBeFocused()
+  await line.fill('Dock doors need a sweep')
+  await line.press('Enter')
+  // It is listed, the line is blank again, and picking the note loads it for changing.
+  const listed = page.getByRole('main').getByRole('button', { name: /Dock doors need a sweep/ })
   await expect(listed).toBeVisible()
-  await expect(page.getByLabel('Note', { exact: true })).toHaveValue('')
+  await expect(line).toHaveValue('')
   await listed.click()
-  await expect(page.getByLabel('Note', { exact: true })).toHaveValue('Dock doors need a sweep')
-  await page.getByLabel('Note', { exact: true }).fill('Dock doors need a sweep before 10')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(line).toHaveValue('Dock doors need a sweep')
+  await line.fill('Dock doors need a sweep before 10')
+  await line.press('Enter')
   await expect(page.getByRole('button', { name: /sweep before 10/ })).toBeVisible()
-  if (!tablet) {
-    // On a wide screen the editor is a floating pane that runs to 12px above the bottom, level
-    // with Floor's.
-    const editor = await page.getByRole('complementary', { name: 'Note editor' }).boundingBox()
-    expect(Math.round((editor?.y ?? 0) + (editor?.height ?? 0))).toBe(
-      (page.viewportSize()?.height ?? 0) - 12,
-    )
-  }
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
-
 test('By person marks what has happened with an icon, and quiets it', async ({
   page,
 }, testInfo) => {

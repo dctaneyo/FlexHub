@@ -95,6 +95,7 @@ export const icons = {
   more: <path d="M12 6h.01M12 12h.01M12 18h.01" strokeWidth="3" />,
 
   // Direction
+  'arrow-up': <path d="M12 19V5m-6 6l6-6 6 6" />,
   'chevron-up': <path d="M6 15l6-6 6 6" />,
   'chevron-down': <path d="M6 9l6 6 6-6" />,
   'chevron-left': <path d="M15 6l-6 6 6 6" />,

@@ -9,20 +9,31 @@ test.beforeEach(({ browserName }, testInfo) => {
   )
 })
 
+const line = (page: Page) => page.getByRole('textbox', { name: 'Note' })
+const chip = (page: Page, group: 'About' | 'Type', name: string) =>
+  page.getByRole('group', { name: group }).getByRole('button', { name })
+const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true })
+const done = (page: Page) => page.getByRole('button', { name: 'Done', exact: true })
 async function writeNote(
   page: Page,
   text: string,
   options: { task?: boolean; pin?: boolean; kind?: string } = {},
 ) {
-  await page.getByRole('button', { name: 'New note' }).click()
-  await page.getByLabel('Note', { exact: true }).fill(text)
-  if (options.kind) {
-    await page.getByRole('button', { name: /^Type/ }).click()
-    await page.getByRole('option', { name: options.kind }).click()
+  await page.getByRole('button', { name: 'Write a note' }).click()
+  // The line has the cursor at once, so the keyboard is up.
+  await expect(line(page)).toBeFocused()
+  await line(page).fill(text)
+  const on = async (name: string) => {
+    const c = chip(page, 'Type', name)
+    if ((await c.getAttribute('aria-pressed')) !== 'true') await c.click()
+    await expect(c).toHaveAttribute('aria-pressed', 'true')
   }
-  if (options.task) await page.getByRole('switch', { name: /Task/ }).locator('..').click()
-  if (options.pin) await page.getByRole('switch', { name: /Pin/ }).locator('..').click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  if (options.kind) await on(options.kind)
+  if (options.task) await on('Task')
+  if (options.pin) await on('Pin')
+  await save(page).click()
+  await expect(line(page)).toHaveValue('')
+  await done(page).click()
 }
 const item = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text })
 
@@ -70,8 +81,9 @@ test('edits and deletes a note, and undo brings it back', async ({ page }) => {
   await item(page, 'First draft')
     .getByRole('button', { name: /First draft/ })
     .click()
-  await page.getByLabel('Note', { exact: true }).fill('Second draft')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await line(page).fill('Second draft')
+  await save(page).click()
+  await expect(page.getByText('Note saved')).toBeVisible()
   await expect(item(page, 'Second draft')).toBeVisible()
   await expect(item(page, 'First draft')).toHaveCount(0)
 
@@ -85,8 +97,12 @@ test('edits and deletes a note, and undo brings it back', async ({ page }) => {
 })
 
 test('will not save an empty note', async ({ page }) => {
-  await page.goto('/notes?day=2031-06-30')
-  await page.getByRole('button', { name: 'New note' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Write something first.')).toBeVisible()
+  // Open tasks carry forward, so this is a day before any other test writes one.
+  await page.goto('/notes?day=2028-06-30')
+  await page.getByRole('button', { name: 'Write a note' }).click()
+  await expect(save(page)).toBeDisabled()
+  await line(page).fill('   ')
+  await line(page).press('Enter')
+  await done(page).click()
+  await expect(page.getByRole('heading', { name: 'No notes today' })).toBeVisible()
 })
