@@ -136,8 +136,11 @@
   .fx-daywrap__back:active {
     transform: scale(1.05);
   }
+  /* The day in the header: one width whatever the date says, wide enough for the longest
+     ("Wed, May 12"), so the arrows and the frame round it never move. */
   .fx-team__day {
-    width: auto;
+    width: 14rem;
+    max-width: 100%;
   }
   /* Words in a group (Focus, Now, Done) are plain red type in the shared capsule. */
   .fx-timeline__steps > .fx-button {

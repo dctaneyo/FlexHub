@@ -238,8 +238,7 @@
     align-items: start;
     padding-bottom: var(--space-1);
   }
-  .fx-shell__bar:has(.fx-daywrap[data-away]) > .fx-shell__tools,
-  .fx-shell__bar:has(.fx-daywrap[data-away]) > .fx-shell__title {
+  .fx-shell__bar:has(.fx-daywrap[data-away]) > .fx-shell__tools {
     min-height: var(--header-h);
   }
   /* The day: two arrows and the date as plain type, with no boxes. Each is still a full-size target. */
@@ -247,20 +246,19 @@
     display: flex;
     align-items: center;
     flex: 0 1 auto;
-    width: auto;
     gap: 0;
     min-width: 0;
-    max-width: 20rem;
   }
   .fx-shell__bar .fx-team__day .fx-icon-button {
     color: var(--on-frame-dim);
   }
   .fx-shell__bar .fx-team__day .fx-field {
+    flex: 1;
     width: auto;
     min-width: 0;
   }
   .fx-shell__bar .fx-picker__trigger {
-    width: auto;
+    width: 100%;
     justify-content: center;
     padding: 0 var(--space-2);
     border: 0;
@@ -304,6 +302,11 @@
     }
     .fx-shell__bar > .fx-daywrap {
       grid-area: day;
+    }
+    .fx-shell__bar:has(.fx-daywrap[data-away]) > .fx-shell__title {
+      display: flex;
+      align-items: center;
+      height: var(--header-h);
     }
     .fx-shell__bar > .fx-shell__tools {
       grid-area: tools;

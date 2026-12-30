@@ -454,20 +454,35 @@ test.describe('accessibility and tap targets', () => {
   })
 })
 
-test('another day frames the date, with the way back inside', async ({ page }) => {
+test('another day frames the date, with the way back inside, and nothing moves', async ({
+  page,
+}) => {
   await page.goto('/notes')
   const frame = page.locator('.fx-daywrap')
-  const date = () => page.getByRole('button', { name: 'Next day' }).boundingBox()
+  const title = page.getByRole('heading', { level: 1 })
+  /** Where the date control is, and the middle of the screen's name (hidden on a phone). */
+  const places = async () => {
+    const name = await title.boundingBox()
+    return {
+      control: await page.locator('.fx-team__day').boundingBox(),
+      name: name && name.width > 1 ? Math.round(name.y + name.height / 2) : null,
+    }
+  }
   await expect(frame).not.toHaveAttribute('data-away', 'true')
-  const before = await date()
+  const today = await places()
+  expect(today.control?.width).toBe(224)
   // A phone leaves as much room above the header's controls as below the tab bar.
-  if ((page.viewportSize()?.width ?? 0) < 768) expect(before?.y).toBeGreaterThanOrEqual(11)
+  if ((page.viewportSize()?.width ?? 0) < 768) expect(today.control?.y).toBeGreaterThanOrEqual(11)
+
   await page.getByRole('button', { name: 'Next day' }).click()
   await expect(frame).toHaveAttribute('data-away', 'true')
-  // The control stays where it was, so a second tap lands on the same arrow.
-  const after = await date()
-  expect(Math.abs((after?.x ?? 0) - (before?.x ?? 0))).toBeLessThan(12)
-  expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(3)
+  expect(await places()).toEqual(today)
+  // The widest date there is takes no more room than any other.
+  await page.goto('/notes?day=2027-05-12')
+  await expect(page.getByText('Wed, May 12')).toBeVisible()
+  expect(await places()).toEqual(today)
+
   await frame.getByRole('button', { name: /Not today • Back to today/ }).click()
   await expect(frame).not.toHaveAttribute('data-away', 'true')
+  expect(await places()).toEqual(today)
 })
