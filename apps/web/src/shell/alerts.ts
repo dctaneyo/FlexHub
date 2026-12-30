@@ -45,8 +45,17 @@ export function useTabAlerts(): TabAlerts {
   return useMemo(
     () =>
       dayId
-        ? countAlerts({ members, entries, batches, now, today, rules: settings.rules, limits })
+        ? countAlerts({
+            members,
+            entries,
+            batches,
+            now,
+            today,
+            rules: settings.rules,
+            limits,
+            mealWarning: settings.mealWarning,
+          })
         : NO_ALERTS,
-    [dayId, members, entries, batches, now, today, settings.rules, limits],
+    [dayId, members, entries, batches, now, today, settings.rules, settings.mealWarning, limits],
   )
 }

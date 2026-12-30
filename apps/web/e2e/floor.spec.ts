@@ -373,7 +373,22 @@ test('a meal not taken at 5.75 hours shows on the Floor, quietly and in red, and
   }
   await expect(live).toHaveCount(0)
   await expect(hot).toHaveCount(0)
+  // Someone not logging meals can switch the warning off: the card and the red are gone.
+  const warn = () => page.getByRole('switch', { name: /Warn when someone nears 6 hours/ })
+  await page.goto('/settings')
+  await expect(warn()).toBeChecked()
+  await warn().click()
+  await expect(warn()).not.toBeChecked()
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  await expect(live).toHaveCount(0)
+  await expect(page.locator('.fx-tile[data-compliance]')).toHaveCount(0)
+  // Every test shares the account, so it goes back on.
+  await page.goto('/settings')
+  await warn().click()
+  await expect(warn()).toBeChecked()
+  await page.waitForTimeout(600)
 })
+
 test('on a phone a name opens their day in a sheet, where the shift can be changed and undone', async ({
   page,
 }) => {

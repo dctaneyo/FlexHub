@@ -208,7 +208,10 @@ export function FloorScreen() {
     [carried.entries, dayId, entryRows.rows],
   )
   const infoById = new Map<string, FloorInfo>(
-    crew.map((m) => [m.id, floorInfo(m, entries, minutesNow, now, settings.rules)]),
+    crew.map((m) => [
+      m.id,
+      floorInfo(m, entries, minutesNow, now, settings.rules, settings.mealWarning),
+    ]),
   )
   // Whether anyone has a break or meal yet, so a day with no schedule says so once instead of
   // offering to add one to everybody.

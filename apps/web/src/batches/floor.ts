@@ -83,6 +83,8 @@ export function floorInfo(
   nowMin: number | null,
   nowMs: number,
   rules: Rules = DEFAULT_RULES,
+  /** Whether to warn about a meal nearing 6 hours. */
+  mealWarning = true,
 ): FloorInfo {
   const mine = entries.filter((e) => e.shiftId === member.id).sort(byTime)
   const open = mine.filter((e) => !isDone(e))
@@ -92,7 +94,7 @@ export function floorInfo(
   const out = awayNow([member], mine, nowMs)[0]
   const hours = working(member)
   const endMin = hours.endMin
-  const compliance = mealComplianceFor(member, mine, nowMin, rules)
+  const compliance = mealWarning ? mealComplianceFor(member, mine, nowMin, rules) : null
   const base = {
     next,
     missed,

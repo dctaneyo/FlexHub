@@ -70,17 +70,6 @@ describe('countAlerts', () => {
       { name: 'c', markMin: 13 * 60, shiftId: 'c', mealId: null },
     ])
   })
-  it('counts breaks and meals that are due, and how many are well late', () => {
-    const r = countAlerts({
-      ...base,
-      members: crew,
-      entries: [entry('1', 'a', 8 * 60 + 40), entry('2', 'b', 9 * 60), entry('3', 'c', 10 * 60)],
-      batches: [],
-      now: at(9, 5),
-    })
-    expect(r).toMatchObject({ due: 2, dueLate: 1 })
-  })
-
   it('counts running batches at the yellow limit and over, one per person', () => {
     const batch = (
       id: string,
@@ -115,18 +104,13 @@ describe('countAlerts', () => {
       batches: [{ id: 'b', shiftId: 'l', startedAt: now - min(40), stoppedAt: null }],
       now,
     })
-    expect(r).toEqual({ due: 0, dueLate: 0, watch: 0, over: 0, compliance: [] })
+    expect(r).toEqual({ watch: 0, over: 0, compliance: [] })
   })
 
-  it('has no due count when the day is not today', () => {
-    const r = countAlerts({
-      ...base,
-      today: '2026-12-01',
-      members: crew,
-      entries: [entry('1', 'a', 8 * 60)],
-      batches: [],
-      now: at(9),
-    })
-    expect(r.due).toBe(0)
+  it('does not warn about meals with the warning switched off, or on another day', () => {
+    const args = { ...base, members: crew, entries: [], batches: [], now: at(12, 50) }
+    expect(countAlerts(args).compliance).toHaveLength(3)
+    expect(countAlerts({ ...args, mealWarning: false }).compliance).toEqual([])
+    expect(countAlerts({ ...args, today: '2026-12-01' }).compliance).toEqual([])
   })
 })

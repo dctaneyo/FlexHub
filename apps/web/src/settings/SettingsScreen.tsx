@@ -26,6 +26,7 @@ import {
   type FieldId,
   KEEP_AWAKE,
   lengthText,
+  MEAL_WARNING,
   resolveSettings,
 } from './model'
 import { NameList } from './NameList'
@@ -161,6 +162,16 @@ export function SettingsScreen() {
           <div className="fx-settings__column">{SECTIONS.slice(2).map(rules)}</div>
         </div>
         <div className="fx-settings__column">
+          <section className="fx-settings__section" aria-label="Meal warning">
+            <Text as="h2" variant="title3">
+              Meal warning
+            </Text>
+            <Switch
+              label="Warn when someone nears 6 hours with no meal logged"
+              checked={settings.mealWarning}
+              onChange={(on) => void saveSetting(MEAL_WARNING, on)}
+            />
+          </section>
           <section className="fx-settings__section" aria-label="Screen">
             <Text as="h2" variant="title3">
               Screen

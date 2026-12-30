@@ -55,9 +55,9 @@ test('Floor says what needs you, and who is away is visible on the tiles', async
       .filter({ has: page.locator('.fx-tile__name', { hasText: new RegExp(`^${name}$`) }) })
   // At 7:00 nothing needs anyone, so the tab is quiet.
   await expect(floor).not.toContainText('need you')
-  // Two hours on, breaks are due: Floor says how many without opening it, and Schedule stays quiet.
+  // Two hours on, breaks are due. Not everyone's get logged, so no tab counts them.
   await page.clock.runFor('02:30:00')
-  await expect(floor).toContainText('need you')
+  await expect(floor).not.toContainText('need you')
   await expect(schedule).not.toContainText('need you')
   await floor.click()
   const due = page

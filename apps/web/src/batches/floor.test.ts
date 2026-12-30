@@ -1,3 +1,4 @@
+import { DEFAULT_RULES } from '@flexhub/shared'
 import { describe, expect, it } from 'vitest'
 import type { EntryRow } from '../schedule/model'
 import type { Member } from '../team/roster'
@@ -222,5 +223,9 @@ describe('meal compliance on a tile', () => {
   it('goes away once the meal is taken', () => {
     const had = entry('m', 'meal', h(10), { takenAt: at(11, 50) })
     expect(floorInfo(member(), [had], h(11, 55), at(11, 55)).compliance).toBeNull()
+    // With the warning switched off, a meal that was never logged says nothing of the kind.
+    const quiet = floorInfo(member(), [meal], h(11, 50), at(11, 50), DEFAULT_RULES, false)
+    expect(quiet.compliance).toBeNull()
+    expect(quiet.line?.kind).not.toBe('compliance')
   })
 })

@@ -18,7 +18,6 @@ import { statusOf, statusWord } from './timer'
 const kindWord = (kind: 'break' | 'meal') => (kind === 'break' ? 'Break' : 'Meal')
 const ACTION_LABEL: Record<NeedItem['action'], string> = {
   'send-meal': 'Send Meal',
-  'send-break': 'Send Break',
   stop: 'Stop',
   back: 'Back',
 }

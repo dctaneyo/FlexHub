@@ -39,6 +39,8 @@ export interface AppSettings {
   timer: { watchMin: number; overMin: number }
   /** Keep the screen on while a batch timer is running. */
   keepAwake: boolean
+  /** Warn when someone nears 6 hours with no meal logged. Off for anyone not logging meals. */
+  mealWarning: boolean
   /** The work centers to choose from. Fulfillment is first and always there. */
   centers: string[]
   /** Work centers left off the printed grid. New ones are on until they are turned off. */
@@ -191,6 +193,7 @@ const byId = new Map(FIELDS.map((f) => [f.id, f]))
 export const fieldOf = (id: FieldId): Field => byId.get(id) as Field
 
 export const KEEP_AWAKE = 'keepAwake'
+export const MEAL_WARNING = 'mealWarning'
 /** Saved on its own and kept when every setting is put back, since it is a list, not a rule. */
 export const WORK_CENTERS = 'workCenters'
 export const PRINT_HIDDEN = 'printHidden'
@@ -225,7 +228,11 @@ function resolveShortNames(saved: unknown): Record<string, string> {
   return out
 }
 /** Every name a setting can be saved under. */
-export const SETTING_KEYS: readonly string[] = [...FIELDS.map((f) => f.id), KEEP_AWAKE]
+export const SETTING_KEYS: readonly string[] = [
+  ...FIELDS.map((f) => f.id),
+  KEEP_AWAKE,
+  MEAL_WARNING,
+]
 
 type Values = Record<FieldId, number>
 
@@ -283,6 +290,7 @@ export function resolveSettings(saved: Readonly<Record<string, unknown>>): AppSe
     },
     timer: { watchMin: values['timer.watch'], overMin: values['timer.over'] },
     keepAwake: saved[KEEP_AWAKE] !== false,
+    mealWarning: saved[MEAL_WARNING] !== false,
     centers: resolveCenters(saved[WORK_CENTERS]),
     printHidden: Array.isArray(saved[PRINT_HIDDEN])
       ? (saved[PRINT_HIDDEN] as unknown[])

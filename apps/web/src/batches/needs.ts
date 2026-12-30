@@ -7,10 +7,10 @@ import { type Limits, statusOf } from './timer'
 export interface NeedItem {
   member: Member
   /** The thing that needs doing, as the button that does it. */
-  action: 'send-meal' | 'send-break' | 'stop' | 'back'
+  action: 'send-meal' | 'stop' | 'back'
   /** What is going on, in a few words. */
   text: string
-  /** `over` is a meal, or a timer past its limit; `watch` is everything else. */
+  /** `over` is a meal at risk, or a timer past its limit; `watch` is everything else. */
   tone: 'over' | 'watch'
   entry: EntryRow | null
   /** A meal not taken at 5.75 hours: above everything else. */
@@ -19,12 +19,12 @@ export interface NeedItem {
 const ORDER: Record<NeedItem['action'], number> = {
   'send-meal': 0,
   stop: 1,
-  'send-break': 2,
-  back: 3,
+  back: 2,
 }
 /**
- * Who needs something done right now, most urgent first: meals that are due, timers
- * that are long or over, breaks that are due, and people due back from a break or meal.
+ * Who needs something done right now, most urgent first: meals at risk, timers that are long or
+ * over, and people due back from a break or meal. A break or meal that is merely due is not listed:
+ * the tile shows its time, and not everyone's is logged.
  */
 export function needsYou(args: {
   members: readonly Member[]
@@ -38,7 +38,6 @@ export function needsYou(args: {
   for (const member of args.members) {
     const info = args.info.get(member.id)
     if (!info) continue
-    const next = info.next
     const owed = info.entries.find((e) => e.kind === 'meal' && e.takenAt === null) ?? null
     if (info.compliance)
       out.push({
@@ -48,19 +47,6 @@ export function needsYou(args: {
         tone: 'over',
         entry: owed,
         compliance: true,
-      })
-    else if (
-      info.mealAlert === 'urgent' &&
-      next?.kind === 'meal' &&
-      next.startMin <= minuteOfDay(args.nowMs)
-    )
-      // Only a meal that is due now: one still coming has its pill on the tile and waits.
-      out.push({
-        member,
-        action: 'send-meal',
-        text: `Meal due ${formatTime(next.startMin)}`,
-        tone: 'over',
-        entry: next,
       })
     const ms = args.timers.get(member.id)
     if (ms !== undefined) {
@@ -74,14 +60,6 @@ export function needsYou(args: {
           entry: null,
         })
     }
-    if (info.line?.kind === 'due' && next?.kind === 'break')
-      out.push({
-        member,
-        action: 'send-break',
-        text: `Break due ${formatTime(next.startMin)}`,
-        tone: 'watch',
-        entry: next,
-      })
     if (info.away) {
       const backBy = (info.away.takenAt ?? 0) + info.away.lengthMin * 60_000
       if (backBy <= args.nowMs + 120_000)
