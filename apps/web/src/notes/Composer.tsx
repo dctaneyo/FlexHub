@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '../design/Button'
 import { IconButton } from '../design/IconButton'
-import { removeNote, saveNote } from './actions'
+import { changeNote, removeNote, saveNote } from './actions'
 import { atQuery, type Candidate, cleanBody, detectNote, suggest } from './detect'
 import { type Draft, EMPTY_DRAFT, readDraft, writeDraft } from './draft'
 import { KIND_LABEL, type Note, type NoteKind } from './model'
@@ -22,13 +22,12 @@ export interface ComposerProps {
   autoFocus?: boolean
   /** Keep a half-written new note while you are elsewhere. */
   keepDraft?: boolean
-  /** A changed note was saved. */
+  /** A changed note was saved with the arrow or Return. */
   onChanged?: () => void
   /** A new note was saved. */
   onSaved?: () => void
   onDelete?: (note: Note) => void
-  onCancelEdit?: () => void
-  /** Shows a Done button that puts the line away. */
+  /** Shows a Done button that puts the line away. New words in a changed note are kept. */
   onDone?: () => void
   /** The text field, so a tap elsewhere can raise the keyboard at once. */
   fieldRef?: React.RefObject<HTMLTextAreaElement | null>
@@ -42,20 +41,7 @@ export interface ComposerProps {
 export function Composer(props: ComposerProps) {
   const { note } = props
   const [draft, setDraft] = useState<Draft>(() =>
-    note
-      ? {
-          text: note.body,
-          // Changing a note never re-reads the words: what it says it is stays unless you tap.
-          picks: {
-            personId: note.personId,
-            kind: note.kind,
-            isTask: note.isTask,
-            pinned: note.pinned,
-          },
-        }
-      : props.keepDraft
-        ? readDraft()
-        : EMPTY_DRAFT,
+    note ? { text: note.body, picks: {} } : props.keepDraft ? readDraft() : EMPTY_DRAFT,
   )
   const [status, setStatus] = useState<
     { savedId: string; savedText: string } | { error: string } | null
@@ -68,18 +54,24 @@ export function Composer(props: ComposerProps) {
     setDraft(next)
     if (!note && props.keepDraft) writeDraft(next)
   }
-  const pick = (more: Draft['picks']) => update({ text, picks: { ...picks, ...more } })
+  // A new note keeps what was tapped until it is saved. One already written changes at once.
+  const pick = (more: Draft['picks'], words = text) => {
+    if (!note) return update({ text: words, picks: { ...picks, ...more } })
+    if (words !== text) update({ text: words, picks })
+    void changeNote(note.id, more).catch(() => setStatus({ error: 'Not saved. Try that again.' }))
+  }
 
   const read = detectNote(text, props.candidates)
   const auto = note === null
   const only = read.people.length === 1 && read.unsure.length === 0 ? read.people[0] : undefined
-  const personId =
-    picks.personId !== undefined
+  const personId = note
+    ? note.personId
+    : picks.personId !== undefined
       ? picks.personId
-      : (props.personId ?? (auto ? (only?.id ?? null) : null))
-  const kind = picks.kind !== undefined ? picks.kind : auto ? read.kind : null
-  const isTask = picks.isTask ?? (auto ? read.task : false)
-  const pinned = picks.pinned ?? false
+      : (props.personId ?? only?.id ?? null)
+  const kind = note ? note.kind : picks.kind !== undefined ? picks.kind : read.kind
+  const isTask = note ? note.isTask : (picks.isTask ?? read.task)
+  const pinned = note ? note.pinned : (picks.pinned ?? false)
   const person = props.candidates.find((c) => c.id === personId)
 
   const at = atQuery(text)
@@ -104,6 +96,25 @@ export function Composer(props: ComposerProps) {
     if (props.autoFocus) field.current?.focus({ preventScroll: true })
   }, [])
 
+  // New words in a written note are kept however you leave it: Done, another note, another
+  // screen. Only Escape and Delete let them go.
+  const leaving = useRef({ note, text, keep: true })
+  leaving.current = { ...leaving.current, note, text }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only as it goes away, and the day of a written note never changes
+  useEffect(() => {
+    leaving.current.keep = true
+    return () => {
+      const last = leaving.current
+      if (!last.keep || !last.note || last.text === last.note.body || !last.text.trim()) return
+      const { id, personId, kind, isTask, pinned } = last.note
+      void saveNote({
+        date: props.date,
+        id,
+        form: { body: last.text, personId, kind, isTask, pinned },
+      }).catch(() => {})
+    }
+  }, [])
+
   const save = async (asTask = false) => {
     if (cleanBody(text) === '') return
     const was = draft
@@ -116,6 +127,7 @@ export function Composer(props: ComposerProps) {
     }
     // Cleared at once so the next one can be typed; put back if it could not be kept.
     if (!note) update(EMPTY_DRAFT)
+    else leaving.current.keep = false
     try {
       const id = await saveNote({ date: props.date, id: note?.id, form })
       if (note) props.onChanged?.()
@@ -124,6 +136,7 @@ export function Composer(props: ComposerProps) {
         props.onSaved?.()
       }
     } catch {
+      leaving.current.keep = true
       if (!note) update(was)
       setStatus({ error: 'Not saved. Your note is still here.' })
     }
@@ -140,8 +153,7 @@ export function Composer(props: ComposerProps) {
       onClick={() => {
         if (at !== null) {
           // "@ab" becomes the name.
-          const next = text.replace(/@[\p{L}'-]*$/u, `${c.names[0] ?? c.label} `)
-          update({ text: next, picks: { ...picks, personId: c.id } })
+          pick({ personId: c.id }, text.replace(/@[\p{L}'-]*$/u, `${c.names[0] ?? c.label} `))
         } else pick({ personId: pressed ? null : c.id })
       }}
     >
@@ -173,12 +185,12 @@ export function Composer(props: ComposerProps) {
             <Button
               variant="quiet"
               className="fx-text-button"
-              onClick={() => props.onDelete?.(note)}
+              onClick={() => {
+                leaving.current.keep = false
+                props.onDelete?.(note)
+              }}
             >
               Delete note
-            </Button>
-            <Button variant="quiet" className="fx-plain-button" onClick={props.onCancelEdit}>
-              Cancel
             </Button>
           </>
         ) : status && 'savedId' in status && text === '' ? (
@@ -241,8 +253,10 @@ export function Composer(props: ComposerProps) {
           }}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
+              // In a written note, Escape lets the new words go.
+              leaving.current.keep = false
               event.currentTarget.blur()
-              ;(note ? props.onCancelEdit : props.onDone)?.()
+              props.onDone?.()
               return
             }
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return

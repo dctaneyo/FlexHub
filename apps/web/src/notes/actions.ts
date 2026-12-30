@@ -52,6 +52,17 @@ export async function saveNote(args: {
   return id
 }
 
+/** Changes only what is given, the moment a chip is tapped on a note already written. */
+export async function changeNote(
+  id: string,
+  fields: Partial<Pick<NoteForm, 'kind' | 'personId' | 'isTask' | 'pinned'>>,
+): Promise<void> {
+  await (await engine()).update('notes', id, {
+    ...fields,
+    // A note that stops being a task is no longer waiting to be done.
+    ...(fields.isTask === false ? { doneAt: null } : {}),
+  })
+}
 export async function setDone(id: string, done: boolean, now = Date.now()): Promise<void> {
   await (await engine()).update('notes', id, { doneAt: done ? now : null })
 }

@@ -155,8 +155,7 @@ export function NotesScreen() {
         putAway()
       }}
       onDelete={remove}
-      onCancelEdit={putAway}
-      onDone={desktop ? undefined : putAway}
+      onDone={desktop && !editing ? undefined : putAway}
     />
   )
   const sections = (

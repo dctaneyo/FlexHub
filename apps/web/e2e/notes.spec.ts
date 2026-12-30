@@ -96,6 +96,41 @@ test('edits and deletes a note, and undo brings it back', async ({ page }) => {
   await expect(item(page, 'Second draft')).toBeVisible()
 })
 
+test('on a note already written, Task and Pin change it at once, and Done keeps new words', async ({
+  page,
+}) => {
+  await page.goto('/notes?day=2030-02-05')
+  await writeNote(page, 'Sweep the back dock')
+  const note = item(page, 'Sweep the back dock')
+  const open = () => note.getByRole('button', { name: /Sweep the back dock/ }).click()
+  await open()
+  // No Save needed: the note in the list follows each tap, on and off again.
+  for (const [button, tag] of [
+    ['Task', 'Task'],
+    ['Pin', 'Pinned'],
+    ['Coaching', 'Coaching'],
+  ] as const) {
+    await chip(page, 'Type', button).click()
+    await expect(chip(page, 'Type', button)).toHaveAttribute('aria-pressed', 'true')
+    await expect(note).toContainText(tag)
+    await chip(page, 'Type', button).click()
+    await expect(chip(page, 'Type', button)).toHaveAttribute('aria-pressed', 'false')
+    await expect(note).not.toContainText(tag)
+  }
+  await chip(page, 'Type', 'Pin').click()
+  await done(page).click()
+  await expect(note).toContainText('Pinned')
+  // New words are kept by Done, and by picking another note; Escape lets them go.
+  await open()
+  await line(page).fill('Sweep the back dock at 2')
+  await done(page).click()
+  await expect(note).toContainText('Sweep the back dock at 2')
+  await expect(note).toContainText('Pinned')
+  await open()
+  await line(page).fill('Never mind')
+  await line(page).press('Escape')
+  await expect(note).toContainText('Sweep the back dock at 2')
+})
 test('will not save an empty note', async ({ page }) => {
   // Open tasks carry forward, so this is a day before any other test writes one.
   await page.goto('/notes?day=2028-06-30')
