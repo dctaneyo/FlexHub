@@ -59,12 +59,13 @@ export const icons = {
       <path d="M9 5v14" />
     </>
   ),
-  // A cog, for settings of every kind.
+  // A cog, for settings of every kind. From Lucide (lucide.dev, ISC license), which draws it with
+  // round corners, so this one keeps them.
   settings: (
-    <>
-      <path d="M10.3 2.5h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.8.5v3.4l-2.8.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.8h-3.4l-.5-2.8-1.7-.7-2.3 1.6-2.4-2.4L5 16.8l-.7-1.7-2.8-.5v-3.4l2.8-.5L5 9 3.4 6.7l2.4-2.4 2.3 1.6 1.7-.7z" />
+    <g strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
       <circle cx="12" cy="12" r="3" />
-    </>
+    </g>
   ),
   /** A doorway with an arrow leaving it. */
   'sign-out': (
