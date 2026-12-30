@@ -223,10 +223,11 @@ test.describe('signing out and back in', () => {
   }) => {
     const note = async (text: string) => {
       await page.getByRole('button', { name: 'Write a note' }).click()
-      await page.getByRole('textbox', { name: 'Note' }).fill(text)
-      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await page.keyboard.type(text)
       await page.getByRole('button', { name: 'Done', exact: true }).click()
-      await expect(page.getByRole('main').getByText(text)).toBeVisible()
+      await expect(page.getByRole('listitem').filter({ hasText: text })).toBeVisible()
+      // Typed lines are written a moment after the last key.
+      await page.waitForTimeout(600)
     }
     const openSignOut = async () => {
       await page.getByRole('button', { name: 'Settings' }).click()
@@ -254,7 +255,7 @@ test.describe('signing out and back in', () => {
       "1 change hasn't sent. Signing out loses it.",
     )
     await page.getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.getByText('Not sent yet')).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: 'Not sent yet' })).toBeVisible()
     await page.context().setOffline(false)
     await expect(page.locator('.fx-sync')).toHaveText('Synced')
 
@@ -285,8 +286,10 @@ test.describe('signing out and back in', () => {
     await page.keyboard.type(E2E_PIN)
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await page.goto('/notes?day=2031-09-09')
-    await expect(page.getByText('Saved on the server')).toBeVisible()
-    await expect(page.getByText('Not sent yet')).toBeVisible()
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'Saved on the server' }),
+    ).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: 'Not sent yet' })).toBeVisible()
   })
   test('five wrong tries lock the keypad, and say for how long', async ({ shared: page }) => {
     await page

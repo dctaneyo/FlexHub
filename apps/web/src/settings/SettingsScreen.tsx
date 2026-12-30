@@ -11,7 +11,14 @@ import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
 import { addCenter, OWNED_CENTER, removeCenter } from '../team/centers'
 import { addTask } from '../team/support'
-import { resetSettings, saveCenters, saveSetting, saveShortNames, saveTasks } from './actions'
+import {
+  resetSettings,
+  saveCenters,
+  saveNoteWords,
+  saveSetting,
+  saveShortNames,
+  saveTasks,
+} from './actions'
 import {
   boundsFor,
   FIELDS,
@@ -22,6 +29,7 @@ import {
   resolveSettings,
 } from './model'
 import { NameList } from './NameList'
+import { NoteKeywords } from './NoteKeywords'
 import { useSettings } from './useSettings'
 import './settings.css'
 
@@ -212,6 +220,7 @@ export function SettingsScreen() {
               return null
             }}
           />
+          <NoteKeywords words={settings.noteWords} onSave={(next) => void saveNoteWords(next)} />
         </div>
       </div>
       <div className="fx-settings__reset">

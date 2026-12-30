@@ -130,17 +130,19 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
 
   // Notes: what is still open beside what was written on the day.
   await page.getByRole('link', { name: 'Notes' }).click()
+  // The cursor is waiting on the day's last line: just type.
+  const cursor = page.locator('[data-line]:focus')
   const note = async (text: string, task: boolean) => {
-    // The line is already open above the notes: no button to press first.
-    const line = page.getByRole('textbox', { name: 'Note' })
-    await line.fill(text)
-    if (task)
-      await page.getByRole('group', { name: 'Type' }).getByRole('button', { name: 'Task' }).click()
-    await line.press('Enter')
-    await expect(line).toHaveValue('')
+    await expect(cursor).toBeFocused()
+    await page.keyboard.type(text)
+    if (task) await page.getByRole('button', { name: 'Task', exact: true }).click()
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await expect(cursor).toHaveCount(0)
   }
   await note('Order more tape', true)
+  await page.waitForTimeout(600)
   await page.getByRole('button', { name: 'Next day' }).click()
+  await page.getByRole('button', { name: 'New line' }).or(page.locator('.fx-notes__more')).click()
   await note('Walked the dock', false)
   await expect(page.getByRole('heading', { name: 'Still open' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'This day' })).toBeVisible()

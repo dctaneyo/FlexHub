@@ -94,6 +94,21 @@ export const icons = {
 
   more: <path d="M12 6h.01M12 12h.01M12 18h.01" strokeWidth="3" />,
 
+  // Working on a line of notes
+  checkbox: (
+    <>
+      <path d="M4 4h16v16H4z" />
+      <path d="M8 12.5l3 3 5-6" />
+    </>
+  ),
+  indent: <path d="M20 4v16M4 12h12M12 8l4 4-4 4" />,
+  outdent: <path d="M4 4v16M20 12H8M12 8l-4 4 4 4" />,
+  mention: (
+    <>
+      <circle cx="12" cy="12" r="3.5" />
+      <path d="M15.5 8.5v5a2.75 2.75 0 0 0 5.5 0V12a9 9 0 1 0-4 7.5" />
+    </>
+  ),
   // Direction
   'arrow-up': <path d="M12 19V5m-6 6l6-6 6 6" />,
   'chevron-up': <path d="M6 15l6-6 6 6" />,

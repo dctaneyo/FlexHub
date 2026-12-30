@@ -285,8 +285,16 @@ export async function mergePeople(fromId: string, toId: string): Promise<{ twice
     if (target.has(row.fields.dayId)) twice++
     await engine.update('dayTms', row.id, { personId: toId })
   }
-  for (const note of await engine.rows('notes'))
-    if (note.fields.personId === fromId) await engine.update('notes', note.id, { personId: toId })
+  for (const note of await engine.rows('notes')) {
+    const list = Array.isArray(note.fields.people) ? (note.fields.people as string[]) : null
+    if (note.fields.personId !== fromId && !list?.includes(fromId)) continue
+    const people = list && [...new Set(list.map((p) => (p === fromId ? toId : p)))]
+    await engine.update(
+      'notes',
+      note.id,
+      people ? { people, personId: people[0] ?? null } : { personId: toId },
+    )
+  }
   const from = await engine.row('people', fromId)
   const to = await engine.row('people', toId)
   if (from?.fields.preferredName && !to?.fields.preferredName)

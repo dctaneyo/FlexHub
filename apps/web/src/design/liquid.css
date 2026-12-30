@@ -118,6 +118,10 @@
   .fx-glass-group > [data-variant="primary"] {
     color: var(--spruce);
   }
+  /* A switch in a group that is on, such as Task above the keyboard: a red icon. */
+  .fx-glass-group > .fx-icon-button[aria-pressed="true"] {
+    color: var(--spruce);
+  }
   .fx-team__day {
     width: auto;
   }

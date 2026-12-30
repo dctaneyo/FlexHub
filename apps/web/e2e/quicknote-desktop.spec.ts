@@ -9,12 +9,13 @@ test.beforeEach(({ browserName }, testInfo) => {
 })
 
 // Made-up people, two of them with the same first name.
-const GRID = `Fulfillment3
+const GRID = `Fulfillment4
 Fulfillment
 Fulfillment
 Qa, Sam (8701)6a-230p (8.00)
 Qbee, Alex (8702)6a-230p (8.00)
-Qcee, Alex (8703)7a-330p (8.00)`
+Qcee, Alex (8703)7a-330p (8.00)
+Qdee, Moe (8704)7a-330p (8.00)`
 
 const importIt = async (page: Page, day: string) => {
   await page.clock.install({
@@ -33,12 +34,12 @@ const importIt = async (page: Page, day: string) => {
   await sheet.getByRole('button', { name: 'Read the grid' }).click()
   await page
     .getByRole('dialog', { name: 'Check the team' })
-    .getByRole('button', { name: /^Add 3 to/ })
+    .getByRole('button', { name: /^Add 4 to/ })
     .click()
-  await expect(page.getByText(/^Added 3 to/)).toBeVisible()
+  await expect(page.getByText(/^Added 4 to/)).toBeVisible()
 }
 
-test('a note is typed and goes: who, what kind and task are read from the words', async ({
+test('who, what kind and task are read from each line as it is typed', async ({
   page,
 }, testInfo) => {
   const phone = testInfo.project.name === 'phone-light'
@@ -47,69 +48,48 @@ test('a note is typed and goes: who, what kind and task are read from the words'
   const word = phone ? 'phone' : 'desk'
   await importIt(page, day)
   await page.getByRole('link', { name: /^Notes/ }).click()
-  const line = page.getByRole('textbox', { name: 'Note' })
-  const about = page.getByRole('group', { name: 'About' })
-  const type = page.getByRole('group', { name: 'Type' })
-  const listed = (text: string) =>
-    page.getByRole('main').getByRole('listitem').filter({ hasText: text })
+  const cursor = page.locator('[data-line]:focus')
+  const item = (text: string) => page.getByRole('listitem').filter({ hasText: text })
+  const tags = page.getByRole('group', { name: 'Tags' })
+  // A computer has the cursor ready; a phone takes one tap.
   if (phone) await page.getByRole('button', { name: 'Write a note' }).click()
-  await expect(line).toBeFocused()
+  await expect(cursor).toBeFocused()
 
-  // Who and what kind light up as it is typed; one tap marks it a task; Return saves.
-  await line.pressSequentially(`retrain sam on rts ${word}`)
-  await expect(about.getByRole('button', { name: 'About Sam. Remove' })).toBeVisible()
-  await expect(type.getByRole('button', { name: 'Training' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await type.getByRole('button', { name: 'Task' }).click()
-  await expect(line).toBeFocused()
-  await line.press('Enter')
-  const first = listed(`Retrain sam on rts ${word}`)
-  await expect(first).toContainText('Training')
-  await expect(first).toContainText('Task')
-  await expect(first).toContainText('Sam')
+  // A line about several people recognizes every one of them.
+  await page.keyboard.type(`great job sam and moe for helping ${word}`)
+  const many = item(`helping ${word}`)
+  await expect(many.getByRole('button', { name: 'Remove Sam' })).toBeVisible()
+  await expect(many.getByRole('button', { name: 'Remove Moe' })).toBeVisible()
+  await expect(many).toContainText('Recognition')
 
-  // The line is ready for the next one. Two called Alex: it asks.
-  await expect(line).toBeFocused()
-  await expect(line).toHaveValue('')
-  await line.pressSequentially(`great job alex ${word}`)
-  await expect(about).toContainText('Which one?')
-  await about.getByRole('button', { name: 'Alex Qc' }).click()
-  await line.press('Enter')
-  await expect(listed(`Great job alex ${word}`)).toContainText('Alex Qc')
-  await expect(listed(`Great job alex ${word}`)).toContainText('Recognition')
+  // Two called Alex: it asks, and both can be taken.
+  await page.keyboard.press('Enter')
+  await page.keyboard.type(`alex was late ${word}`)
+  const two = item(`was late ${word}`)
+  await two.getByRole('button', { name: 'Tag Alex Qc' }).click()
+  await expect(cursor).toBeFocused()
+  await expect(two.getByRole('button', { name: 'Remove Alex Qc' })).toBeVisible()
+  await expect(two.getByRole('button', { name: /^Tag / })).toHaveCount(0)
 
-  // A guess can be taken back, "@" finds a name, and Undo removes what was just saved.
-  await line.pressSequentially(`late cart ${word} @sa`)
-  await about.getByRole('button', { name: 'Sam', exact: true }).click()
-  await expect(line).toHaveValue(`late cart ${word} Sam `)
-  await type.getByRole('button', { name: 'Coaching' }).click()
-  await expect(type.getByRole('button', { name: 'Coaching' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  )
-  await line.press('Enter')
-  const third = listed(`Late cart ${word}`)
-  await expect(third).not.toContainText('Coaching')
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(third).toHaveCount(0)
+  // A tag taken off stays off while the line is typed, and "@" finds a name.
+  await two.getByRole('button', { name: 'Remove Coaching' }).click()
+  await page.keyboard.type(' with @sa')
+  await tags.getByRole('button', { name: '@Sam', exact: true }).click()
+  await expect(cursor).toHaveValue(`alex was late ${word} with Sam `)
+  await expect(two.getByRole('button', { name: 'Remove Sam' })).toBeVisible()
+  await expect(two.getByRole('button', { name: 'Remove Coaching' })).toHaveCount(0)
 
-  // A half-written note is still there after looking at another screen.
-  await line.pressSequentially(`half a thought ${word}`)
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  if (phone) await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByRole('link', { name: /^Floor/ }).click()
-  if (phone) {
-    await page.getByRole('link', { name: /^Notes/ }).click()
-    await page.getByRole('button', { name: `half a thought ${word}` }).click()
-  } else {
-    // On a computer, N brings you back to the line from any screen.
+
+  if (!phone) {
+    // Escape puts the line down, and N brings you back to a new one from any screen.
+    await page.keyboard.press('Escape')
+    await page.getByRole('link', { name: /^Floor/ }).click()
     await page.locator('.fx-shell__main').click({ position: { x: 5, y: 5 } })
     await page.keyboard.press('n')
     await expect(page).toHaveURL(/\/notes/)
+    await expect(cursor).toBeFocused()
+    await expect(cursor).toHaveValue('')
   }
-  await expect(line).toBeFocused()
-  await expect(line).toHaveValue(`half a thought ${word}`)
 })

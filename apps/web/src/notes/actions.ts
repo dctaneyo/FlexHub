@@ -1,7 +1,7 @@
 import { uuidv7 } from '@flexhub/shared'
 import { openEngine } from '../sync/runtime'
 import { dayIdFor } from '../team/actions'
-import type { NoteKind } from './model'
+import { type Note, type NoteKind, POSITION_STEP } from './model'
 
 async function engine() {
   const e = await openEngine()
@@ -9,66 +9,86 @@ async function engine() {
   return e
 }
 
+/** The parts of a line that change as you work on it. */
+export type LineFields = Partial<
+  Pick<Note, 'body' | 'kind' | 'people' | 'isTask' | 'pinned' | 'doneAt' | 'depth' | 'position'>
+>
+
+export type LineWrite =
+  | { id: string; create: Note }
+  | { id: string; change: LineFields }
+  | { id: string; remove: true }
+
+/** `personId` is kept alongside the list for a device still running the version before it. */
+const stored = (fields: LineFields) =>
+  fields.people ? { ...fields, personId: fields.people[0] ?? null } : { ...fields }
+
+/** Saves several lines in one step: a split, a join or an indent is never half done. */
+export async function writeLines(writes: readonly LineWrite[]): Promise<void> {
+  if (writes.length === 0) return
+  const e = await engine()
+  // A new line goes on the day it was begun on, whichever day is showing by now.
+  const dayIds = new Map<string, string>()
+  for (const w of writes) {
+    const date = 'create' in w ? w.create.date : null
+    if (!date || dayIds.has(date)) continue
+    const dayId = await dayIdFor(date)
+    dayIds.set(date, dayId)
+    if (!(await e.row('days', dayId))) await e.update('days', dayId, { date, deletedAt: null })
+  }
+  await e.writeMany(
+    writes.map((w) => {
+      if ('remove' in w) return { table: 'notes' as const, id: w.id, fields: {}, remove: true }
+      if ('change' in w) return { table: 'notes' as const, id: w.id, fields: stored(w.change) }
+      const { id: _, date, dayId, ...fields } = w.create
+      return {
+        table: 'notes' as const,
+        id: w.id,
+        fields: { ...stored(fields), dayId: dayIds.get(date ?? '') ?? dayId, deletedAt: null },
+      }
+    }),
+  )
+}
+
 export interface NoteForm {
   body: string
   kind: NoteKind | null
-  personId: string | null
+  people: string[]
   isTask: boolean
   pinned: boolean
 }
 
+/** A new note written from somewhere other than the notes page. It goes at the end of its day. */
 export async function saveNote(args: {
   date: string
-  id?: string
   form: NoteForm
   now?: number
 }): Promise<string> {
-  const e = await engine()
-  const { form } = args
-  const fields = {
-    body: form.body.trim(),
-    kind: form.kind,
-    personId: form.personId,
-    isTask: form.isTask,
-    pinned: form.pinned,
-    // A note that stops being a task is no longer waiting to be done.
-    ...(form.isTask ? {} : { doneAt: null }),
-  }
-  if (args.id) {
-    await e.update('notes', args.id, fields)
-    return args.id
-  }
-  const dayId = await dayIdFor(args.date)
-  if (!(await e.row('days', dayId)))
-    await e.update('days', dayId, { date: args.date, deletedAt: null })
   const id = uuidv7()
-  await e.update('notes', id, {
-    ...fields,
-    dayId,
-    doneAt: null,
-    createdAt: args.now ?? Date.now(),
-    deletedAt: null,
-  })
+  const createdAt = args.now ?? Date.now()
+  await writeLines([
+    {
+      id,
+      create: {
+        ...args.form,
+        body: args.form.body.trim(),
+        id,
+        dayId: await dayIdFor(args.date),
+        date: args.date,
+        depth: 0,
+        position: createdAt * POSITION_STEP,
+        doneAt: null,
+        createdAt,
+      },
+    },
+  ])
   return id
 }
 
-/** Changes only what is given, the moment a chip is tapped on a note already written. */
-export async function changeNote(
-  id: string,
-  fields: Partial<Pick<NoteForm, 'kind' | 'personId' | 'isTask' | 'pinned'>>,
-): Promise<void> {
-  await (await engine()).update('notes', id, {
-    ...fields,
-    // A note that stops being a task is no longer waiting to be done.
-    ...(fields.isTask === false ? { doneAt: null } : {}),
-  })
-}
-export async function setDone(id: string, done: boolean, now = Date.now()): Promise<void> {
-  await (await engine()).update('notes', id, { doneAt: done ? now : null })
-}
 export async function removeNote(id: string): Promise<void> {
   await (await engine()).remove('notes', id)
 }
+
 export async function restoreNote(id: string): Promise<void> {
   await (await engine()).update('notes', id, { deletedAt: null })
 }

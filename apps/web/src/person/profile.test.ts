@@ -32,12 +32,14 @@ const dayTms = [
 const batch = (id: string, dayTmId: string, startedAt: number, stoppedAt: number | null) =>
   row('batchEvents', id, { dayTmId, dayId: 'd', startedAt, stoppedAt })
 const note = (id: string, personId: string | null, createdAt: number): Note => ({
+  people: personId ? [personId] : [],
+  depth: 0,
+  position: createdAt,
   id,
   dayId: 'd1',
   date: '2026-12-01',
   body: id,
   kind: null,
-  personId,
   pinned: false,
   isTask: false,
   doneAt: null,

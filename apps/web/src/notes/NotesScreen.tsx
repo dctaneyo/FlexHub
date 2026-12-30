@@ -1,21 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../design/Button'
 import { Icon } from '../design/Icon'
-import { Rule } from '../design/Rule'
-import { Tag } from '../design/Tag'
 import { Text } from '../design/Text'
-import { useToast } from '../design/Toast'
-import { EmptyState } from '../shell/EmptyState'
+import { useSettings } from '../settings/useSettings'
 import { useDesktop } from '../shell/useLayout'
 import { useRows } from '../sync/useRows'
 import { useDayRoster } from '../team/useDayRoster'
-import { removeNote, restoreNote, setDone } from './actions'
-import { Composer } from './Composer'
-import { onNoteLineWanted, readDraft } from './draft'
-import { KIND_LABEL, type Note, notesForDay, readNotes } from './model'
+import { type Note, readNotes } from './model'
 import { NoteDock } from './NoteDock'
+import { NoteLine } from './NoteLine'
+import { NoteToolbar } from './NoteToolbar'
 import { useCandidates } from './useCandidates'
+import { useNoteLines } from './useNoteLines'
+import { onNoteLineWanted } from './wanted'
 import './notes.css'
 
 const short = (iso: string | null) => {
@@ -31,191 +28,140 @@ const short = (iso: string | null) => {
   )
 }
 
-/** What to remember and follow up on. Pinned notes and open tasks stay in view until you are done. */
+/** Keeps the line being typed clear of the toolbar and the keyboard. */
+function useKeepInView(field: HTMLTextAreaElement | undefined, body: string | undefined) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the line grows as it is typed
+  useLayoutEffect(() => {
+    if (!field) return
+    const see = () => {
+      const row = field.closest('li')
+      const main = field.closest('.fx-shell__main')
+      const dock = document.querySelector('.fx-notedock[data-open]')
+      if (!row || !main || !dock) return
+      const over = row.getBoundingClientRect().bottom - dock.getBoundingClientRect().top + 8
+      if (over > 0) main.scrollBy(0, over)
+    }
+    // After the toolbar has been placed, and again once the keyboard has risen.
+    const frame = requestAnimationFrame(see)
+    const view = window.visualViewport
+    const risen = () => requestAnimationFrame(see)
+    view?.addEventListener('resize', risen)
+    return () => {
+      cancelAnimationFrame(frame)
+      view?.removeEventListener('resize', risen)
+    }
+  }, [field, body])
+}
+
+/**
+ * The day's notes as one page: tap and type, Return for the next one. Pinned notes and open tasks
+ * from earlier days stay at the top until you are done with them.
+ */
 export function NotesScreen() {
-  const { toast } = useToast()
   const { date, dayId, ready } = useDayRoster()
   const candidates = useCandidates()
+  const { settings } = useSettings()
+  const words = settings.noteWords
   const noteRows = useRows('notes')
   const dayRows = useRows('days')
-  // A computer keeps the note line at the top. A phone, a tablet and a Duo have a bar at the
-  // bottom that opens into it, over the keyboard.
   const desktop = useDesktop()
-  const [open, setOpen] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [wanted, setWanted] = useState(0)
-  const field = useRef<HTMLTextAreaElement>(null)
   const notes = useMemo(() => readNotes(noteRows.rows, dayRows.rows), [noteRows.rows, dayRows.rows])
-  const { carried, today } = useMemo(() => notesForDay(notes, dayId, date), [notes, dayId, date])
-  const editing = notes.find((n) => n.id === editingId) ?? null
-  const nameOf = (id: string | null) => candidates.find((c) => c.id === id)?.label
+  const editor = useNoteLines({ date, dayId, notes, candidates, words })
+  const usable = ready && noteRows.ready && dayRows.ready
+  // A new line is wanted: asked for with "N", or waiting for a computer that has just arrived.
+  const [wanted, setWanted] = useState<'asked' | 'arrived' | null>(null)
+  /** The line given the cursor on arrival: the screen stays at the top until it is typed in. */
+  const arrivedAt = useRef<string | null>(null)
 
   // "N" on a keyboard, from here or any other screen.
-  useEffect(
-    () =>
-      onNoteLineWanted(() => {
-        setEditingId(null)
-        setOpen(true)
-        setWanted((n) => n + 1)
-      }),
-    [],
-  )
+  useEffect(() => onNoteLineWanted(() => setWanted('asked')), [])
+  // A computer has the cursor ready at the end of the day as soon as the notes are up.
   useEffect(() => {
-    if (wanted) field.current?.focus()
-  }, [wanted])
-
-  /** Opens the line with the cursor in it. Both at once, inside the tap, or iOS keeps the keyboard down. */
-  const write = () => {
-    flushSync(() => {
-      setEditingId(null)
-      setOpen(true)
+    if (desktop) setWanted((was) => was ?? 'arrived')
+  }, [desktop])
+  useEffect(() => {
+    if (!wanted || !usable) return
+    setWanted(null)
+    // Just after this draw, so the line can be drawn and take the cursor in one step.
+    queueMicrotask(() => {
+      const id = editor.newLine()
+      arrivedAt.current = wanted === 'arrived' ? (id ?? null) : null
     })
-    field.current?.focus({ preventScroll: true })
-  }
-  const change = (note: Note) => {
-    setEditingId(note.id)
-    setOpen(true)
-  }
-  const putAway = () => {
-    setEditingId(null)
-    setOpen(false)
-  }
-  const remove = (note: Note) => {
-    putAway()
-    void removeNote(note.id)
-    toast({
-      message: 'Deleted the note',
-      actionLabel: 'Undo',
-      onAction: () => void restoreNote(note.id),
-    })
-  }
-  const list = (items: Note[], fromEarlier: boolean) => (
-    <ul className="fx-notes__list">
-      {items.map((n) => (
-        <li
-          key={n.id}
-          className="fx-notes__item"
-          data-done={n.doneAt !== null || undefined}
-          data-selected={n.id === editingId || undefined}
-        >
-          <button
-            type="button"
-            className="fx-notes__body"
-            aria-pressed={n.id === editingId}
-            onClick={() => change(n)}
-          >
-            <span className="fx-notes__meta">
-              {n.pinned ? <Tag tone="accent">Pinned</Tag> : null}
-              {n.isTask ? (
-                <Tag tone={n.doneAt !== null ? 'neutral' : 'watch'}>
-                  {n.doneAt !== null ? 'Done' : 'Task'}
-                </Tag>
-              ) : null}
-              {n.kind ? <Tag>{KIND_LABEL[n.kind]}</Tag> : null}
-              {nameOf(n.personId) ? (
-                <Text as="span" variant="label" tone="graphite">
-                  {nameOf(n.personId)}
-                </Text>
-              ) : null}
-              {fromEarlier ? (
-                <Text as="span" variant="label" tone="graphite">
-                  from {short(n.date)}
-                </Text>
-              ) : null}
-            </span>
-            <Text as="span" className="fx-notes__text">
-              {n.body}
-            </Text>
-          </button>
-          {n.isTask ? (
-            <Button
-              aria-label={n.doneAt !== null ? 'Reopen task' : 'Mark task done'}
-              onClick={() => void setDone(n.id, n.doneAt === null)}
-            >
-              {n.doneAt !== null ? 'Reopen' : 'Done'}
-            </Button>
-          ) : null}
-          <Rule className="fx-notes__rule" />
-        </li>
-      ))}
-    </ul>
-  )
+  }, [wanted, usable, editor])
 
-  const composer = (
-    <Composer
-      key={editing?.id ?? 'new'}
-      date={date}
+  const focused = editor.focusedLine
+  const held = focused?.id === arrivedAt.current && focused?.body === ''
+  useKeepInView(focused && !held ? editor.fieldOf(focused.id) : undefined, focused?.body)
+
+  const count = (items: Note[]) => items.filter((n) => n.body.trim() !== '').length
+  const line = (n: Note, from?: string) => (
+    <NoteLine
+      key={n.id}
+      line={n}
+      editor={editor}
       candidates={candidates}
-      note={editing}
-      keepDraft
-      fieldRef={field}
-      autoFocus={desktop}
-      onChanged={() => {
-        toast({ message: 'Note saved', duration: 2000 })
-        putAway()
-      }}
-      onDelete={remove}
-      onDone={desktop && !editing ? undefined : putAway}
+      words={words}
+      from={from}
     />
   )
-  const sections = (
-    <>
-      {carried.length > 0 ? (
-        <section className="fx-notes__section" aria-labelledby="carried-h">
-          <Text as="h2" variant="title3" id="carried-h">
-            Still open <span className="fx-notes__count">{carried.length}</span>
-          </Text>
-          {list(carried, true)}
-        </section>
-      ) : null}
-      {today.length > 0 ? (
-        <section className="fx-notes__section" aria-labelledby="today-h">
-          <Text as="h2" variant="title3" id="today-h">
-            This day <span className="fx-notes__count">{today.length}</span>
-          </Text>
-          {list(today, false)}
-        </section>
-      ) : null}
-    </>
-  )
-  const empty = ready && carried.length === 0 && today.length === 0
-  const kept = open ? '' : readDraft().text.trim()
+
   return (
     <div className="fx-team fx-notes">
-      {desktop ? (
-        <div className="fx-notes__main">
-          <section className="fx-notes__compose" aria-label={editing ? 'Edit note' : 'New note'}>
-            {composer}
-          </section>
-          {empty ? (
-            <Text tone="graphite">No notes yet.</Text>
-          ) : (
-            <div className="fx-notes__lists">{sections}</div>
-          )}
-        </div>
+      {!usable ? (
+        <Text tone="graphite" role="status">
+          Loading notes
+        </Text>
       ) : (
-        <>
-          {!ready ? (
-            <Text tone="graphite" role="status">
-              Loading notes
+        <div className="fx-notes__lists">
+          {editor.carried.length > 0 ? (
+            <section className="fx-notes__section" aria-labelledby="carried-h">
+              <Text as="h2" variant="title3" id="carried-h">
+                Still open <span className="fx-notes__count">{count(editor.carried)}</span>
+              </Text>
+              <div className="fx-notes__page">
+                <ul className="fx-notes__list">
+                  {editor.carried.map((n) => line(n, short(n.date)))}
+                </ul>
+              </div>
+            </section>
+          ) : null}
+          <section className="fx-notes__section" aria-labelledby="today-h">
+            <Text as="h2" variant="title3" id="today-h">
+              This day <span className="fx-notes__count">{count(editor.today)}</span>
             </Text>
-          ) : empty ? (
-            <EmptyState icon="notes" title="No notes today" />
-          ) : (
-            sections
-          )}
-          <NoteDock open={open}>
-            {open ? (
-              composer
-            ) : (
-              <Button variant="secondary" className="fx-notedock__open" onClick={write}>
-                <span className="fx-notedock__words">{kept || 'Write a note'}</span>
-                <Icon name="plus" size="sm" />
-              </Button>
-            )}
-          </NoteDock>
-        </>
+            <div className="fx-notes__page">
+              <ul className="fx-notes__list">{editor.today.map((n) => line(n))}</ul>
+              {/* The space under the last line: tap it and type. */}
+              <button
+                type="button"
+                className="fx-notes__more"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={editor.newLine}
+              >
+                {focused ? (
+                  <span className="fx-visually-hidden">New line</span>
+                ) : desktop ? (
+                  'Click here and type…'
+                ) : (
+                  'Tap here and type…'
+                )}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
+      {usable && (focused || !desktop) ? (
+        <NoteDock open={!!focused}>
+          {focused ? (
+            <NoteToolbar editor={editor} candidates={candidates} />
+          ) : (
+            <Button variant="secondary" className="fx-notedock__open" onClick={editor.newLine}>
+              <span className="fx-notedock__words">Write a note</span>
+              <Icon name="plus" size="sm" />
+            </Button>
+          )}
+        </NoteDock>
+      ) : null}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { DEFAULT_RULES, type Rules } from '@flexhub/shared'
+import { type NoteWords, resolveWords } from '../notes/words'
 import type { StoredRow } from '../sync/db'
 import { resolveCenters } from '../team/centers'
 import { DEFAULT_TASKS, MAX_SHORT_LENGTH } from '../team/support'
@@ -46,6 +47,8 @@ export interface AppSettings {
   tasks: string[]
   /** Short names for the sash on a tile, by work center or task: "OPU" for Order Pickup. */
   shortNames: Record<string, string>
+  /** The words and phrases that tag a line of notes. */
+  noteWords: NoteWords
 }
 
 const R = DEFAULT_RULES
@@ -193,6 +196,7 @@ export const WORK_CENTERS = 'workCenters'
 export const PRINT_HIDDEN = 'printHidden'
 export const TASKS = 'offTasks'
 export const SHORT_NAMES = 'shortNames'
+export const NOTE_WORDS = 'noteWords'
 const MAX_TASKS = 40
 /** The saved tasks, tidied; with nothing saved, the usual ones. */
 function resolveTasks(saved: unknown): string[] {
@@ -287,6 +291,7 @@ export function resolveSettings(saved: Readonly<Record<string, unknown>>): AppSe
       : [],
     tasks: resolveTasks(saved[TASKS]),
     shortNames: resolveShortNames(saved[SHORT_NAMES]),
+    noteWords: resolveWords(saved[NOTE_WORDS]),
   }
 }
 

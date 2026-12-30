@@ -164,7 +164,6 @@ export function PersonProfile({
           <Composer
             date={today}
             candidates={[{ id: person.id, label: first, names: [first], last: '', tier: 0 }]}
-            note={null}
             personId={person.id}
             fieldRef={noteField}
             onDone={() => setWriting(false)}

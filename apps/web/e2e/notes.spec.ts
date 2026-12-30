@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 const DAY1 = '2031-06-10'
+
 test.beforeEach(({ browserName }, testInfo) => {
   test.skip(
     testInfo.project.name !== 'phone-light' || browserName !== 'chromium',
@@ -9,52 +10,57 @@ test.beforeEach(({ browserName }, testInfo) => {
   )
 })
 
-const line = (page: Page) => page.getByRole('textbox', { name: 'Note' })
-const chip = (page: Page, group: 'About' | 'Type', name: string) =>
-  page.getByRole('group', { name: group }).getByRole('button', { name })
-const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true })
-const done = (page: Page) => page.getByRole('button', { name: 'Done', exact: true })
-async function writeNote(
-  page: Page,
-  text: string,
-  options: { task?: boolean; pin?: boolean; kind?: string } = {},
-) {
-  await page.getByRole('button', { name: 'Write a note' }).click()
-  // The line has the cursor at once, so the keyboard is up.
-  await expect(line(page)).toBeFocused()
-  await line(page).fill(text)
-  const on = async (name: string) => {
-    const c = chip(page, 'Type', name)
-    if ((await c.getAttribute('aria-pressed')) !== 'true') await c.click()
-    await expect(c).toHaveAttribute('aria-pressed', 'true')
-  }
-  if (options.kind) await on(options.kind)
-  if (options.task) await on('Task')
-  if (options.pin) await on('Pin')
-  await save(page).click()
-  await expect(line(page)).toHaveValue('')
-  await done(page).click()
-}
+/** The day's own lines: open tasks from other tests' days are carried above them. */
+const lines = (page: Page) =>
+  page.locator('[aria-labelledby="today-h"]').getByRole('textbox', { name: 'Note' })
+const cursor = (page: Page) => page.locator('[data-line]:focus')
 const item = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text })
+const tool = (page: Page, name: string) =>
+  page.locator('.fx-notebar').getByRole('button', { name, exact: true })
+const done = (page: Page) => tool(page, 'Done')
+const start = (page: Page) => page.getByRole('button', { name: 'Write a note' }).click()
+const texts = (page: Page) =>
+  lines(page).evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value))
+/** Everything typed has reached the server, so a reload or another screen has it. */
+const sent = async (page: Page) => {
+  await page.waitForTimeout(600)
+  await expect(page.locator('.fx-sync')).toHaveText('Synced')
+}
 
-test('writes notes, carries pinned notes and open tasks to the next day, and lets go of finished ones', async ({
+test('writes lines, carries pinned notes and open tasks forward, and checks them off', async ({
   page,
 }) => {
   await page.goto(`/notes?day=${DAY1}`)
-  await expect(page.getByRole('heading', { name: 'No notes today' })).toBeVisible()
+  await start(page)
+  // The line has the cursor at once, so the keyboard is up.
+  await expect(cursor(page)).toBeFocused()
+  await page.keyboard.type('Charge the pallet jack batteries')
+  await tool(page, 'Task').click()
+  await expect(tool(page, 'Task')).toHaveAttribute('aria-pressed', 'true')
+  // Return starts the next one, and after a task it is another task.
+  await page.keyboard.press('Enter')
+  await expect(tool(page, 'Task')).toHaveAttribute('aria-pressed', 'true')
+  // Return on an empty task takes its checkbox away.
+  await page.keyboard.press('Enter')
+  await expect(tool(page, 'Task')).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.type('Great job on the dock reset')
+  await expect(tool(page, 'Recognition')).toHaveAttribute('aria-pressed', 'true')
+  await tool(page, 'Pin').click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Walked the floor at 10')
+  await done(page).click()
 
-  await writeNote(page, 'Charge the pallet jack batteries', { task: true })
-  await writeNote(page, 'Great job on the dock reset', { kind: 'Recognition', pin: true })
-  await writeNote(page, 'Walked the floor at 10')
-  await expect(item(page, 'pallet jack')).toContainText('Task')
+  expect(await texts(page)).toEqual([
+    'Charge the pallet jack batteries',
+    'Great job on the dock reset',
+    'Walked the floor at 10',
+  ])
+  await expect(item(page, 'pallet jack').getByRole('checkbox')).toBeVisible()
   await expect(item(page, 'dock reset')).toContainText('Recognition')
   await expect(item(page, 'dock reset')).toContainText('Pinned')
-  // The tags come first, and the note itself is under them.
-  const tags = await item(page, 'dock reset').locator('.fx-notes__meta').boundingBox()
-  const text = await item(page, 'dock reset').locator('.fx-notes__text').boundingBox()
-  expect(tags?.y).toBeLessThan(text?.y ?? 0)
+  await sent(page)
 
-  // The next day: the task and the pinned note come forward; the plain note does not.
+  // The next day: the task and the pinned line come forward; the plain line does not.
   await page.getByRole('button', { name: 'Next day' }).click()
   await expect(page.getByRole('heading', { name: 'Still open' })).toBeVisible()
   await expect(item(page, 'pallet jack')).toContainText(/from Jun 10/)
@@ -63,81 +69,135 @@ test('writes notes, carries pinned notes and open tasks to the next day, and let
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
-  // Finishing the task releases it from later days, and it stays on its own day as done.
-  await page.getByRole('button', { name: 'Mark task done' }).click()
-  await expect(item(page, 'pallet jack')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Next day' }).click()
-  await expect(item(page, 'pallet jack')).toHaveCount(0)
+  // Checked off, it stays struck through until you leave, and is gone from later days.
+  await item(page, 'pallet jack').getByRole('checkbox').click()
+  await expect(item(page, 'pallet jack').getByRole('checkbox')).toBeChecked()
+  await sent(page)
+  await page.goto('/notes?day=2031-06-11')
   await expect(item(page, 'dock reset')).toBeVisible()
-  await page.getByRole('button', { name: 'Previous day' }).click()
-  await page.getByRole('button', { name: 'Previous day' }).click()
-  await expect(item(page, 'pallet jack')).toContainText('Done')
-  await expect(page.getByRole('button', { name: 'Reopen task' })).toBeVisible()
+  await expect(item(page, 'pallet jack')).toHaveCount(0)
+  await page.goto(`/notes?day=${DAY1}`)
+  await expect(item(page, 'pallet jack').getByRole('checkbox')).toBeChecked()
 })
 
-test('edits and deletes a note, and undo brings it back', async ({ page }) => {
+test('splits, joins, indents and reorders nothing on reload', async ({ page }) => {
   await page.goto('/notes?day=2030-01-05')
-  await writeNote(page, 'First draft')
-  await item(page, 'First draft')
-    .getByRole('button', { name: /First draft/ })
-    .click()
-  await line(page).fill('Second draft')
-  await save(page).click()
-  await expect(page.getByText('Note saved')).toBeVisible()
-  await expect(item(page, 'Second draft')).toBeVisible()
-  await expect(item(page, 'First draft')).toHaveCount(0)
+  await start(page)
+  await page.keyboard.type('Stock the carts')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Then the totes')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Sweep')
 
-  await item(page, 'Second draft')
-    .getByRole('button', { name: /Second draft/ })
-    .click()
-  await page.getByRole('button', { name: 'Delete note' }).click()
-  await expect(page.getByRole('heading', { name: 'No notes today' })).toBeVisible()
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(item(page, 'Second draft')).toBeVisible()
+  // Indented, with what is under it, and no deeper than one below the line above.
+  await page.keyboard.press('Tab')
+  await expect(item(page, 'Sweep')).toHaveAttribute('data-depth', '1')
+  await item(page, 'Then the totes').getByRole('textbox').focus()
+  await tool(page, 'Indent').click()
+  await expect(item(page, 'Then the totes')).toHaveAttribute('data-depth', '1')
+  await expect(item(page, 'Sweep')).toHaveAttribute('data-depth', '2')
+  await tool(page, 'Indent').click()
+  await expect(item(page, 'Then the totes')).toHaveAttribute('data-depth', '1')
+
+  // Return in the middle splits the line, and the new one lands right under it.
+  await item(page, 'Stock the carts').getByRole('textbox').focus()
+  await cursor(page).evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(5, 5))
+  await page.keyboard.press('Enter')
+  expect(await texts(page)).toEqual(['Stock', 'the carts', 'Then the totes', 'Sweep'])
+  await expect(cursor(page)).toHaveValue('the carts')
+  // Backspace at the start puts them back together.
+  await page.keyboard.press('Backspace')
+  await expect(cursor(page)).toHaveValue('Stockthe carts')
+  await page.keyboard.type(' ')
+  expect(await texts(page)).toEqual(['Stock the carts', 'Then the totes', 'Sweep'])
+
+  // "[] " at the start makes a checkbox; Backspace takes it away again.
+  await cursor(page).evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(99, 99))
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('[] count bins')
+  await expect(cursor(page)).toHaveValue('count bins')
+  await expect(tool(page, 'Task')).toHaveAttribute('aria-pressed', 'true')
+  await done(page).click()
+  await sent(page)
+  await page.reload()
+  await expect(lines(page)).toHaveCount(4)
+  // Stored with a capital, in the order written, indented as left.
+  expect(await texts(page)).toEqual(['Stock the carts', 'Count bins', 'Then the totes', 'Sweep'])
+  await expect(item(page, 'Sweep')).toHaveAttribute('data-depth', '2')
+  await expect(item(page, 'Count bins').getByRole('checkbox')).toBeVisible()
 })
 
-test('on a note already written, Task and Pin change it at once, and Done keeps new words', async ({
-  page,
-}) => {
+test('Return on a line with lines under it keeps them under it', async ({ page }) => {
+  await page.goto('/notes?day=2030-01-12')
+  await start(page)
+  await page.keyboard.type('Parent')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('Child')
+  await item(page, 'Parent').getByRole('textbox').focus()
+  await cursor(page).evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(99, 99))
+  await page.keyboard.press('Enter')
+  // Left empty, it goes, and the child has not moved.
+  await done(page).click()
+  expect(await texts(page)).toEqual(['Parent', 'Child'])
+  await expect(item(page, 'Child')).toHaveAttribute('data-depth', '1')
+})
+
+test('deletes a line with undo, and keeps no empty ones', async ({ page }) => {
   await page.goto('/notes?day=2030-02-05')
-  await writeNote(page, 'Sweep the back dock')
-  const note = item(page, 'Sweep the back dock')
-  const open = () => note.getByRole('button', { name: /Sweep the back dock/ }).click()
-  await open()
-  // No Save needed: the note in the list follows each tap, on and off again.
-  for (const [button, tag] of [
-    ['Task', 'Task'],
-    ['Pin', 'Pinned'],
-    ['Coaching', 'Coaching'],
-  ] as const) {
-    await chip(page, 'Type', button).click()
-    await expect(chip(page, 'Type', button)).toHaveAttribute('aria-pressed', 'true')
-    await expect(note).toContainText(tag)
-    await chip(page, 'Type', button).click()
-    await expect(chip(page, 'Type', button)).toHaveAttribute('aria-pressed', 'false')
-    await expect(note).not.toContainText(tag)
-  }
-  await chip(page, 'Type', 'Pin').click()
+  await start(page)
+  await page.keyboard.type('   ')
   await done(page).click()
-  await expect(note).toContainText('Pinned')
-  // New words are kept by Done, and by picking another note; Escape lets them go.
-  await open()
-  await line(page).fill('Sweep the back dock at 2')
+  await expect(lines(page)).toHaveCount(0)
+
+  await start(page)
+  await page.keyboard.type('First draft')
   await done(page).click()
-  await expect(note).toContainText('Sweep the back dock at 2')
-  await expect(note).toContainText('Pinned')
-  await open()
-  await line(page).fill('Never mind')
-  await line(page).press('Escape')
-  await expect(note).toContainText('Sweep the back dock at 2')
+  await item(page, 'First draft').getByRole('textbox').focus()
+  await tool(page, 'Delete').click()
+  await expect(lines(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(item(page, 'First draft')).toBeVisible()
+
+  // Rubbing out every word removes the line, and Undo brings the words back.
+  await item(page, 'First draft').getByRole('textbox').fill('')
+  await done(page).click()
+  await expect(lines(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).last().click()
+  await expect(item(page, 'First draft')).toBeVisible()
 })
-test('will not save an empty note', async ({ page }) => {
-  // Open tasks carry forward, so this is a day before any other test writes one.
-  await page.goto('/notes?day=2028-06-30')
-  await page.getByRole('button', { name: 'Write a note' }).click()
-  await expect(save(page)).toBeDisabled()
-  await line(page).fill('   ')
-  await line(page).press('Enter')
+
+test('words typed just before leaving the screen are kept', async ({ page }) => {
+  await page.goto('/notes?day=2030-03-05')
+  await start(page)
+  await page.keyboard.type('Half a thought')
+  // Straight to another screen, with no Done and no pause.
+  await page.locator('[data-line]:focus').blur()
+  await page.getByRole('link', { name: /^Floor/ }).click()
+  await page.getByRole('link', { name: /^Notes/ }).click()
+  await expect(item(page, 'Half a thought')).toBeVisible()
+})
+
+test('your own keywords tag a line, and can be taken out again', async ({ page }) => {
+  await page.goto('/settings')
+  const words = page.getByRole('region', { name: 'Note keywords' })
+  await words.getByLabel('New Recognition word').fill('Clutch')
+  await words.getByRole('button', { name: 'Add Recognition word' }).click()
+  await expect(words.getByRole('button', { name: 'Remove clutch from Recognition' })).toBeVisible()
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+
+  await page.goto('/notes?day=2030-04-05')
+  await start(page)
+  await page.keyboard.type('that was clutch')
+  await expect(tool(page, 'Recognition')).toHaveAttribute('aria-pressed', 'true')
   await done(page).click()
-  await expect(page.getByRole('heading', { name: 'No notes today' })).toBeVisible()
+  await sent(page)
+
+  await page.goto('/settings')
+  await words.getByRole('button', { name: 'Remove clutch from Recognition' }).click()
+  await expect(words.getByRole('button', { name: /clutch/ })).toHaveCount(0)
+  // What was already written keeps its tag.
+  await page.goto('/notes?day=2030-04-05')
+  await expect(item(page, 'clutch')).toContainText('Recognition')
 })

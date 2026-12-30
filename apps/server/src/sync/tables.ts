@@ -38,6 +38,8 @@ function acceptable(key: string, column: PgColumn, value: unknown): boolean {
           value.length <= 20 &&
           value.every((b) => typeof b === 'string' && b.length <= 40)
         )
+      if (key === 'people')
+        return Array.isArray(value) && value.length <= 100 && value.every((id) => isUuid(id))
       if (key === 'support')
         return (
           Array.isArray(value) &&

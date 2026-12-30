@@ -8,7 +8,12 @@ export interface Note {
   date: string | null
   body: string
   kind: NoteKind | null
-  personId: string | null
+  /** Everyone it is about. */
+  people: string[]
+  /** How far it is indented under the line above, 0 to MAX_DEPTH. */
+  depth: number
+  /** Where it sits on its day: smaller is higher up. */
+  position: number
   pinned: boolean
   isTask: boolean
   /** When it was marked done, in epoch milliseconds. */
@@ -22,6 +27,18 @@ export const KIND_LABEL: Record<NoteKind, string> = {
   training: 'Training',
 }
 
+export const MAX_DEPTH = 3
+
+/** Room left between lines written one after another, so one can be put between them. */
+export const POSITION_STEP = 1000
+
+function peopleOf(fields: Record<string, unknown>): string[] {
+  if (Array.isArray(fields.people))
+    return fields.people.filter((p): p is string => typeof p === 'string')
+  // A note written when it could only be about one person.
+  return typeof fields.personId === 'string' ? [fields.personId] : []
+}
+
 export function readNotes(rows: readonly StoredRow[], days: readonly StoredRow[]): Note[] {
   const dates = new Map(days.map((d) => [d.id, String(d.fields.date ?? '') || null]))
   return rows.map((r) => ({
@@ -30,7 +47,9 @@ export function readNotes(rows: readonly StoredRow[], days: readonly StoredRow[]
     date: dates.get(String(r.fields.dayId)) ?? null,
     body: String(r.fields.body ?? ''),
     kind: (r.fields.kind as NoteKind | null) ?? null,
-    personId: (r.fields.personId as string | null) ?? null,
+    people: peopleOf(r.fields),
+    depth: Math.min(MAX_DEPTH, Math.max(0, Number(r.fields.depth ?? 0))),
+    position: Number(r.fields.position ?? Number(r.fields.createdAt ?? 0) * POSITION_STEP),
     pinned: r.fields.pinned === true,
     isTask: r.fields.isTask === true,
     doneAt: r.fields.doneAt == null ? null : Number(r.fields.doneAt),
@@ -47,23 +66,28 @@ export interface DayNotes {
 
 /**
  * What to show on a day. Earlier days' pinned notes and unfinished tasks come forward; finished
- * tasks and unpinned notes stay with the day they were written. Pinned first, then oldest first
- * for what carries over (the oldest open task is the most overdue) and newest first for today.
+ * tasks and unpinned notes stay with the day they were written. Carried notes are pinned first,
+ * then oldest first (the oldest open task is the most overdue). The day itself reads top to
+ * bottom as it was written. A task in `keep` stays in view after it is checked off.
  */
-export function notesForDay(notes: readonly Note[], dayId: string | null, date: string): DayNotes {
+export function notesForDay(
+  notes: readonly Note[],
+  dayId: string | null,
+  date: string,
+  keep: ReadonlySet<string> = new Set(),
+): DayNotes {
   if (!dayId) return { carried: [], today: [] }
-  const pinnedFirst = (a: Note, b: Note) => Number(b.pinned) - Number(a.pinned)
   const carried = notes
     .filter(
       (n) =>
         n.dayId !== dayId &&
         n.date !== null &&
         n.date < date &&
-        (n.pinned || (n.isTask && n.doneAt === null)),
+        (n.pinned || (n.isTask && (n.doneAt === null || keep.has(n.id)))),
     )
-    .sort((a, b) => pinnedFirst(a, b) || a.createdAt - b.createdAt)
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.createdAt - b.createdAt)
   const today = notes
     .filter((n) => n.dayId === dayId)
-    .sort((a, b) => pinnedFirst(a, b) || b.createdAt - a.createdAt)
+    .sort((a, b) => a.position - b.position || a.createdAt - b.createdAt)
   return { carried, today }
 }

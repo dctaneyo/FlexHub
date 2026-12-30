@@ -11,111 +11,184 @@
     font-size: var(--text-label);
     font-weight: var(--weight-regular);
   }
+  .fx-notes__lists {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: 100%;
+  }
   .fx-notes__section {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
     width: 100%;
   }
-  /* Each group of notes (still open, this day) sits on one pane, as a grouped list on iOS, so
-     the background stays out of the way of the words. */
-  .fx-notes__list {
-    margin: 0;
-    padding: 0 var(--space-4);
-    list-style: none;
+  /* Each group of notes (still open, this day) is one page on a pane, so the background stays out
+     of the way of the words. */
+  .fx-notes__page {
+    padding: var(--space-2);
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
     background: var(--glass-fill-strong);
     box-shadow: var(--glass-shadow);
   }
-  .fx-notes__item:last-child > .fx-notes__rule {
-    display: none;
+  .fx-notes__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .fx-notes__item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: var(--space-3);
-    position: relative;
-    padding-bottom: var(--space-1);
-  }
-  .fx-notes__body {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
+  .fx-notes__more {
+    display: block;
+    width: 100%;
     min-height: var(--target-primary);
-    padding: var(--space-3) 0;
+    padding: 0 0 0 2.25rem;
     border: 0;
     background: transparent;
-    color: var(--ink);
+    color: var(--graphite);
     font: inherit;
     text-align: left;
-    cursor: pointer;
+    cursor: text;
   }
-  .fx-notes__body:active {
+  .fx-line {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: start;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-control);
+  }
+  .fx-line[data-depth="1"] {
+    padding-inline-start: 1.875rem;
+  }
+  .fx-line[data-depth="2"] {
+    padding-inline-start: 3.5rem;
+  }
+  .fx-line[data-depth="3"] {
+    padding-inline-start: 5.125rem;
+  }
+  .fx-line[data-focused] {
     background: var(--press);
   }
-  .fx-notes__text {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+  .fx-line__gut {
+    display: grid;
+    place-items: center;
+    min-height: 2.25rem;
   }
-  .fx-notes__item[data-done] .fx-notes__text {
+  .fx-line__gut .fx-checkbox {
+    justify-content: center;
+    gap: 0;
+    min-height: 2.25rem;
+  }
+  .fx-line__dot {
+    width: 0.375rem;
+    height: 0.375rem;
+    border: var(--hairline) solid var(--graphite);
+    border-radius: var(--radius-mark);
+    background: var(--graphite);
+  }
+  .fx-line:is([data-depth="1"], [data-depth="3"]) .fx-line__dot {
+    background: transparent;
+  }
+  .fx-line__main {
+    min-width: 0;
+  }
+  /* The field lies exactly over a copy of its words, which gives it its height. */
+  .fx-line__wrap {
+    position: relative;
+  }
+  .fx-line__mirror,
+  .fx-line__field {
+    margin: 0;
+    padding: 0.375rem 0;
+    border: 0;
+    font-family: var(--font-ui);
+    font-stretch: var(--stretch-body);
+    font-variant-numeric: tabular-nums;
+    /* 1rem or more, so iOS does not zoom the page when the cursor goes in. */
+    font-size: var(--text-body);
+    letter-spacing: normal;
+    line-height: var(--leading-body);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+  .fx-line__mirror {
+    min-height: 2.25rem;
+    color: transparent;
+    pointer-events: none;
+  }
+  .fx-line__mirror mark {
+    border-radius: var(--radius-mark);
+    background: var(--watch-tint);
+    color: transparent;
+  }
+  .fx-line__field {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: var(--ink);
+    resize: none;
+    outline: 0;
+    caret-color: var(--spruce);
+  }
+  .fx-line__field:focus-visible {
+    outline: 0;
+  }
+  .fx-line[data-done] .fx-line__field {
     color: var(--graphite);
     text-decoration: line-through;
   }
-  .fx-notes__meta {
+  .fx-line__meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-2);
+    padding-bottom: var(--space-2);
   }
-  .fx-notes__rule {
-    grid-column: 1 / -1;
+  .fx-line__meta:empty {
+    display: none;
   }
-
-  .fx-notes__item[data-selected] > .fx-notes__body {
-    background: var(--rail-active);
+  .fx-line__tap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    min-height: 1.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
   }
-  .fx-notes__main {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-6);
-    width: 100%;
-    min-width: 0;
-  }
-  .fx-notes__lists {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
+  /* A name that could be two people, or a word: outlined, waiting to be tapped. */
+  .fx-line__ask {
+    border: var(--stroke) dashed var(--watch);
   }
   @media (min-width: 48rem) {
     .fx-team.fx-notes {
       max-width: none;
     }
-    .fx-shell__content:has(.fx-notes__main) {
+    .fx-shell__content:has(.fx-notes) {
       max-width: none;
     }
+    .fx-notes__lists {
+      max-width: 44rem;
+    }
   }
-  /* A computer: the note line in a pane above the notes, then still open beside this day. */
-  .fx-notes__compose {
-    max-width: 44rem;
-    padding: var(--space-4);
-    border: var(--hairline) solid var(--glass-edge);
-    border-radius: var(--radius-pane);
-    background: var(--glass-fill-strong);
-    box-shadow: var(--glass-shadow);
-  }
+  /* A computer: still open beside this day. */
   @media (min-width: 64rem) and (pointer: fine) {
     .fx-notes__lists {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: var(--space-8);
       align-items: start;
+      max-width: none;
     }
     .fx-notes__section:only-child {
       grid-column: 1 / -1;
+      max-width: 44rem;
     }
   }
 }

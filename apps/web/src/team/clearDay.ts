@@ -35,8 +35,11 @@ export function planClear(dayId: string, rows: DayRows): DayClear {
   const elsewhere = new Set(
     rows.dayTms.filter((r) => r.fields.dayId !== dayId).map((r) => String(r.fields.personId)),
   )
-  for (const n of rows.notes)
-    if (n.fields.dayId !== dayId && n.fields.personId) elsewhere.add(String(n.fields.personId))
+  for (const n of rows.notes) {
+    if (n.fields.dayId === dayId) continue
+    if (n.fields.personId) elsewhere.add(String(n.fields.personId))
+    if (Array.isArray(n.fields.people)) for (const p of n.fields.people) elsewhere.add(String(p))
+  }
   const day = rows.days.find((r) => r.id === dayId)
   const hasForecast = !!day && (day.fields.forecastOpu != null || day.fields.forecastSfs != null)
   return {

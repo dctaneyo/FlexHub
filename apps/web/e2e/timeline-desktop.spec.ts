@@ -278,7 +278,7 @@ test('a long team scrolls inside the table, and never lets the page itself scrol
   expect(doc.height).toBeLessThanOrEqual(doc.inner)
   expect(doc.top).toBe(0)
 })
-test('a profile opens in a sheet over the team, and Notes keep an editor open beside the notes', async ({
+test('a profile opens in a sheet over the team, and Notes are typed into as a page', async ({
   page,
 }, testInfo) => {
   const tablet = testInfo.project.name === 'tablet-light'
@@ -319,37 +319,27 @@ test('a profile opens in a sheet over the team, and Notes keep an editor open be
   expect(meta?.y).toBeLessThan(body?.y ?? 0)
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  // Notes on a tablet: as on a phone, a bar at the bottom opens the note line.
+  // Notes: a tablet opens a line from the bar; a computer has the cursor ready.
   await page.getByRole('link', { name: /^Notes/ }).click()
-  const line = page.getByRole('textbox', { name: 'Note' })
-  if (tablet) {
-    await page.getByRole('button', { name: 'Write a note' }).click()
-    await line.fill('Dock doors need a sweep')
-    await line.press('Enter')
-    await expect(line).toHaveValue('')
-    await page.getByRole('button', { name: 'Done', exact: true }).click()
-    await expect(page.getByRole('button', { name: /Dock doors need a sweep/ })).toBeVisible()
-    await page.waitForFunction(() => document.getAnimations().length === 0)
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-    return
-  }
-  // Notes on a computer: the line is already there, so typing is the first step.
-  await expect(page.getByRole('button', { name: 'Write a note' })).toHaveCount(0)
-  await expect(line).toBeFocused()
-  await line.fill('Dock doors need a sweep')
-  await line.press('Enter')
-  // It is listed, the line is blank again, and picking the note loads it for changing.
-  const listed = page.getByRole('main').getByRole('button', { name: /Dock doors need a sweep/ })
+  if (tablet) await page.getByRole('button', { name: 'Write a note' }).click()
+  else await expect(page.getByRole('button', { name: 'Write a note' })).toHaveCount(0)
+  const cursor = page.locator('[data-line]:focus')
+  await expect(cursor).toBeFocused()
+  await page.keyboard.type('Dock doors need a sweep')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  const listed = page.getByRole('listitem').filter({ hasText: 'Dock doors need a sweep' })
   await expect(listed).toBeVisible()
-  await expect(line).toHaveValue('')
-  await listed.click()
-  await expect(line).toHaveValue('Dock doors need a sweep')
-  await line.fill('Dock doors need a sweep before 10')
-  await line.press('Enter')
-  await expect(page.getByRole('button', { name: /sweep before 10/ })).toBeVisible()
+  // Changing it is typing into it.
+  await listed.getByRole('textbox').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' before 10')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'sweep before 10' })).toBeVisible()
   await page.waitForFunction(() => document.getAnimations().length === 0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
+
 test('By person marks what has happened with an icon, and quiets it', async ({
   page,
 }, testInfo) => {

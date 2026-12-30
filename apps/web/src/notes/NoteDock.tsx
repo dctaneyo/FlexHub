@@ -1,5 +1,6 @@
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import './dock.css'
 
 /** How much of the bottom of the window the on-screen keyboard covers. iOS does not move fixed
     things above it, so the dock is told. */

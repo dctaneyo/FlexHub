@@ -1,4 +1,5 @@
 import type { NoteKind } from './model'
+import { hasWord, type NoteWords, USUAL_WORDS } from './words'
 
 /** Someone a note can be about. */
 export interface Candidate {
@@ -17,8 +18,13 @@ export interface Detected {
   people: Candidate[]
   /** A name that is also a word ("Will", "May") where it could be either: asked, never picked. */
   unsure: Candidate[]
+  /** Named beyond doubt: one person goes by that name, or the last name settles it. */
+  settled: Candidate[]
+  /** Each name in the words that could be more than one person, or a person or a plain word. */
+  either: Candidate[][]
   kind: NoteKind | null
   task: boolean
+  pin: boolean
 }
 
 /** Names that are everyday words, so "will restock" is not about Will. */
@@ -28,20 +34,6 @@ const ALSO_WORDS = new Set(
     'grant frank guy sky major destiny miracle precious honey love young'
   ).split(' '),
 )
-
-/** In this order: praise that mentions training is praise; a retraining that mentions a miss is training. */
-const KIND_WORDS: ReadonlyArray<[NoteKind, RegExp]> = [
-  [
-    'recognition',
-    /\b(great|awesome|amazing|excellent|kudos|crushed it|shout[ -]?out|thank you|thanks|(nice|good) (job|work)|helped)\b/i,
-  ],
-  [
-    'training',
-    /\b(re-?train(ing|ed)?|train(ing|ed)?|teach|taught|refresher|show (him|her|them) how)\b/i,
-  ],
-  ['coaching', /\b(coach(ing|ed)?|late|slow|missed|behind)\b/i],
-]
-const TASK_WORDS = /\b(to-?do|follow[ -]?up|remind me)\b/i
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const fold = (text: string) => text.toLocaleLowerCase()
@@ -66,7 +58,11 @@ function lastNameFollows(text: string, end: number, last: string): boolean {
 }
 
 /** Reads who, what kind and whether it is a task out of what was typed. */
-export function detectNote(text: string, candidates: readonly Candidate[]): Detected {
+export function detectNote(
+  text: string,
+  candidates: readonly Candidate[],
+  words: NoteWords = USUAL_WORDS,
+): Detected {
   // Each spot in the text where a name starts, with everyone who goes by it.
   const spots = new Map<number, { who: Candidate; sure: boolean; narrowed: boolean }[]>()
   for (const who of candidates) {
@@ -89,19 +85,32 @@ export function detectNote(text: string, candidates: readonly Candidate[]): Dete
   }
   const people = new Map<string, Candidate>()
   const unsure = new Map<string, Candidate>()
-  for (const list of spots.values()) {
+  const settled = new Map<string, Candidate>()
+  const either: Candidate[][] = []
+  // In the order they were written, so tags read as the line does.
+  for (const [, list] of [...spots].sort(([a], [b]) => a - b)) {
     const named = list.some((x) => x.narrowed) ? list.filter((x) => x.narrowed) : list
     // Someone of ours is meant before someone elsewhere in the store with the same name.
     const closest = Math.min(...named.map((x) => x.who.tier))
     for (const x of named)
       if (x.who.tier === closest) (x.sure ? people : unsure).set(x.who.id, x.who)
+    const winners = named.filter((x) => x.who.tier === closest)
+    const [only] = winners
+    if (winners.length === 1 && only?.sure) settled.set(only.who.id, only.who)
+    else either.push(winners.map((x) => x.who))
   }
   for (const id of people.keys()) unsure.delete(id)
   return {
     people: [...people.values()],
     unsure: [...unsure.values()],
-    kind: KIND_WORDS.find(([, re]) => re.test(text))?.[0] ?? null,
-    task: TASK_WORDS.test(text),
+    settled: [...settled.values()],
+    // A name already settled elsewhere in the words ("alex m") is not asked about again.
+    either: either.filter((group) => !group.some((c) => settled.has(c.id))),
+    kind:
+      (['recognition', 'training', 'coaching'] as const).find((k) => hasWord(text, words[k])) ??
+      null,
+    task: hasWord(text, words.task),
+    pin: hasWord(text, words.pin),
   }
 }
 

@@ -61,6 +61,33 @@
     flex-direction: column;
     gap: var(--space-3);
   }
+  /* The words that tag a note: capsules to remove, then a box to add one. */
+  .fx-settings__words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .fx-settings__words ul {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fx-settings__words .fx-chip {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+  .fx-settings__words form {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+  .fx-settings__words form > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
   .fx-settings__columns,
   .fx-settings__rules,
   .fx-settings__column {

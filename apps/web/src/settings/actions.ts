@@ -1,6 +1,7 @@
 import { stableUuid } from '@flexhub/shared'
+import type { NoteWords } from '../notes/words'
 import { openEngine } from '../sync/runtime'
-import { PRINT_HIDDEN, SETTING_KEYS, SHORT_NAMES, TASKS, WORK_CENTERS } from './model'
+import { NOTE_WORDS, PRINT_HIDDEN, SETTING_KEYS, SHORT_NAMES, TASKS, WORK_CENTERS } from './model'
 
 const idFor = (key: string) => stableUuid(`setting:${key}`)
 
@@ -40,6 +41,15 @@ export async function saveShortNames(names: Readonly<Record<string, string>>): P
     deletedAt: null,
   })
 }
+/** Saves the words that tag a line of notes. */
+export async function saveNoteWords(words: NoteWords): Promise<void> {
+  await (await engine()).update('settings', await idFor(NOTE_WORDS), {
+    key: NOTE_WORDS,
+    value: words,
+    deletedAt: null,
+  })
+}
+
 /** Saves which work centers are left off the printed grid. */
 export async function savePrintHidden(list: readonly string[]): Promise<void> {
   await (await engine()).update('settings', await idFor(PRINT_HIDDEN), {

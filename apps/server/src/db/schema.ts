@@ -227,6 +227,12 @@ export const notes = pgTable(
     body: text('body').notNull(),
     kind: text('kind', { enum: ['recognition', 'coaching', 'training'] }),
     personId: uuid('person_id'),
+    /** Everyone the note is about. Notes written before this have only `personId`. */
+    people: jsonb('people').$type<string[]>(),
+    /** How far the line is indented under the one above it. */
+    depth: integer('depth').notNull().default(0),
+    /** Where the line sits on its day. Null sorts by when it was written. */
+    position: bigint('position', { mode: 'number' }),
     pinned: boolean('pinned').notNull().default(false),
     isTask: boolean('is_task').notNull().default(false),
     doneAt: bigint('done_at', { mode: 'number' }),

@@ -134,7 +134,7 @@ export function profileFor(args: {
       employeeId: text(row.fields.employeeId),
     },
     notes: args.notes
-      .filter((n) => n.personId === personId)
+      .filter((n) => n.people.includes(personId))
       .sort((a, b) => b.createdAt - a.createdAt),
     shifts,
     batches: {

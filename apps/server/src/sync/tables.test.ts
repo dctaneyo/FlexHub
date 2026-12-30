@@ -27,3 +27,22 @@ describe('validFields: support stints on a day row', () => {
     for (const support of bad) expect(validFields('dayTms', { support })).toBe(false)
   })
 })
+
+describe('validFields: who a note is about, and where it sits', () => {
+  const id = '0190a000-0000-7000-8000-000000000001'
+
+  it('takes a list of ids, an indent and a position', () => {
+    expect(validFields('notes', { people: [id], depth: 2, position: 1_800_000_000_000_000 })).toBe(
+      true,
+    )
+    expect(validFields('notes', { people: [] })).toBe(true)
+    expect(validFields('notes', { people: null })).toBe(true)
+  })
+
+  it('refuses anything else as the list', () => {
+    for (const people of [id, ['sam'], [1], { id }, Array(101).fill(id)])
+      expect(validFields('notes', { people })).toBe(false)
+    expect(validFields('notes', { depth: null })).toBe(false)
+    expect(validFields('notes', { position: 1.5 })).toBe(false)
+  })
+})

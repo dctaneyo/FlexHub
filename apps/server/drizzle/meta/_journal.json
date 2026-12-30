@@ -99,6 +99,13 @@
       "when": 1798484365263,
       "tag": "0013_red_dracula",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798619185117,
+      "tag": "0014_spotty_swordsman",
+      "breakpoints": true
     }
   ]
 }
