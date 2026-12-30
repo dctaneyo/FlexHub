@@ -105,10 +105,10 @@ describe('Icon', () => {
     expect(screen.getByRole('img', { name: 'Offline' })).toBeTruthy()
   })
 
-  it('uses the 24px grid and the shared size tokens', () => {
+  it('uses Phosphor’s 256 grid and the shared size tokens', () => {
     const { container } = render(<Icon name="plus" size="lg" />)
     const svg = container.querySelector('svg')
-    expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24')
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 256 256')
     expect(svg?.dataset.size).toBe('lg')
   })
 
@@ -122,16 +122,13 @@ describe('Icon', () => {
     }
   })
 
-  it('keeps every path inside the 24px viewBox padding', () => {
+  it('draws each icon as filled shapes, with no lines of its own', () => {
     for (const name of iconNames) {
       const { container, unmount } = render(<Icon name={name} />)
       for (const el of container.querySelectorAll('path')) {
-        const numbers = (el.getAttribute('d') ?? '').match(/-?\d*\.?\d+/g) ?? []
-        // Absolute coordinates can't exceed the viewBox. Relative ones are checked visually.
-        expect(
-          numbers.every((n) => Math.abs(Number(n)) <= 24),
-          `${name}: ${el.getAttribute('d')}`,
-        ).toBe(true)
+        expect(el.getAttribute('d'), name).toMatch(/^M/)
+        expect(el.hasAttribute('stroke'), name).toBe(false)
+        expect(el.hasAttribute('fill'), name).toBe(false)
       }
       unmount()
     }

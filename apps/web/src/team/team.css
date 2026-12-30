@@ -181,8 +181,6 @@
   .fx-daywrap__back .fx-icon {
     flex: none;
     color: var(--spruce);
-    /* Heavier than other chevrons: this one is the way back. */
-    --icon-stroke: 3;
   }
   /* The shine: a soft-edged window slides left to right over the words, and inside it a bright
      copy slides the other way by the same amount, so the letters stay put. Only the two moves are

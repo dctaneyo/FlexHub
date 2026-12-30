@@ -39,7 +39,8 @@ export function DayControl({ date, onChange }: { date: string; onChange: (date: 
               <span className="fx-shine__words" data-text={AWAY} />
             </span>
           </span>
-          <Icon name="chevron-right" size="sm" />
+          {/* Heavier than other chevrons: this one is the way back. */}
+          <Icon name="chevron-right-bold" size="sm" />
         </button>
       ) : null}
     </div>

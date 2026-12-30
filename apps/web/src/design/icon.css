@@ -4,11 +4,7 @@
     display: block;
     width: var(--icon-md);
     height: var(--icon-md);
-    fill: none;
-    stroke: currentColor;
-    stroke-width: var(--icon-stroke);
-    stroke-linecap: square;
-    stroke-linejoin: miter;
+    fill: currentColor;
   }
 
   .fx-icon[data-size="sm"] {

@@ -12,7 +12,7 @@ export interface IconProps {
 
 export function Icon({ name, size = 'md', label, className }: IconProps) {
   const shared = {
-    viewBox: '0 0 24 24',
+    viewBox: '0 0 256 256',
     className: cx('fx-icon', className),
     'data-size': size,
     'data-icon': name,
