@@ -62,7 +62,9 @@ async function addMember(page: Page, name: string, goesBy?: string) {
 }
 /** Scans measure contrast on the resting state, so wait for entry animations to end. */
 async function scan(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   return (await new AxeBuilder({ page }).analyze()).violations
 }
 const row = (page: Page, text: string | RegExp) =>

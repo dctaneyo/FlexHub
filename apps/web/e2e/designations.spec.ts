@@ -96,7 +96,9 @@ test('links a pair, marks the SFS team and Workday training, and the schedule fo
   await page.getByRole('checkbox', { name: 'Tia' }).click()
   await page.getByRole('checkbox', { name: 'Uma' }).click()
   await expect(page.getByRole('checkbox', { name: 'Boss' })).toHaveCount(0)
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await page.getByRole('button', { name: /^Save/ }).click()
   await expect(person(page, 'Tia')).toContainText('SFS')

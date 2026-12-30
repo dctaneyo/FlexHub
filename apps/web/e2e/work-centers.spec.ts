@@ -141,6 +141,8 @@ test('the list of work centers can be added to and taken from, and Fulfillment s
   await expect(list).not.toContainText('Pharmacy')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(list).toContainText('Pharmacy')
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })

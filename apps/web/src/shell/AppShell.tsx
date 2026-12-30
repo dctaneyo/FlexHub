@@ -8,7 +8,7 @@ import { Sheet } from '../design/Sheet'
 import { Stack } from '../design/Stack'
 import { Text } from '../design/Text'
 import { askForNoteLine } from '../notes/wanted'
-import { DayBanner, DayControl } from '../team/DayBar'
+import { DayControl } from '../team/DayBar'
 import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
@@ -129,7 +129,6 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
             <IconButton icon="settings" label="Settings" onClick={() => setSettingsOpen(true)} />
           </div>
         </div>
-        {showDay ? <DayBanner date={date} onChange={setDate} /> : null}
       </header>
 
       {wide ? (

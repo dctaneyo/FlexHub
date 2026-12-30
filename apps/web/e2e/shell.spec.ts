@@ -17,7 +17,9 @@ test.afterEach(() => {
 
 /** Scans wait for entry animations to finish, so contrast is measured on the resting state. */
 async function settle(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
 }
 
 /** Makes the current screen taller than the viewport so there is something to scroll. */
@@ -102,7 +104,9 @@ test.describe('navigation layout', () => {
     const before = await page.getByRole('main').boundingBox()
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+    )
     const side = await page.locator('.fx-side__glass').boundingBox()
     expect(side?.width ?? 0).toBeGreaterThanOrEqual(200)
     // Over the page, not pushing it aside.
@@ -423,7 +427,9 @@ test.describe('accessibility and tap targets', () => {
     expect(results.violations.map((v) => v.id)).toEqual([])
     await page.getByRole('button', { name: 'Settings' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+    )
     results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
       .analyze()
@@ -434,7 +440,9 @@ test.describe('accessibility and tap targets', () => {
     await page.goto('/system')
     await page.getByRole('button', { name: 'Stop timer' }).click()
     // It slides up from below the screen; measure it once it has landed.
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+    )
     const toast = await page.locator('.fx-toast').boundingBox()
     if (!toast) throw new Error('no toast')
     // On the style guide there is no tab bar; check the offset the shell will use is defined.
@@ -444,4 +452,22 @@ test.describe('accessibility and tap targets', () => {
     )
     expect(offset).not.toBe('')
   })
+})
+
+test('another day frames the date, with the way back inside', async ({ page }) => {
+  await page.goto('/notes')
+  const frame = page.locator('.fx-daywrap')
+  const date = () => page.getByRole('button', { name: 'Next day' }).boundingBox()
+  await expect(frame).not.toHaveAttribute('data-away', 'true')
+  const before = await date()
+  // A phone leaves as much room above the header's controls as below the tab bar.
+  if ((page.viewportSize()?.width ?? 0) < 768) expect(before?.y).toBeGreaterThanOrEqual(11)
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await expect(frame).toHaveAttribute('data-away', 'true')
+  // The control stays where it was, so a second tap lands on the same arrow.
+  const after = await date()
+  expect(Math.abs((after?.x ?? 0) - (before?.x ?? 0))).toBeLessThan(12)
+  expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(3)
+  await frame.getByRole('button', { name: /Not today • Back to today/ }).click()
+  await expect(frame).not.toHaveAttribute('data-away', 'true')
 })

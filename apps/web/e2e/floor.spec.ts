@@ -78,7 +78,9 @@ test('the floor says what is coming, sends people out and brings them back', asy
   await expect(due).toBeVisible()
   const who = (await due.locator('.fx-tile__name').textContent()) ?? ''
   await expect(page.locator('.fx-tile', { hasText: /Break \d+:\d\d[ap]/ }).first()).toBeVisible()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // One tap on a name opens their day with everything that can be done for them.
   await due.click()
@@ -456,7 +458,9 @@ test('bigger text makes the tiles easy to read from a few steps away, stays on t
   await expect.poll(size).toBeGreaterThan(normal)
   await page.reload()
   await expect.poll(size).toBeGreaterThan(normal)
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // Starting and stopping a timer buzzes where the phone can.
   await tile(page, 'Ren').click()

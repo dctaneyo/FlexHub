@@ -88,7 +88,9 @@ test('times a batch up from zero, tints at 25 minutes, goes red after 30, and ke
   await expect(ren).toHaveAttribute('data-status', 'over')
   // Color does the warning: no words are added to the tile.
   await expect(ren.locator('.fx-tile__clock')).toHaveText('30:02')
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await ren.click()
   await expect(page.getByText('Stopped Ren at 30:02')).toBeVisible()
@@ -166,7 +168,9 @@ test('today, shows who is on shift now, keeps the rest one tap away, and adds a 
   await expect(page.getByText('Added Pickup, Jo to the day')).toBeVisible()
   // Their shift starts now, and they can be timed straight away.
   await expect(tileOf(page, 'Jo')).toBeVisible()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // At 2:30p Ren's shift ends, and Ren moves to the others without anyone touching the screen.
@@ -248,7 +252,9 @@ test('the floor: names only until timed, three across, stable places, colors at 
   await expect(tile('Ren').locator('.fx-tile__clock')).toHaveText('25:00')
   await page.clock.runFor('05:02')
   await expect(tile('Ren')).toHaveAttribute('data-status', 'over')
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // Hold to change it: a minute earlier adds a minute to the clock.
@@ -401,7 +407,9 @@ test('the batch log shows every batch per person with its length and times, and 
   // Each block says when it began and ended, and the long one says so in words.
   await expect(first).toContainText(/\d+:\d\d[ap]-\d+:\d\d[ap]/)
   await expect(second).toContainText('Over 30')
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // Stop was late on the second: fix its length.
   await second.click()

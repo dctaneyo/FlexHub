@@ -99,7 +99,9 @@ test('reads photos, shows what was found, adds only what you accept, and is safe
     'false',
   )
   await expect(page.getByRole('button', { name: /^Add 2 to / })).toBeVisible()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   await page.getByRole('button', { name: /^Add 2 to / }).click()

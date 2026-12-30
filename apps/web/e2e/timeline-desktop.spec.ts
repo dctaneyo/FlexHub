@@ -85,7 +85,9 @@ test('the schedule is a timeline: people down, hours across, blocks you can open
   // A break and a meal each, and the minute it is now.
   await expect(blocks(page)).toHaveCount(6)
   await expect(page.locator('.fx-timeline__now')).toBeVisible()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // Click opens the same sheet as before.
   const first = blocks(page).filter({ hasText: 'Break, 15 min' }).first()
@@ -335,7 +337,9 @@ test('a profile opens in a sheet over the team, and Notes are typed into as a pa
   await page.keyboard.type(' before 10')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'sweep before 10' })).toBeVisible()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
 
@@ -688,7 +692,9 @@ test('focus shows the timeline alone over the whole screen, with more people, an
   await page.getByRole('button', { name: 'Focus' }).click()
   const timeline = page.getByRole('region', { name: 'Timeline' })
   await expect(timeline).toHaveAttribute('data-focus', 'true')
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   // The whole screen, with the header, the tabs and the controls out of reach behind it.
   const box = await timeline.boundingBox()
   expect(Math.round(box?.width ?? 0)).toBe(890)

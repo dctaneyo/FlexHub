@@ -73,7 +73,9 @@ test('on a wide screen a click picks a person, and the panel beside the grid doe
   // What needs doing is listed with its button, and no menu pops up anywhere.
   const sendMeal = panel.getByRole('button', { name: /^Send Meal for / }).first()
   await expect(sendMeal).toBeVisible()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await scan(page).analyze()).violations).toEqual([])
   // A click picks a person: the tile is marked, and their day and actions fill the panel.
   await tile(page, 'Ren').click()
@@ -242,7 +244,9 @@ test('on a wide screen, people from another work center have a column on Team an
   await expect(page.getByRole('row')).toHaveCount(2)
   await chips.getByRole('button', { name: /^All/ }).click()
   await expect(page.getByRole('row')).toHaveCount(5)
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // The panel says where they work, and the switches are there.
   await mel.click()

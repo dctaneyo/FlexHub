@@ -97,7 +97,9 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   await page.getByRole('radio', { name: 'Plan' }).click()
   await expect(page.getByRole('table')).toBeVisible()
   await noSidewaysScroll(page)
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // Floor: the grid fills the width beside a panel, and a click picks a person for the panel.
@@ -125,7 +127,9 @@ test('the desktop layout uses the width on every screen', async ({ page }) => {
   await page.getByRole('button', { name: 'History', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Batch history' })).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // Notes: what is still open beside what was written on the day.

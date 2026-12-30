@@ -122,20 +122,19 @@
   .fx-glass-group > .fx-icon-button[aria-pressed="true"] {
     color: var(--spruce);
   }
-  /* Not today: an amber capsule under the day, with the way back in the red of an action. */
-  .fx-daybanner {
-    border: 0;
-    border-radius: var(--radius-round);
-    background: var(--glass-watch);
+  /* Not today: clear glass round the day control, as a border that holds the way back. */
+  .fx-daywrap[data-away] {
+    border-radius: var(--radius-sheet);
+    background: var(--glass-clear);
     box-shadow: var(--glass-btn-rim);
-    color: var(--ink);
+  }
+  .fx-daywrap__back {
+    border-radius: var(--radius-round);
+    color: var(--spruce);
     transition: transform var(--dur-press) var(--ease-spring);
   }
-  .fx-daybanner:active {
-    transform: scale(1.03);
-  }
-  .fx-daybanner .fx-daybanner__go {
-    color: var(--spruce);
+  .fx-daywrap__back:active {
+    transform: scale(1.05);
   }
   .fx-team__day {
     width: auto;

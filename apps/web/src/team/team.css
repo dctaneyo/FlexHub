@@ -149,40 +149,86 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* Another day is showing. Its look is with the other glass controls, in liquid.css. */
-  .fx-daybanner {
+  /* Another day is showing: a frame round the day control, with the way back under the date. The
+     frame reaches out around the control, so the date itself does not move. Its look is with the
+     other glass controls, in liquid.css. */
+  .fx-daywrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .fx-daywrap[data-away] {
+    margin-inline: calc(var(--space-1) * -1);
+    padding: var(--space-1) var(--space-1) 0;
+  }
+  .fx-daywrap__back {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-6);
-    min-height: var(--target-min);
-    margin: var(--space-1) var(--space-4) var(--space-2);
-    padding-inline: var(--space-4);
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 1.875rem;
+    padding: 0 var(--space-2);
+    border: 0;
+    background: transparent;
+    color: var(--ink);
     font: inherit;
-    text-align: start;
+    font-size: var(--text-label);
+    font-weight: var(--weight-label);
+    font-stretch: var(--stretch-label);
+    white-space: nowrap;
     cursor: pointer;
   }
-  /* A wider screen: only as wide as its words, under the date. */
-  @media (min-width: 48rem) {
-    .fx-daybanner {
-      align-self: center;
+  .fx-daywrap__back .fx-icon {
+    flex: none;
+    color: var(--spruce);
+    /* Heavier than other chevrons: this one is the way back. */
+    --icon-stroke: 3;
+  }
+  /* The shine: a soft-edged window slides left to right over the words, and inside it a bright
+     copy slides the other way by the same amount, so the letters stay put. Only the two moves are
+     animated, which the graphics chip does without redrawing. */
+  .fx-shine {
+    position: relative;
+  }
+  .fx-shine__window {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    -webkit-mask-image: var(--shine-mask);
+    mask-image: var(--shine-mask);
+    pointer-events: none;
+    animation: fx-shine-window 2.8s linear infinite;
+  }
+  .fx-shine__words {
+    display: block;
+    color: var(--shine);
+    animation: fx-shine-words 2.8s linear infinite;
+  }
+  .fx-shine__words::before {
+    content: attr(data-text);
+  }
+  @keyframes fx-shine-window {
+    0% {
+      transform: translateX(-100%);
+    }
+    65%,
+    100% {
+      transform: translateX(100%);
     }
   }
-  .fx-daybanner__go,
-  .fx-daybanner__when {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
+  @keyframes fx-shine-words {
+    0% {
+      transform: translateX(100%);
+    }
+    65%,
+    100% {
+      transform: translateX(-100%);
+    }
   }
-  .fx-daybanner__go {
-    gap: var(--space-1);
-  }
-  .fx-daybanner__when::before {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: var(--radius-mark);
-    background: var(--watch);
-    content: "";
+  @media (prefers-reduced-motion: reduce) {
+    .fx-shine__window {
+      display: none;
+    }
   }
   /* A roster row with its quick menu beside it. */
   .fx-roster__item {

@@ -95,7 +95,9 @@ test('who, what kind and task are read from each line as it is typed', async ({
   )
   await expect(two).not.toContainText('Coaching')
 
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   if (!phone) {

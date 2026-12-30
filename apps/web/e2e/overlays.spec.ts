@@ -20,7 +20,9 @@ test.afterEach(() => {
 
 /** Waits for entry animations to finish so geometry checks measure the resting position. */
 async function settle(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
 }
 
 async function scan(page: Page, options: { skip?: string[] } = {}) {
@@ -162,7 +164,9 @@ test.describe('ConfirmDialog and Toast', () => {
     const action = page.getByRole('status').getByRole('button', { name: 'Undo' })
     await expect(action).toBeVisible()
     // It slides up from below the screen; measure it once it has landed.
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+    )
     const box = await action.boundingBox()
     const view = page.viewportSize()
     if (!box || !view) throw new Error('no geometry')
@@ -340,7 +344,9 @@ test.describe('TimeField scrubber', () => {
 
   test('a real touch swipe changes the time and snaps to a quarter-hour', async ({ page }) => {
     const { slider } = await open(page)
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+    )
     const box = await slider.boundingBox()
     if (!box) throw new Error('no geometry')
     const client = await page.context().newCDPSession(page)
@@ -451,13 +457,19 @@ test.describe('Dim', () => {
   }) => {
     await page.getByRole('button', { name: 'Edit team member' }).tap()
     await expect(page.getByRole('dialog', { name: 'Edit team member' })).toBeVisible()
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+    )
     expect(await dim(page, '.fx-scrim')).toBeGreaterThanOrEqual(0.3)
     await page.keyboard.press('Escape')
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+    )
     await page.getByRole('button', { name: 'Actions for Niah' }).tap()
     await expect(page.getByRole('menu', { name: 'Actions for Niah' })).toBeVisible()
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+    )
     expect(await dim(page, '.fx-popover-scrim')).toBeGreaterThanOrEqual(0.3)
   })
 })

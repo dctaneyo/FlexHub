@@ -112,7 +112,9 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   await expect(page.getByText('Schedule built.')).toBeVisible()
   // A toast fading out has no stable colours to measure, so let it go first.
   await expect(page.getByText('Schedule built.')).toBeHidden({ timeout: 10_000 })
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // Move one break by hand: it is allowed, the rules are named, and it is kept on rebuild.
@@ -154,7 +156,9 @@ test('builds a day’s breaks and meals, plans around a spike, and keeps what yo
   const pdf = readFileSync(path)
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
   expect(pdf.length).toBeGreaterThan(20_000)
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // Everything is on the device: it is all still there after a reload.
@@ -184,7 +188,9 @@ test('today a phone opens on the next 2 hours, with the last half hour above a l
   // Each one opens to change it.
   const first = next.locator('.fx-next2__item').first()
   await expect(first).toBeVisible()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // The whole day is one tap away, and back.
   await page.getByRole('button', { name: 'Show the whole day' }).click()

@@ -206,7 +206,8 @@
     grid-area: header;
     display: flex;
     flex-direction: column;
-    padding: env(safe-area-inset-top) 0 0 0;
+    /* As much room above the controls as the tab bar leaves below itself. */
+    padding: calc(var(--space-2) + env(safe-area-inset-top)) 0 0 0;
     /* The header is the color field itself: the day and the controls sit on it with no bar. */
     background: transparent;
     color: var(--on-frame);
@@ -231,6 +232,15 @@
     min-height: var(--header-h);
     padding: 0 calc(var(--space-2) + env(safe-area-inset-right)) 0
       calc(var(--space-4) + env(safe-area-inset-left));
+  }
+  /* With the frame round the day, the row grows downward and the rest stays level with the date. */
+  .fx-shell__bar:has(.fx-daywrap[data-away]) {
+    align-items: start;
+    padding-bottom: var(--space-1);
+  }
+  .fx-shell__bar:has(.fx-daywrap[data-away]) > .fx-shell__tools,
+  .fx-shell__bar:has(.fx-daywrap[data-away]) > .fx-shell__title {
+    min-height: var(--header-h);
   }
   /* The day: two arrows and the date as plain type, with no boxes. Each is still a full-size target. */
   .fx-shell__bar .fx-team__day {
@@ -292,7 +302,7 @@
       grid-area: title;
       justify-self: start;
     }
-    .fx-shell__bar > .fx-team__day {
+    .fx-shell__bar > .fx-daywrap {
       grid-area: day;
     }
     .fx-shell__bar > .fx-shell__tools {

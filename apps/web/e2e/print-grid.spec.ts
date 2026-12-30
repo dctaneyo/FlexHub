@@ -64,7 +64,9 @@ test('the grid is printed one work center at a time, down to the sub-centers, an
     'aria-checked',
     'true',
   )
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect(await new AxeBuilder({ page }).analyze().then((r) => r.violations)).toEqual([])
   const before = await sheet.getByRole('status').textContent()
   // Everyone in Service and Engagement but the team leaders.

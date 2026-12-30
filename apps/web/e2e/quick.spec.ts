@@ -118,6 +118,8 @@ test('arriving late moves the break to fit the hours actually worked', async ({ 
   const minutes =
     (Number(start?.[1]) % 12) * 60 + Number(start?.[2]) + (start?.[3] === 'p' ? 720 : 0)
   expect(minutes).toBeGreaterThanOrEqual(9 * 60 + 45)
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })

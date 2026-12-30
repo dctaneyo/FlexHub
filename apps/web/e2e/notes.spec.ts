@@ -66,7 +66,9 @@ test('writes lines, carries pinned notes and open tasks forward, and checks them
   await expect(item(page, 'pallet jack')).toContainText(/from Jun 10/)
   await expect(item(page, 'dock reset')).toBeVisible()
   await expect(item(page, 'Walked the floor')).toHaveCount(0)
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // Checked off, it stays struck through until you leave, and is gone from later days.
@@ -210,7 +212,9 @@ test('your own keywords tag a line, and can be taken out again', async ({ page }
   await words.getByLabel('New Recognition word').fill('Clutch')
   await words.getByRole('button', { name: 'Add Recognition word' }).click()
   await expect(words.getByRole('button', { name: 'Remove clutch from Recognition' })).toBeVisible()
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   await page.goto('/notes?day=2030-04-05')

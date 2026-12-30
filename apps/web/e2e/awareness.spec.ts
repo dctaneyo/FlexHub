@@ -73,7 +73,9 @@ test('Floor says what needs you, and who is away is visible on the tiles', async
   await page.getByRole('dialog').getByRole('button', { name: 'Send Break' }).click()
   await expect(tile(who)).toContainText('On break')
   await expect(tile(who)).toHaveAttribute('data-away', 'true')
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // A long timer shows on the Floor tab from anywhere.
   const other = page.locator('.fx-tile', { hasNotText: 'On break' }).first()
@@ -87,6 +89,8 @@ test('Floor says what needs you, and who is away is visible on the tiles', async
   await page.getByRole('link', { name: /^Floor/ }).click()
   await page.clock.runFor('05:00')
   await expect(tile(name)).toHaveAttribute('data-status', 'over')
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
+  )
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
