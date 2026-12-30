@@ -30,7 +30,7 @@ export function DayBanner({ date, onChange }: { date: string; onChange: (date: s
   if (date === todayIso()) return null
   return (
     <button type="button" className="fx-daybanner" onClick={() => onChange(todayIso())}>
-      <Text as="span" variant="label">
+      <Text as="span" variant="label" className="fx-daybanner__when">
         Not today
       </Text>
       <Text as="span" variant="label" className="fx-daybanner__go">

@@ -119,6 +119,8 @@
     --glass-btn-red-rim:
       inset 0 1px 0.5px rgb(255 255 255 / 0.6), inset 0 -1px 1px rgb(255 255 255 / 0.22),
       0 0 0 0.5px rgb(120 0 10 / 0.35), 0 3px 10px rgb(200 0 16 / 0.24);
+    /* Glass with the amber of a warning in it: another day than today is showing. */
+    --glass-watch: linear-gradient(180deg, rgb(253 240 210 / 0.96), rgb(248 226 180 / 0.86));
     --glass-btn-blur: blur(12px) saturate(180%);
     /* The chosen option inside a glass group: a solid white capsule lifted off the glass. */
     --glass-picked: #ffffff;

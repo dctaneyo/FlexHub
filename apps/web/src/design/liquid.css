@@ -122,6 +122,21 @@
   .fx-glass-group > .fx-icon-button[aria-pressed="true"] {
     color: var(--spruce);
   }
+  /* Not today: an amber capsule under the day, with the way back in the red of an action. */
+  .fx-daybanner {
+    border: 0;
+    border-radius: var(--radius-round);
+    background: var(--glass-watch);
+    box-shadow: var(--glass-btn-rim);
+    color: var(--ink);
+    transition: transform var(--dur-press) var(--ease-spring);
+  }
+  .fx-daybanner:active {
+    transform: scale(1.03);
+  }
+  .fx-daybanner .fx-daybanner__go {
+    color: var(--spruce);
+  }
   .fx-team__day {
     width: auto;
   }
