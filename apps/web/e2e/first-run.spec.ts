@@ -167,8 +167,8 @@ test.describe('signing out and back in', () => {
     await page.goto('/schedule')
     await page.getByRole('button', { name: 'Settings' }).click()
     await page
-      .getByRole('dialog', { name: 'Settings' })
-      .getByRole('button', { name: 'Sign out' })
+      .getByRole('menu', { name: 'Settings' })
+      .getByRole('menuitem', { name: 'Sign out' })
       .click()
     await expect(page.getByRole('group', { name: 'Enter your PIN' })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
@@ -238,8 +238,8 @@ test.describe('signing out and back in', () => {
     const openSignOut = async () => {
       await page.getByRole('button', { name: 'Settings' }).click()
       await page
-        .getByRole('dialog', { name: 'Settings' })
-        .getByRole('button', { name: 'Sign out' })
+        .getByRole('menu', { name: 'Settings' })
+        .getByRole('menuitem', { name: 'Sign out' })
         .click()
     }
     await page.goto('/notes?day=2031-09-09')
@@ -304,7 +304,7 @@ test.describe('signing out and back in', () => {
       .catch(() => {})
     await page.goto('/schedule')
     await page.getByRole('button', { name: 'Settings' }).click()
-    await page.getByRole('button', { name: 'Sign out' }).click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
     for (let i = 0; i < 5; i++) {
       await expect(page.getByRole('button', { name: '0', exact: true })).toBeEnabled()
       await tapPin(page, '000000')

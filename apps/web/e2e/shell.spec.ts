@@ -360,12 +360,17 @@ test.describe('header', () => {
     await expect(page.getByRole('banner').getByRole('status')).toHaveText('Synced')
   })
 
-  test('settings opens a sheet with no appearance choice: there is one look', async ({ page }) => {
+  test('settings opens a small menu, not a sheet, with the way to the page', async ({ page }) => {
     await ready(page)
-    await page.getByRole('button', { name: 'Settings' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Settings' })
-    await expect(sheet).toBeVisible()
-    await expect(sheet.getByRole('radiogroup', { name: 'Appearance' })).toHaveCount(0)
+    const button = page.getByRole('button', { name: 'Settings' })
+    await button.click()
+    const menu = page.getByRole('menu', { name: 'Settings' })
+    await expect(menu).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    // It hangs under the button.
+    const under = await menu.boundingBox()
+    const above = await button.boundingBox()
+    expect(under?.y).toBeGreaterThanOrEqual((above?.y ?? 0) + (above?.height ?? 0))
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused()
   })
@@ -416,9 +421,7 @@ test.describe('accessibility and tap targets', () => {
     })
   }
 
-  test('the settings sheet and not-found screen pass accessibility checks too', async ({
-    page,
-  }) => {
+  test('the settings menu and not-found screen pass accessibility checks too', async ({ page }) => {
     await ready(page, '/nowhere')
     await settle(page)
     let results = await new AxeBuilder({ page })
@@ -426,12 +429,15 @@ test.describe('accessibility and tap targets', () => {
       .analyze()
     expect(results.violations.map((v) => v.id)).toEqual([])
     await page.getByRole('button', { name: 'Settings' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('menu')).toBeVisible()
     await page.waitForFunction(() =>
       document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity),
     )
+    // A menu floats outside the page's regions, as every menu in the app does: that one
+    // best-practice rule is left out while it is open.
     results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .disableRules(['region'])
       .analyze()
     expect(results.violations.map((v) => v.id)).toEqual([])
   })

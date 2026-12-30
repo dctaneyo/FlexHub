@@ -59,10 +59,18 @@ export const icons = {
       <path d="M9 5v14" />
     </>
   ),
+  // A cog, for settings of every kind.
   settings: (
     <>
-      <path d="M3 7h18M3 17h18" />
-      <path d="M8 4v6M16 14v6" />
+      <path d="M10.3 2.5h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.8.5v3.4l-2.8.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.8h-3.4l-.5-2.8-1.7-.7-2.3 1.6-2.4-2.4L5 16.8l-.7-1.7-2.8-.5v-3.4l2.8-.5L5 9 3.4 6.7l2.4-2.4 2.3 1.6 1.7-.7z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  /** A doorway with an arrow leaving it. */
+  'sign-out': (
+    <>
+      <path d="M14 4H5v16h9" />
+      <path d="M10 12h11M17 8l4 4-4 4" />
     </>
   ),
 

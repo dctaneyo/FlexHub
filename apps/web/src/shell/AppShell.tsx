@@ -1,11 +1,9 @@
 import type { ConnectionState } from '@flexhub/shared'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Button } from '../design/Button'
 import { ChoicePill } from '../design/ChoicePill'
 import { Icon } from '../design/Icon'
 import { IconButton } from '../design/IconButton'
-import { Sheet } from '../design/Sheet'
-import { Stack } from '../design/Stack'
+import { MenuPopover } from '../design/Menu'
 import { Text } from '../design/Text'
 import { askForNoteLine } from '../notes/wanted'
 import { DayControl } from '../team/DayBar'
@@ -43,6 +41,7 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
   const personPage = /^\/team\/[0-9a-f-]{36}$/.test(normalizePath(path))
   const showDay = tab !== null && !settingsPage && !personPage
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsButton = useRef<HTMLButtonElement | null>(null)
   // On a tablet or desktop the tabs are a sidebar: slim, with icons only, until it is opened.
   // Open, it lies over the page and stays open while you move between screens. Touching the
   // page, Escape, or the sidebar button slides it shut again.
@@ -126,7 +125,14 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
           </Text>
           <div className="fx-shell__tools">
             <SyncStatus state={status} pending={pending} />
-            <IconButton icon="settings" label="Settings" onClick={() => setSettingsOpen(true)} />
+            <IconButton
+              ref={settingsButton}
+              icon="settings"
+              label="Settings"
+              aria-haspopup="menu"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen(true)}
+            />
           </div>
         </div>
       </header>
@@ -160,34 +166,29 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
         <div className="fx-shell__content">{children}</div>
       </main>
 
-      <Sheet open={settingsOpen} title="Settings" onClose={() => setSettingsOpen(false)}>
-        <Stack gap="6">
-          <Button
-            onClick={() => {
-              setSettingsOpen(false)
-              navigate('/settings')
-            }}
-          >
-            Rules and timers
-          </Button>
-          {onSignOut ? (
-            <Stack gap="2">
-              <Text as="h3" variant="label">
-                This device
-              </Text>
-              <Button
-                icon="close"
-                onClick={() => {
-                  setSettingsOpen(false)
-                  onSignOut()
-                }}
-              >
-                Sign out
-              </Button>
-            </Stack>
-          ) : null}
-        </Stack>
-      </Sheet>
+      {settingsOpen ? (
+        <MenuPopover
+          label="Settings"
+          anchor={settingsButton}
+          onClose={() => {
+            setSettingsOpen(false)
+            settingsButton.current?.focus()
+          }}
+          items={[
+            { label: 'Settings', icon: 'settings', onSelect: () => navigate('/settings') },
+            ...(onSignOut
+              ? [
+                  {
+                    label: 'Sign out',
+                    icon: 'sign-out' as const,
+                    danger: true,
+                    onSelect: onSignOut,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      ) : null}
     </div>
   )
 }

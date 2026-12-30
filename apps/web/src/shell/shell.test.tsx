@@ -166,8 +166,8 @@ describe('AppShell', () => {
       </AppShell>,
     )
     await user.click(screen.getByRole('button', { name: 'Settings' }))
-    const dialog = screen.getByRole('dialog', { name: 'Settings' })
-    expect(within(dialog).queryByRole('radiogroup', { name: 'Appearance' })).toBeNull()
+    const menu = screen.getByRole('menu', { name: 'Settings' })
+    expect(within(menu).queryByRole('radiogroup', { name: 'Appearance' })).toBeNull()
     expect(document.documentElement.dataset.theme).toBeUndefined()
   })
 
@@ -211,7 +211,7 @@ describe('AppShell sign out', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Settings' }))
     await user.click(
-      within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('button', {
+      within(screen.getByRole('menu', { name: 'Settings' })).getByRole('menuitem', {
         name: 'Sign out',
       }),
     )
@@ -227,7 +227,7 @@ describe('AppShell sign out', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Settings' }))
     expect(
-      within(screen.getByRole('dialog', { name: 'Settings' })).queryByRole('button', {
+      within(screen.getByRole('menu', { name: 'Settings' })).queryByRole('menuitem', {
         name: 'Sign out',
       }),
     ).toBeNull()

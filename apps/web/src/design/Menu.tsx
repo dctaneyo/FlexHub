@@ -18,6 +18,8 @@ export interface MenuItem {
   label: string
   icon?: IconName
   destructive?: boolean
+  /** In red words, without the destructive row's fill: leaving, such as signing out. */
+  danger?: boolean
   /** The likeliest choice: shown in the accent color. */
   primary?: boolean
   /** Leave the menu open after this is chosen, for an item that swaps the list. */
@@ -158,6 +160,7 @@ export function MenuPopover({
             aria-checked={item.checked}
             tabIndex={-1}
             data-destructive={item.destructive ? 'true' : undefined}
+            data-danger={item.danger ? 'true' : undefined}
             data-primary={item.primary ? 'true' : undefined}
             className="fx-menu__item"
             onClick={() => {
