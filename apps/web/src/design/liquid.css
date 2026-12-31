@@ -254,6 +254,12 @@
     background-color: var(--glass-moving);
     box-shadow: var(--glass-btn-rim);
   }
+  /* In the tab bar it keeps its white the whole way, so one capsule reads as sliding across
+     rather than fading out of one tab and into another. */
+  .fx-tabs > .fx-choice-pill[data-moving="true"] {
+    background-color: var(--glass-picked);
+    box-shadow: var(--glass-picked-lift);
+  }
   .fx-choice-pill[hidden] {
     display: none;
   }
@@ -281,6 +287,12 @@
   @media (max-width: 47.99rem) {
     .fx-tabs {
       border-radius: var(--radius-round);
+      /* Touched, the whole bar swells a little and settles back on a spring, as on iOS. The tab
+         itself takes no grey: the capsule sliding over is what says where you are going. */
+      transition: transform var(--dur-press) var(--ease-spring);
+    }
+    .fx-tabs:has(.fx-tab:active) {
+      transform: translateX(-50%) scale(1.04);
     }
   }
 

@@ -172,6 +172,38 @@ test.describe('navigation layout', () => {
     }
   })
 
+  test('touching a tab swells the bar, with no grey behind the tab', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone-light', 'the floating bar is a phone')
+    await ready(page)
+    const bar = page.getByRole('navigation', { name: 'Main' })
+    const tab = page.getByRole('link', { name: 'Team' })
+    const scale = async () =>
+      Number((await bar.evaluate((el) => getComputedStyle(el).transform)).split(/[(,]/)[1])
+    const resting = await scale()
+    const box = await tab.boundingBox()
+    await page.mouse.move(
+      (box?.x ?? 0) + (box?.width ?? 0) / 2,
+      (box?.y ?? 0) + (box?.height ?? 0) / 2,
+    )
+    await page.mouse.down()
+    await expect(async () => expect(await scale()).toBeGreaterThan(resting)).toPass()
+    // The pressed tab stays clear: no fill of its own behind the words.
+    expect(await tab.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+      'rgba(0, 0, 0, 0)',
+    )
+    await page.mouse.up()
+    await expect(async () => expect(await scale()).toBe(resting)).toPass()
+    // The capsule is behind the tab it moved to, the full white of a chosen tab.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team')
+    const pill = page.locator('.fx-choice-pill')
+    expect(await pill.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+      'rgb(255, 255, 255)',
+    )
+    const over = await pill.boundingBox()
+    const now = await tab.boundingBox()
+    expect(Math.round(over?.x ?? 0)).toBe(Math.round(now?.x ?? -1))
+  })
+
   test('the page itself never scrolls: only the content between the header and tab bar does', async ({
     page,
   }) => {

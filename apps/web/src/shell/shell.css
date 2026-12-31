@@ -363,9 +363,6 @@
     -webkit-user-select: none;
     user-select: none;
   }
-  .fx-tab:active {
-    background: var(--frame-press);
-  }
   /* Tabs sit over the highlight. */
   .fx-tab {
     z-index: 1;
