@@ -70,11 +70,11 @@ test.describe('navigation layout', () => {
     if (view.width < 768) {
       const nav = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
       if (!nav) throw new Error('no geometry')
-      // A pane of glass held 12px clear of the screen edges.
+      // A pane of glass held 12px clear of the bottom, as wide as its tabs and centred.
       const inset = 12
-      expect(Math.round(nav.x)).toBe(inset)
       expect(Math.round(nav.y + nav.height)).toBe(view.height - inset)
-      expect(Math.round(nav.x + nav.width)).toBe(view.width - inset)
+      expect(Math.round(nav.x)).toBeGreaterThanOrEqual(inset)
+      expect(Math.round(view.width - nav.x - nav.width)).toBe(Math.round(nav.x))
       return
     }
     // Flush with the left, top and bottom edges, as in a macOS app, and slim to start with.
@@ -163,6 +163,12 @@ test.describe('navigation layout', () => {
     if (view.width < 768) {
       const widths = boxes.map((b) => Math.round(b.width))
       expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
+      // The bar itself is only as wide as it needs to be, centred, with the page down both sides.
+      const bar = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
+      expect(bar?.width).toBeLessThan(view.width - 40)
+      expect(Math.round(bar?.x ?? 0)).toBe(
+        Math.round(view.width - (bar?.x ?? 0) - (bar?.width ?? 0)),
+      )
     }
   })
 
