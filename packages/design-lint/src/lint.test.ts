@@ -183,3 +183,32 @@ describe('repository', () => {
     expect(await lintPaths(root)).toEqual([])
   })
 })
+
+describe('spacing', () => {
+  const css = (text: string) => ids('team.css', text)
+
+  it('takes the scale, tokens, safe-area insets and sums of them', () => {
+    expect(css('.a { padding: var(--space-4) 0; }')).toEqual([])
+    expect(css('.a { padding: var(--pane-pad); gap: var(--stack-gap); }')).toEqual([])
+    expect(css('.a { margin: auto; gap: var(--seam); }')).toEqual([])
+    expect(css('.a { padding: calc(var(--space-3) + env(safe-area-inset-bottom)); }')).toEqual([])
+    expect(css('.a { padding-left: calc(var(--space-1) + var(--space-6) * 2); }')).toEqual([])
+    expect(css('.a { bottom: 7px; width: 13.5rem; }')).toEqual([])
+  })
+
+  it('rejects a length of its own', () => {
+    for (const bad of [
+      '.a { padding: 7px; }',
+      '.a { gap: 0.7rem; }',
+      '.a { margin-top: 1.875rem; }',
+      '.a { padding: var(--space-4) 13px; }',
+      '.a { padding: calc(var(--space-4) + 6px); }',
+    ])
+      expect(css(bad)).toEqual(['spacing-tokens'])
+  })
+
+  it('allows a listed piece of geometry, and only in its own file', () => {
+    expect(ids('switch.css', '.a { margin-top: -0.9375rem; }')).toEqual([])
+    expect(css('.a { margin-top: -0.9375rem; }')).toEqual(['spacing-tokens'])
+  })
+})

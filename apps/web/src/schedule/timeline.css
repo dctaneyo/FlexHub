@@ -226,7 +226,7 @@
       left: 50%;
       width: 1rem;
       height: 1rem;
-      padding: 2px;
+      padding: var(--seam);
       border: var(--hairline) solid var(--graphite);
       border-radius: var(--radius-control);
       background: var(--sheet);

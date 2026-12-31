@@ -2,15 +2,15 @@
   .fx-settings {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--section-gap);
     max-width: 40rem;
   }
   /* Each group of settings on its own pane of frosted white. */
   .fx-settings__section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    padding: var(--space-4) var(--space-4) var(--space-6);
+    gap: var(--stack-gap);
+    padding: var(--pane-pad);
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
     background: var(--tile);
@@ -93,7 +93,7 @@
   .fx-settings__column {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--section-gap);
   }
   /* Set apart from the last card: it is rare and hard to undo. */
   .fx-settings__reset {
@@ -113,9 +113,6 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
-    }
-    .fx-settings__section {
-      padding: var(--space-4) var(--space-6) var(--space-6);
     }
   }
   /* A wide window: three stacks, the rules split over the first two. */

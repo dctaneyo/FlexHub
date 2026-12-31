@@ -87,6 +87,46 @@ const NAMED_COLORS = new Set(
 
 const COLOR_PROPS = /(?:^|-)(?:color|fill|stroke)$|^(?:background|border|outline|border-[a-z-]+)$/
 
+/** The space-separated pieces of a value, keeping each calc(), var() or env() whole. */
+function parts(value: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let piece = ''
+  for (const ch of value) {
+    if (ch === '(') depth++
+    if (ch === ')') depth--
+    if (/\s/.test(ch) && depth === 0) {
+      if (piece) out.push(piece)
+      piece = ''
+    } else piece += ch
+  }
+  if (piece) out.push(piece)
+  return out
+}
+
+const SPACING_PROP =
+  /^(?:padding|margin|gap|row-gap|column-gap)(?:-(?:top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?$/
+/**
+ * Lengths in a spacing property that are geometry, not spacing, each with its reason. Keyed by
+ * file, property and the exact value, so a new one cannot slip in beside it.
+ */
+const SPACING_ALLOWED = new Set<string>([
+  // The sash lies across a tile at 40 degrees; its inset, and the room a name leaves for it, are
+  // that angle's geometry rather than spacing.
+  'batches.css|padding|0.125rem 1.75rem',
+  'batches.css|padding-right|2.5rem',
+  // Half of a thing's own size, to centre it on a line or an edge.
+  'overlay.css|margin|0 0 0 -2.25rem',
+  'switch.css|margin-top|-0.9375rem',
+  'switch.css|margin-top|-0.75rem',
+  'auth.css|margin-left|-1px',
+  'timeline.css|margin-left|-1px',
+  // Half the scroller's width at each end, so every time can reach the middle.
+  'scrubber.css|padding|var(--space-4) 50%',
+  // A hair inside a bordered pill, so the words do not touch the outline.
+  'schedule.css|padding|1px var(--space-2)',
+])
+
 const pxOf = (value: string, unit: string) =>
   value && (unit === 'px' ? Number(value) : Number(value) * 16)
 
@@ -296,6 +336,37 @@ const rules: Rule[] = [
         'The fully round radius is reserved for the Switch, Radio, Pill and liquid.css.',
         text,
       )
+    },
+  },
+  // Spacing is a scale, not a feeling: every inset, gap and margin comes from the tokens, so two
+  // things that should line up do. Lengths that are geometry rather than spacing (half of a size,
+  // to centre it; the lean of a sash; the seam inside a glass group) are listed by name below.
+  {
+    id: 'spacing-tokens',
+    kinds: ['css'],
+    check: ({ text, base }) => {
+      if (base === 'tokens.css') return []
+      const ok = (part: string): boolean => {
+        if (/^(?:0|0px|auto|inherit|initial|unset|revert)$/.test(part)) return true
+        // Any token: they are declared once in tokens.css, where the scale itself is reviewed.
+        if (/^var\(--[\w-]+(?:,[^()]*(?:\([^()]*\))?[^()]*)?\)$/.test(part)) return true
+        if (/^env\(safe-area-inset-(?:top|right|bottom|left)\)$/.test(part)) return true
+        // A sum of tokens, safe-area insets and plain multipliers, with no length of its own.
+        if (/^calc\(/.test(part)) {
+          const inner = part.replace(/var\([^()]*\)/g, '').replace(/env\([^()]*\)/g, '')
+          return !/\d\s*(?:px|rem|em|ch|vh|vw|%)/.test(inner)
+        }
+        return false
+      }
+      return declarations(text)
+        .filter((d) => SPACING_PROP.test(d.prop))
+        .filter((d) => !SPACING_ALLOWED.has(`${base}|${d.prop}|${d.value}`))
+        .filter((d) => parts(d.value).some((part) => !ok(part)))
+        .map((d) => ({
+          index: d.index,
+          message:
+            'Spacing must come from the scale: 0, var(--space-...), a pane or gap token, or a calc of those.',
+        }))
     },
   },
   {

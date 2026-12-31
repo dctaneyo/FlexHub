@@ -3,7 +3,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-4);
+    gap: var(--section-gap);
   }
   .fx-team__day {
     display: grid;
@@ -40,7 +40,7 @@
     width: 100%;
     max-width: 40rem;
     margin: 0;
-    padding: 0 var(--space-4);
+    padding: 0 var(--pane-pad);
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
     background: var(--tile);
@@ -71,7 +71,7 @@
   .fx-roster__who {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--seam);
     min-width: 0;
   }
   .fx-roster__line {
@@ -324,7 +324,7 @@
   /* The table on one pane of frosted white. */
   .fx-table__pane {
     width: 100%;
-    padding: 0 var(--space-2);
+    padding: 0 var(--pane-pad-rows);
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
     background: var(--tile);
@@ -597,7 +597,7 @@
       gap: var(--space-6);
       overflow-y: auto;
       margin: var(--space-3) var(--space-3) var(--space-3) 0;
-      padding: var(--space-6);
+      padding: var(--pane-pad);
       border: var(--hairline) solid var(--glass-edge);
       border-radius: var(--radius-sheet);
       background: var(--glass-fill-strong);

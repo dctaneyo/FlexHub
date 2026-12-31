@@ -2,12 +2,12 @@
   .fx-batches {
     max-width: 56rem;
     width: 100%;
-    gap: var(--space-6);
+    gap: var(--section-gap);
   }
   .fx-batches__section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--stack-gap);
     width: 100%;
   }
   .fx-batches__more {
@@ -47,7 +47,7 @@
     height: var(--tile-h);
     min-width: 0;
     margin: 0;
-    padding: var(--space-3) var(--space-3) var(--space-6);
+    padding: var(--pane-pad-snug) var(--pane-pad-snug) var(--space-6);
     overflow: hidden;
     border: var(--hairline) solid var(--glass-edge);
     border-radius: var(--radius-pane);
@@ -236,7 +236,7 @@
   .fx-stat {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--seam);
   }
   /* Set like the rest of the Floor: the number wide and heavy as a tile's clock, the word under
      it narrow and light as a tile's shift. */
@@ -298,7 +298,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    gap: var(--seam);
     width: 100%;
     min-height: var(--target-min);
     margin: 0;
@@ -455,7 +455,7 @@
   .fx-panel__section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--stack-gap);
   }
   .fx-panel__title {
     margin: 0;
@@ -927,7 +927,7 @@
       gap: var(--space-6);
       overflow-y: auto;
       margin: var(--space-3) var(--space-3) var(--space-3) 0;
-      padding: var(--space-6);
+      padding: var(--pane-pad);
       border: var(--hairline) solid var(--glass-edge);
       border-radius: var(--radius-sheet);
       background: var(--glass-fill-strong);

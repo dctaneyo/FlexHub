@@ -205,7 +205,6 @@
     --tracking-title: -0.01em;
     --tracking-numeral: -0.02em;
     /* Spacing: 4px steps. The number is the step (space-3 is 12px). */
-    --space-0: 0;
     --space-1: 0.25rem;
     --space-2: 0.5rem;
     --space-3: 0.75rem;
@@ -214,6 +213,19 @@
     --space-8: 2rem;
     --space-12: 3rem;
     --space-16: 4rem;
+    /* What a pane puts between its edge and what is inside it. Three, each with a job, so every
+       pane on the field agrees: the usual one, a snug one for a small card such as a Floor tile,
+       and a thin one for a pane whose children are full-width rows carrying their own inset. */
+    --pane-pad: var(--space-4);
+    --pane-pad-snug: var(--space-3);
+    --pane-pad-rows: var(--space-2);
+    /* Inside one glass capsule the pieces sit a seam apart, under the 4px scale on purpose: the
+       group reads as a single control, not as spaced-out ones. */
+    --seam: 2px;
+    --seam-pad: 3px;
+    /* A heading to what it introduces, and one section to the next. */
+    --stack-gap: var(--space-3);
+    --section-gap: var(--space-6);
     /* Shape: panes are soft; only the switch, radio and pill are fully round */
     --radius-control: 14px;
     --radius-mark: 6px;

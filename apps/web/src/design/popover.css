@@ -44,7 +44,7 @@
   .fx-menu__fact {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--seam);
   }
   .fx-menu__fact-label {
     color: var(--on-frame-dim);

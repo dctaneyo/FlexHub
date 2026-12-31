@@ -74,7 +74,7 @@
     /* Seven full-size days across, so each is still a whole tap target on a tablet. */
     width: calc(7 * var(--target-min) + 2 * var(--space-4));
     max-width: calc(100vw - var(--space-4));
-    padding: var(--space-4) var(--space-4) var(--space-2);
+    padding: var(--pane-pad);
     overflow-y: auto;
     overscroll-behavior: contain;
     border: var(--hairline) solid var(--glass-edge);

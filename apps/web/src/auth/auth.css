@@ -169,7 +169,7 @@
     gap: var(--space-1);
     max-width: 26rem;
     margin-top: var(--space-8);
-    padding: 3px;
+    padding: var(--seam-pad);
     border-radius: var(--radius-control);
     background: var(--on-accent-track);
   }

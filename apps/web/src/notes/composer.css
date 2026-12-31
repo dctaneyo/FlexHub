@@ -78,7 +78,7 @@
     min-height: var(--target-min);
     max-height: 7.5rem;
     margin: 0;
-    padding: 0.7rem var(--space-4);
+    padding: var(--space-3) var(--space-4);
     border: var(--hairline) solid var(--edge);
     border-radius: var(--radius-pane);
     background: var(--sheet);
