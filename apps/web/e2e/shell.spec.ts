@@ -193,12 +193,22 @@ test.describe('navigation layout', () => {
     )
     await page.mouse.up()
     await expect(async () => expect(await scale()).toBe(resting)).toPass()
-    // The capsule is behind the tab it moved to, the full white of a chosen tab.
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team')
     const pill = page.locator('.fx-choice-pill')
-    expect(await pill.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-      'rgb(255, 255, 255)',
-    )
+    const fill = () => pill.evaluate((el) => getComputedStyle(el).backgroundColor)
+    // Clear glass while it travels, settling to the full white of a chosen tab.
+    expect(
+      await pill.evaluate(async (el) => {
+        el.dataset.moving = 'true'
+        // The colour fades over --dur-quick, so the reading waits for it.
+        await new Promise((settled) => setTimeout(settled, 200))
+        const moving = getComputedStyle(el).backgroundColor
+        delete el.dataset.moving
+        return moving
+      }),
+    ).toBe('rgba(255, 255, 255, 0.45)')
+    await expect(async () => expect(await fill()).toBe('rgb(255, 255, 255)')).toPass()
+    // And it ends up behind the tab it moved to.
     const over = await pill.boundingBox()
     const now = await tab.boundingBox()
     expect(Math.round(over?.x ?? 0)).toBe(Math.round(now?.x ?? -1))

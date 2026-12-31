@@ -254,12 +254,6 @@
     background-color: var(--glass-moving);
     box-shadow: var(--glass-btn-rim);
   }
-  /* In the tab bar it keeps its white the whole way, so one capsule reads as sliding across
-     rather than fading out of one tab and into another. */
-  .fx-tabs > .fx-choice-pill[data-moving="true"] {
-    background-color: var(--glass-picked);
-    box-shadow: var(--glass-picked-lift);
-  }
   .fx-choice-pill[hidden] {
     display: none;
   }
