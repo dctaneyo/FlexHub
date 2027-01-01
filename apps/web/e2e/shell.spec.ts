@@ -198,12 +198,13 @@ test.describe('navigation layout', () => {
     const fill = () => pill.evaluate((el) => getComputedStyle(el).backgroundColor)
     // Clear glass while it travels, settling to the full white of a chosen tab.
     expect(
-      await pill.evaluate(async (el) => {
+      await pill.evaluate((el) => {
+        // Turn the fade off for the reading, so this tests the rule and not the clock.
+        el.style.transition = 'none'
         el.dataset.moving = 'true'
-        // The colour fades over --dur-quick, so the reading waits for it.
-        await new Promise((settled) => setTimeout(settled, 200))
         const moving = getComputedStyle(el).backgroundColor
         delete el.dataset.moving
+        el.style.transition = ''
         return moving
       }),
     ).toBe('rgba(255, 255, 255, 0.45)')

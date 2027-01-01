@@ -1,5 +1,5 @@
 import { mergeSplits, parseGridPaste } from '@flexhub/shared'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../../design/Button'
 import { formatLong } from '../../design/date'
 import { Sheet } from '../../design/Sheet'
@@ -7,7 +7,7 @@ import { Stack } from '../../design/Stack'
 import { Text } from '../../design/Text'
 import { TextArea } from '../../design/TextArea'
 import { formatTime } from '../../design/time'
-import { type ImportRecord, useImports } from './history'
+import { type ImportRecord, importText, useImports } from './history'
 
 const clock = (at: number) => {
   const d = new Date(at)
@@ -15,18 +15,32 @@ const clock = (at: number) => {
 }
 const dayOf = (at: number) =>
   new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-/** One import: the text as pasted, and how it was read. */
+/** One import: the text as pasted, and how it was read. The text is read when this opens. */
 function Detail({ record }: { record: ImportRecord }) {
+  const [text, setText] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    void importText(record.id).then((found) => live && setText(found ?? ''))
+    return () => {
+      live = false
+    }
+  }, [record.id])
   const result = useMemo(() => {
-    const read = parseGridPaste(record.text)
+    const read = parseGridPaste(text ?? '')
     return { ...read, people: mergeSplits(read.rows) }
-  }, [record])
+  }, [text])
   const byCenter = useMemo(() => {
     const groups = new Map<string, string[]>()
     for (const r of result.people)
       groups.set(r.center, [...(groups.get(r.center) ?? []), r.gridName])
     return [...groups.entries()]
   }, [result])
+  if (text === null)
+    return (
+      <Text tone="graphite" role="status">
+        Getting what was pasted
+      </Text>
+    )
   return (
     <Stack gap="4">
       <Text tone="graphite">
@@ -71,13 +85,7 @@ function Detail({ record }: { record: ImportRecord }) {
           ))}
         </ul>
       </section>
-      <TextArea
-        label="What was pasted"
-        value={record.text}
-        onChange={() => {}}
-        rows={10}
-        readOnly
-      />
+      <TextArea label="What was pasted" value={text ?? ''} onChange={() => {}} rows={10} readOnly />
     </Stack>
   )
 }
