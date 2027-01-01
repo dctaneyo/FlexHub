@@ -560,6 +560,14 @@
     color: var(--graphite);
   }
 
+  /* The ways out of a crash: stacked, each its own line. */
+  .fx-empty__ways {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
   /* With a button, it leads and the notice follows, close under it. */
   .fx-empty[data-action="true"] {
     padding-top: 0;

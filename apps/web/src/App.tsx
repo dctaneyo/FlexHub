@@ -9,6 +9,7 @@ import { ScheduleScreen } from './schedule/ScheduleScreen'
 import { SettingsScreen } from './settings/SettingsScreen'
 import { AppShell } from './shell/AppShell'
 import { useAutoMissed } from './shell/autoMissed'
+import { Crash } from './shell/Crash'
 import { normalizePath, tabFor, useRouter } from './shell/router'
 import { NotFoundScreen } from './shell/screens'
 import { useSync, wipeLocalData } from './sync/runtime'
@@ -52,17 +53,19 @@ export function App() {
 
   return (
     <>
-      <AppShell status={state} pending={pending} onSignOut={requestSignOut}>
-        {settingsPage ? (
-          <SettingsScreen />
-        ) : personId ? (
-          <PersonScreen personId={personId} />
-        ) : Screen ? (
-          <Screen />
-        ) : path === '/' ? null : (
-          <NotFoundScreen />
-        )}
-      </AppShell>
+      <Crash what="FlexHub">
+        <AppShell status={state} pending={pending} onSignOut={requestSignOut}>
+          {settingsPage ? (
+            <SettingsScreen />
+          ) : personId ? (
+            <PersonScreen personId={personId} />
+          ) : Screen ? (
+            <Screen />
+          ) : path === '/' ? null : (
+            <NotFoundScreen />
+          )}
+        </AppShell>
+      </Crash>
       <ConfirmDialog
         open={asking}
         title="Sign out with unsent changes?"

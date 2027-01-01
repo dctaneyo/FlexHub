@@ -10,6 +10,7 @@ import { DayControl } from '../team/DayBar'
 import { useSelectedDay } from '../team/selectedDay'
 import type { TabAlerts } from './alertCount'
 import { useTabAlerts } from './alerts'
+import { Crash } from './Crash'
 import { FpsMeter } from './FpsMeter'
 import { MealWatch } from './MealWatch'
 import { Link, normalizePath, TABS, tabFor, useRouter } from './router'
@@ -163,7 +164,20 @@ export function AppShell({ status, pending = 0, onSignOut, children }: AppShellP
 
       <MealWatch items={alerts.compliance} />
       <main id="main" tabIndex={-1} className="fx-shell__main">
-        <div className="fx-shell__content">{children}</div>
+        <div className="fx-shell__content">
+          {/* Keyed by screen, so moving to another one clears a crash behind you. */}
+          <Crash
+            key={tab?.path ?? path}
+            what="this screen"
+            away={
+              tab?.path === '/floor'
+                ? undefined
+                : { label: 'Go to Floor', onClick: () => navigate('/floor') }
+            }
+          >
+            {children}
+          </Crash>
+        </div>
       </main>
 
       {settingsOpen ? (
