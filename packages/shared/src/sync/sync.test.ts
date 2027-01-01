@@ -222,10 +222,15 @@ describe('protocol', () => {
   it('reads the server messages', () => {
     expect(parseServerMessage('{"type":"hello"}')).toEqual({ type: 'hello' })
     expect(parseServerMessage('{"type":"pong"}')).toEqual({ type: 'pong' })
+    expect(
+      parseServerMessage('{"type":"ack","applied":["a"],"rejected":[],"failed":["c"]}'),
+    ).toEqual({ type: 'ack', applied: ['a'], rejected: [], failed: ['c'] })
+    // A server from before the field sends none, which reads as nothing failed.
     expect(parseServerMessage('{"type":"ack","applied":["a"],"rejected":[]}')).toEqual({
       type: 'ack',
       applied: ['a'],
       rejected: [],
+      failed: [],
     })
     expect(parseServerMessage('{"type":"changes","changes":[],"upTo":3}')).toEqual({
       type: 'changes',

@@ -16,7 +16,7 @@ import {
   type TableName,
   uuidv7,
 } from '@flexhub/shared'
-import type { LocalDb, StoredRow } from './db'
+import type { LocalDb, OutboxItem, StoredRow } from './db'
 
 export interface SyncEngineOptions {
   db: LocalDb
@@ -25,6 +25,9 @@ export interface SyncEngineOptions {
   now?: () => number
 }
 type Listener = (tables: ReadonlySet<TableName>) => void
+
+/** How many times a failing write is sent again before it waits for the next connection. */
+const MAX_ATTEMPTS = 5
 
 /**
  * Local-first sync. Every write lands on this device first and joins a queue (the outbox). When a
@@ -38,6 +41,8 @@ export class SyncEngine {
   private catchingUp = false
   private synced = false
   private readonly inFlight = new Set<string>()
+  private retryTimer: ReturnType<typeof setTimeout> | undefined
+  private backoff = 0
   private readonly listeners = new Set<Listener>()
   private readonly pendingListeners = new Set<() => void>()
   private queue: Promise<unknown> = Promise.resolve()
@@ -212,6 +217,9 @@ export class SyncEngine {
       this.pendingCount = 0
       this.catchingUp = false
       this.inFlight.clear()
+      clearTimeout(this.retryTimer)
+      this.retryTimer = undefined
+      this.backoff = 0
       this.notify(new Set(TABLE_NAMES))
     })
   }
@@ -247,6 +255,12 @@ export class SyncEngine {
   onConnected(): Promise<void> {
     return this.enqueue(async () => {
       this.inFlight.clear()
+      clearTimeout(this.retryTimer)
+      this.retryTimer = undefined
+      this.backoff = 0
+      await this.db.outbox.toCollection().modify((item) => {
+        item.attempts = 0
+      })
       this.catchingUp = true
       this.received = 0
       this.syncChanged()
@@ -266,17 +280,31 @@ export class SyncEngine {
 
   private async handle(message: ServerMessage) {
     if (message.type === 'ack') {
+      // Taken, or refused for good: either way the device is finished with it. One that merely
+      // failed stays in the queue to go again, so a passing problem never loses a person's work.
       const done = new Set([...message.applied, ...message.rejected])
+      const failed = new Set(message.failed)
       // Confirmed writes are the oldest ones, so the search stops once it has found them all.
       const keys: number[] = []
+      const again: OutboxItem[] = []
       await this.db.outbox
         .orderBy('n')
-        .until(() => keys.length >= done.size)
+        .until(() => keys.length + again.length >= done.size + failed.size)
         .each((item) => {
           if (done.has(item.mutation.id)) keys.push(item.n as number)
+          else if (failed.has(item.mutation.id)) again.push(item)
         })
       await this.db.outbox.bulkDelete(keys)
+      if (again.length > 0) {
+        await this.db.outbox.bulkPut(
+          again.map((item) => ({ ...item, attempts: (item.attempts ?? 0) + 1 })),
+        )
+        this.retryLater()
+      } else if (failed.size === 0) {
+        this.backoff = 0
+      }
       for (const id of done) this.inFlight.delete(id)
+      for (const id of failed) this.inFlight.delete(id)
       this.pendingCount = await this.db.outbox.count()
       for (const listener of this.pendingListeners) listener()
       return
@@ -337,11 +365,31 @@ export class SyncEngine {
     // Only as many as one message takes, not the whole queue, so a long queue stays quick.
     const items = await this.db.outbox
       .orderBy('n')
-      .filter((item) => !this.inFlight.has(item.mutation.id))
+      .filter((item) => !this.inFlight.has(item.mutation.id) && (item.attempts ?? 0) < MAX_ATTEMPTS)
       .limit(MAX_MUTATIONS_PER_MESSAGE)
       .toArray()
     return items.map((item) => item.mutation)
   }
+  /**
+   * Sends the queue again after a pause that grows with each round, so a server having a bad
+   * minute is not hammered. A write that has failed MAX_ATTEMPTS times stops being retried and
+   * waits in the queue for the next connection, where it is counted as still waiting to send.
+   */
+  private retryLater() {
+    if (this.retryTimer !== undefined) return
+    const delay = Math.min(30_000, 1000 * 2 ** this.backoff)
+    this.backoff++
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined
+      this.flush()
+    }, delay)
+  }
+
+  /** Writes the server has failed to take enough times that they are no longer being sent. */
+  async stuckCount(): Promise<number> {
+    return this.db.outbox.filter((item) => (item.attempts ?? 0) >= MAX_ATTEMPTS).count()
+  }
+
   private markInFlight(mutations: Mutation[]) {
     for (const m of mutations) this.inFlight.add(m.id)
   }

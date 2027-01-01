@@ -33,7 +33,8 @@ class FakeServer {
       }
     }
     const ids = message.mutations.map((m) => m.id)
-    if (message.mutations.length > 0) from.deliver({ type: 'ack', applied: ids, rejected: [] })
+    if (message.mutations.length > 0)
+      from.deliver({ type: 'ack', applied: ids, rejected: [], failed: [] })
     if (changes.length > 0)
       for (const device of this.devices)
         device.deliver({ type: 'changes', changes, upTo: 0, more: false, live: true })
@@ -116,6 +117,47 @@ describe('SyncEngine', () => {
     expect((await a.engine.row('people', id))?.fields.gridName).toBe('Doe, Jane')
     expect(a.engine.getPending()).toBe(1)
     expect(server.rows.size).toBe(0)
+  })
+
+  it('keeps a write the server could not take, and sends it again', async () => {
+    // A server having a bad moment: it takes nothing and says so.
+    const sent: Array<Extract<ClientMessage, { mutations: unknown }>> = []
+    const lone = new FakeDevice(server, 'lone')
+    await lone.start(now)
+    lone.online = true
+    lone.engine = await SyncEngine.open({
+      db: new LocalDb(`flexhub-lone-${Math.random()}`),
+      send: (raw) => {
+        const message = parseClientMessage(raw) as ClientMessage
+        if (message.type === 'ping') return true
+        sent.push(message)
+        if (message.mutations.length > 0)
+          void lone.engine.onMessage(
+            JSON.stringify({
+              type: 'ack',
+              applied: [],
+              rejected: [],
+              failed: message.mutations.map((m) => m.id),
+            }),
+          )
+        return true
+      },
+      now,
+    })
+    const id = await lone.engine.create('people', { gridName: 'Keep, Me' })
+    await lone.engine.onConnected()
+    await lone.engine.idle()
+    // The write is still on the device and still counted as waiting, not quietly dropped.
+    expect((await lone.engine.row('people', id))?.fields.gridName).toBe('Keep, Me')
+    expect(lone.engine.getPending()).toBe(1)
+    expect(await lone.engine.stuckCount()).toBe(0)
+    // Connecting again tries it from the top.
+    const before = sent.length
+    await lone.engine.onConnected()
+    await lone.engine.idle()
+    expect(sent.length).toBeGreaterThan(before)
+    expect(sent.at(-1)?.mutations.some((m) => m.rowId === id)).toBe(true)
+    expect(lone.engine.getPending()).toBe(1)
   })
 
   it('sends queued writes on connecting, then shows them on another device', async () => {

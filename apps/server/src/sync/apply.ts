@@ -18,9 +18,28 @@ const t = (name: TableName) => tableFor(name) as Loose as PgTable & Record<strin
 
 export interface ApplyResult {
   applied: string[]
+  /** Malformed or not this account's: no retry can ever make these work. */
   rejected: string[]
+  /** Hit something passing, such as a lost connection: the device should send these again. */
+  failed: string[]
   /** The final state of every row that changed, with its position in the change sequence. */
   changes: Change[]
+}
+
+/**
+ * Whether a write will fail again however many times it is sent. Postgres class 22 is bad data and
+ * class 23 a broken constraint: both are the write's own fault. Anything else, including an error
+ * with no code at all, is treated as passing, because dropping a person's work is the worse mistake.
+ */
+function permanent(error: unknown): boolean {
+  // The driver's error is wrapped by the query builder, so the code can be a few causes down.
+  for (let e: unknown = error, depth = 0; e != null && depth < 6; depth++) {
+    const code = (e as { code?: unknown }).code
+    if (typeof code === 'string' && /^\d{5}$/.test(code))
+      return code.startsWith('22') || code.startsWith('23')
+    e = (e as { cause?: unknown }).cause
+  }
+  return false
 }
 
 function stateOf(name: TableName, row: Record<string, unknown>): RowState {
@@ -41,6 +60,7 @@ export async function applyMutations(
 ): Promise<ApplyResult> {
   const applied: string[] = []
   const rejected: string[] = []
+  const failed: string[] = []
   const touched = new Map<TableName, Set<string>>()
 
   await db.transaction(async (tx) => {
@@ -62,9 +82,13 @@ export async function applyMutations(
         for (const [name, ids] of fast.touched) touched.set(name, ids)
       })
       return
-    } catch {
+    } catch (error) {
+      // The batch could not go in together. Sort the writes out one at a time below, where each
+      // failure is judged on its own.
+      console.warn('sync: batch went the careful way:', (error as Error).message)
       applied.length = 0
       rejected.length = 0
+      failed.length = 0
       rejected.push(...mutations.filter((m) => !valid.includes(m)).map((m) => m.id))
       touched.clear()
     }
@@ -73,11 +97,13 @@ export async function applyMutations(
       try {
         // A savepoint, so one failing write (for example a duplicate date) leaves the rest intact.
         const changed = await tx.transaction(async (inner) => {
-          const [row] = (await inner.select().from(table).where(eq(table.id, m.rowId))) as Record<
+          const [row] = (await inner
+            .select()
+            .from(table)
+            .where(and(eq(table.id, m.rowId), eq(table.userId, userId)))) as Record<
             string,
             unknown
           >[]
-          if (row && row.userId !== userId) throw new Error('row belongs to another account')
           const before = row ? stateOf(m.table, row) : undefined
           const merged = mergeMutation(before, m)
           if (!merged.changed) return false
@@ -104,8 +130,19 @@ export async function applyMutations(
           ids.add(m.rowId)
           touched.set(m.table, ids)
         }
-      } catch {
-        rejected.push(m.id)
+      } catch (error) {
+        // Judge this one write: refuse it for good, or ask the device to send it again.
+        const forGood = permanent(error)
+        ;(forGood ? rejected : failed).push(m.id)
+        console.error(
+          `sync: write ${forGood ? 'refused' : 'failed, will be sent again'}`,
+          JSON.stringify({
+            table: m.table,
+            rowId: m.rowId,
+            code: (error as { code?: string }).code ?? null,
+            message: (error as Error).message,
+          }),
+        )
       }
     }
   })
@@ -124,7 +161,7 @@ export async function applyMutations(
       changes.push({ seq: row.seq as number, table: name, row: toWire(name, row) })
   }
   changes.sort((a, b) => a.seq - b.seq)
-  return { applied, rejected, changes }
+  return { applied, rejected, failed, changes }
 }
 
 /**

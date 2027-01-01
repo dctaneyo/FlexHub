@@ -159,7 +159,7 @@ describe('WebSocket /ws', () => {
         mutations: [write('m1', { gridName: 'Doe, Jane', preferredName: 'Jay' }, 1)],
       }),
     )
-    expect(await a.next('ack')).toEqual({ type: 'ack', applied: ['m1'], rejected: [] })
+    expect(await a.next('ack')).toEqual({ type: 'ack', applied: ['m1'], rejected: [], failed: [] })
     const live = await b.next('changes')
     expect(live.changes[0]?.row).toMatchObject({
       id: row,

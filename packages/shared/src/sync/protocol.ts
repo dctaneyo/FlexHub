@@ -47,7 +47,11 @@ export type ClientMessage =
 export type ServerMessage =
   /** `version` is the server's build of the web app, so a device can tell it is out of date. */
   | { type: 'hello'; version?: string }
-  | { type: 'ack'; applied: string[]; rejected: string[] }
+  /**
+   * `rejected` can never be applied and the device should drop it. `failed` hit something passing,
+   * such as a lost connection, so the device keeps it and sends it again.
+   */
+  | { type: 'ack'; applied: string[]; rejected: string[]; failed: string[] }
   /**
    * Rows that changed. A reply to `sync` is a page of the catch-up: `upTo` is the position to
    * resume from and `more` says another page follows. A `live` message is a change made while
@@ -115,7 +119,13 @@ export function parseServerMessage(raw: string): ServerMessage | null {
       return { type: 'pong' }
     case 'ack':
       return Array.isArray(value.applied) && Array.isArray(value.rejected)
-        ? { type: 'ack', applied: value.applied.map(String), rejected: value.rejected.map(String) }
+        ? {
+            type: 'ack',
+            applied: value.applied.map(String),
+            rejected: value.rejected.map(String),
+            // A server from before this field sends none, which means nothing failed.
+            failed: Array.isArray(value.failed) ? value.failed.map(String) : [],
+          }
         : null
     case 'changes':
       return Array.isArray(value.changes) && typeof value.upTo === 'number'

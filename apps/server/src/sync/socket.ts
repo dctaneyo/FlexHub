@@ -19,7 +19,12 @@ export function syncSession(
     if (message.type === 'ping') return send({ type: 'pong' })
     if (message.mutations.length > 0) {
       const result = await applyMutations(db, userId, message.mutations)
-      send({ type: 'ack', applied: result.applied, rejected: result.rejected })
+      send({
+        type: 'ack',
+        applied: result.applied,
+        rejected: result.rejected,
+        failed: result.failed,
+      })
       if (result.changes.length > 0)
         hub.broadcast(userId, {
           type: 'changes',

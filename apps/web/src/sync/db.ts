@@ -9,6 +9,8 @@ export interface OutboxItem {
   /** Order the writes were made in. */
   n?: number
   mutation: Mutation
+  /** How many times the server has failed to take it. Absent means none. */
+  attempts?: number
 }
 export interface MetaItem {
   key: string

@@ -75,5 +75,18 @@ describe('applyMutations in one go', () => {
     expect(out.applied).toContain(a.id)
     expect(out.applied).toContain(ok.id)
     expect(out.rejected).toEqual([b.id])
+    // A broken constraint will break again however often it is sent, so it is refused for good
+    // rather than left for the device to retry.
+    expect(out.failed).toEqual([])
+  })
+  it('refuses a write the database will never take, and keeps malformed apart from it', async () => {
+    const shape = { ...write('people', { gridName: 7 }), id: 'malformed' }
+    const first = write('people', { gridName: 'Twin, Ann', employeeId: '4242' })
+    const clash = write('people', { gridName: 'Twin, Bob', employeeId: '4242' })
+    const out = await applyMutations(db, userId, [shape, first, clash])
+    expect(out.applied).toEqual([first.id])
+    // Both can never work: the first is the wrong shape, the second collides on the employee ID.
+    expect(out.rejected.sort()).toEqual([clash.id, shape.id].sort())
+    expect(out.failed).toEqual([])
   })
 })
