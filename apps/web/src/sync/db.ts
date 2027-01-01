@@ -4,6 +4,12 @@ import Dexie, { type Table } from 'dexie'
 export interface StoredRow extends RowState {
   table: TableName
   id: string
+  /**
+   * The day this row belongs to, lifted out of `fields` so a day can be read straight from an
+   * index. Without it, showing one day means reading every row of the table and throwing nearly
+   * all of them away, which gets slower every week. Absent on rows that belong to no day.
+   */
+  day?: string
 }
 export interface OutboxItem {
   /** Order the writes were made in. */
@@ -33,5 +39,22 @@ export class LocalDb extends Dexie {
       outbox: '++n',
       meta: 'key',
     })
+    // Lift the day out of each row's fields and index it. Runs once, on the first open after
+    // this version ships.
+    this.version(2)
+      .stores({
+        rows: '[table+id], table, [table+day]',
+        outbox: '++n',
+        meta: 'key',
+      })
+      .upgrade((tx) =>
+        tx
+          .table<StoredRow>('rows')
+          .toCollection()
+          .modify((row) => {
+            const day = (row.fields as Record<string, unknown>)?.dayId
+            if (typeof day === 'string') row.day = day
+          }),
+      )
   }
 }

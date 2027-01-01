@@ -26,6 +26,12 @@ export interface SyncEngineOptions {
 }
 type Listener = (tables: ReadonlySet<TableName>) => void
 
+/** A row as it is kept on the device, with the day lifted out of its fields so it can be indexed. */
+function stored(table: TableName, id: string, state: RowState): StoredRow {
+  const day = state.fields.dayId
+  return typeof day === 'string' ? { table, id, day, ...state } : { table, id, ...state }
+}
+
 /** How many times a failing write is sent again before it waits for the next connection. */
 const MAX_ATTEMPTS = 5
 
@@ -111,6 +117,16 @@ export class SyncEngine {
     return this.queue
   }
 
+  /**
+   * One day's rows of a table, read from the index rather than by reading the table and filtering.
+   * Use this for everything that belongs to a day; `rows` is for the tables that do not.
+   */
+  async rowsForDay(table: TableName, day: string): Promise<StoredRow[]> {
+    return (await this.db.rows.where('[table+day]').equals([table, day]).toArray()).filter(
+      (row) => row.fields.deletedAt == null,
+    )
+  }
+
   async rows(table: TableName): Promise<StoredRow[]> {
     return (await this.db.rows.where('table').equals(table).toArray()).filter(
       (row) => row.fields.deletedAt == null,
@@ -179,11 +195,7 @@ export class SyncEngine {
         await this.db.rows.bulkPut(
           [...current.entries()].map(([key, state]) => {
             const at = key.indexOf(':')
-            return {
-              table: key.slice(0, at) as TableName,
-              id: key.slice(at + 1),
-              ...(state as RowState),
-            }
+            return stored(key.slice(0, at) as TableName, key.slice(at + 1), state as RowState)
           }),
         )
         await this.db.outbox.bulkAdd(mutations.map((mutation) => ({ mutation })))
@@ -241,7 +253,7 @@ export class SyncEngine {
         }
         const current = await this.db.rows.get([table, rowId])
         const { state } = mergeMutation(current, mutation)
-        await this.db.rows.put({ table, id: rowId, ...state })
+        await this.db.rows.put(stored(table, rowId, state))
         await this.db.outbox.add({ mutation })
         await this.db.meta.put({ key: 'clock', value: clock })
       })
@@ -346,7 +358,7 @@ export class SyncEngine {
         const current = latest.get(key) ?? found[i]
         const merged = mergeStates(current as RowState | undefined, incoming)
         if (!merged.changed) return
-        latest.set(key, { table, id: row.id, ...merged.state })
+        latest.set(key, stored(table, row.id, merged.state))
         touched.add(table)
       })
       if (latest.size > 0) await this.db.rows.bulkPut([...latest.values()])
