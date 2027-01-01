@@ -14,17 +14,29 @@ const EMPTY: Snapshot = { rows: [], ready: false }
  * three hundred people is then a few reads, not thousands.
  */
 class TableStore {
+  /** Set for a store that holds one day, so it can be dropped when no screen wants that day. */
+  readonly day?: string
   snapshot: Snapshot = EMPTY
   private readonly listeners = new Set<() => void>()
   private started = false
   private queued = false
   private loading = false
   private again = false
-  constructor(private readonly table: TableName) {}
+  constructor(
+    private readonly table: TableName,
+    day?: string,
+  ) {
+    this.day = day
+  }
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
     this.start()
-    return () => this.listeners.delete(listener)
+    return () => {
+      this.listeners.delete(listener)
+      // A day nobody is looking at is dropped, so browsing a month does not pile up copies.
+      if (this.day !== undefined && this.listeners.size === 0)
+        stores.delete(keyOf(this.table, this.day))
+    }
   }
   get = (): Snapshot => this.snapshot
   private start() {
@@ -60,7 +72,14 @@ class TableStore {
     this.loading = true
     try {
       const engine = await openEngine()
-      if (engine) this.set({ rows: await engine.rows(this.table), ready: true })
+      if (engine)
+        this.set({
+          rows:
+            this.day === undefined
+              ? await engine.rows(this.table)
+              : await engine.rowsForDay(this.table, this.day),
+          ready: true,
+        })
     } finally {
       this.loading = false
       if (this.again) {
@@ -74,17 +93,37 @@ class TableStore {
     for (const listener of this.listeners) listener()
   }
 }
-const stores = new Map<TableName, TableStore>()
-const storeOf = (table: TableName) => {
-  let store = stores.get(table)
+/** Stands in for a store while there is no day to read. */
+const NOTHING = { subscribe: () => () => {}, get: () => EMPTY }
+
+const stores = new Map<string, TableStore>()
+const keyOf = (table: TableName, day?: string) => (day === undefined ? table : `${table}:${day}`)
+const storeOf = (table: TableName, day?: string) => {
+  const key = keyOf(table, day)
+  let store = stores.get(key)
   if (!store) {
-    store = new TableStore(table)
-    stores.set(table, store)
+    store = new TableStore(table, day)
+    stores.set(key, store)
   }
   return store
 }
 /** The live rows of one table (deleted ones left out). Updates when this or another device edits. */
 export function useRows(table: TableName): { rows: StoredRow[]; ready: boolean } {
   const store = storeOf(table)
+  return useSyncExternalStore(store.subscribe, store.get, () => EMPTY)
+}
+
+/**
+ * One day's rows of a table, read from the day index. Use this wherever a screen shows a single
+ * day: it reads only that day, so the app stays as quick with a year of history as with a week.
+ * With no day yet (the id is still being worked out) it holds nothing and is not ready.
+ */
+export function useDayRows(
+  table: TableName,
+  day: string | null,
+): { rows: StoredRow[]; ready: boolean } {
+  // With no day, nothing is read at all: subscribing to the table itself would load every row,
+  // which is the very thing this avoids.
+  const store = day === null ? NOTHING : storeOf(table, day)
   return useSyncExternalStore(store.subscribe, store.get, () => EMPTY)
 }

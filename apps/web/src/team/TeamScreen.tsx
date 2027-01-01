@@ -23,7 +23,7 @@ import { EmptyState } from '../shell/EmptyState'
 import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
-import { useRows } from '../sync/useRows'
+import { useDayRows } from '../sync/useRows'
 import { useClock } from '../useClock'
 import {
   applyImport,
@@ -73,8 +73,8 @@ export function TeamScreen() {
   const { date, setDate, dayId, members, known, ready, firstSync } = useDayRoster()
   const runQuick = useQuickRun(date, dayId, members)
   const minutesNowOrNull = () => (date === todayIso() ? minutesIntoDay(date, Date.now()) : null)
-  const entryRows = useRows('scheduleEntries')
-  const spikeRows = useRows('spikes')
+  const entryRows = useDayRows('scheduleEntries', dayId)
+  const spikeRows = useDayRows('spikes', dayId)
   const { settings } = useSettings()
   const now = useClock(30_000)
   const [adding, setAdding] = useState(false)

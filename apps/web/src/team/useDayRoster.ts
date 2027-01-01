@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useFirstSync } from '../sync/runtime'
-import { useRows } from '../sync/useRows'
+import { useDayRows, useRows } from '../sync/useRows'
 import { dayIdFor } from './actions'
 import { toStored } from './centers'
 import type { KnownPerson } from './import/plan'
@@ -12,7 +12,7 @@ export function useDayRoster() {
   const [date, setDate] = useSelectedDay()
   const [dayId, setDayId] = useState<string | null>(null)
   const people = useRows('people')
-  const shifts = useRows('dayTms')
+  const shifts = useDayRows('dayTms', dayId)
 
   useEffect(() => {
     let current = true

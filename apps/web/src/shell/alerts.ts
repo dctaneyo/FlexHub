@@ -4,7 +4,7 @@ import { todayIso } from '../design/date'
 import { useCarriedCrew } from '../schedule/carried'
 import { entriesFor } from '../schedule/model'
 import { useSettings } from '../settings/useSettings'
-import { useRows } from '../sync/useRows'
+import { useDayRows, useRows } from '../sync/useRows'
 import { dayIdFor } from '../team/actions'
 import { rosterFor } from '../team/roster'
 import { useClock } from '../useClock'
@@ -16,9 +16,9 @@ export function useTabAlerts(): TabAlerts {
   const today = todayIso()
   const [dayId, setDayId] = useState<string | null>(null)
   const people = useRows('people')
-  const shifts = useRows('dayTms')
-  const entryRows = useRows('scheduleEntries')
-  const batchRows = useRows('batchEvents')
+  const shifts = useDayRows('dayTms', dayId)
+  const entryRows = useDayRows('scheduleEntries', dayId)
+  const batchRows = useDayRows('batchEvents', dayId)
   const { settings } = useSettings()
   useEffect(() => {
     let current = true

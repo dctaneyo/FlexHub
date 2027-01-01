@@ -5,7 +5,7 @@ import { todayIso } from '../design/date'
 import { markSkipped, removeEntry } from '../schedule/actions'
 import { missedBreaksToClear, ownedExtras, shiftsWithTwoMeals } from '../schedule/autoMissed'
 import { entriesFor } from '../schedule/model'
-import { useRows } from '../sync/useRows'
+import { useDayRows, useRows } from '../sync/useRows'
 import { dayIdFor } from '../team/actions'
 import { rosterFor } from '../team/roster'
 import { useClock } from '../useClock'
@@ -19,8 +19,8 @@ export function useAutoMissed(): void {
   const today = todayIso()
   const [dayId, setDayId] = useState<string | null>(null)
   const people = useRows('people')
-  const shifts = useRows('dayTms')
-  const entryRows = useRows('scheduleEntries')
+  const shifts = useDayRows('dayTms', dayId)
+  const entryRows = useDayRows('scheduleEntries', dayId)
   const done = useRef(new Set<string>())
   useEffect(() => {
     let current = true

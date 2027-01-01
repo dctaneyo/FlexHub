@@ -24,7 +24,7 @@ import { EmptyState } from '../shell/EmptyState'
 import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
-import { useRows } from '../sync/useRows'
+import { useDayRows } from '../sync/useRows'
 import { quickUpdate, saveMember, setHelping, setSupport } from '../team/actions'
 import { type Center, isOwned, toStored } from '../team/centers'
 import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
@@ -120,9 +120,9 @@ export function FloorScreen() {
   // A phone shows the picked person in a sheet; a wide screen in a panel with a tab for them.
   const [sheetId, setSheetId] = useState<string | null>(null)
   const [panelTab, setPanelTab] = useState<'needs' | 'person'>('needs')
-  const rows = useRows('batchEvents')
-  const entryRows = useRows('scheduleEntries')
-  const spikeRows = useRows('spikes')
+  const rows = useDayRows('batchEvents', dayId)
+  const entryRows = useDayRows('scheduleEntries', dayId)
+  const spikeRows = useDayRows('spikes', dayId)
   const spikes = useMemo(() => spikesFor(dayId, spikeRows.rows), [dayId, spikeRows.rows])
   const batches = useMemo(() => batchesFor(dayId, rows.rows), [dayId, rows.rows])
 

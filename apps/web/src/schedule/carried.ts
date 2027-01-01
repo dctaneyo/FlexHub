@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { addDays } from '../design/date'
-import { useRows } from '../sync/useRows'
+import { useDayRows, useRows } from '../sync/useRows'
 import { dayIdFor } from '../team/actions'
 import { rosterFor } from '../team/roster'
 import { entriesFor } from './model'
@@ -10,8 +10,8 @@ import { type Carried, type CarriedCrew, carriedCrew, carriedForSchedule } from 
 function usePreviousDay(date: string) {
   const [dayId, setDayId] = useState<string | null>(null)
   const people = useRows('people')
-  const shifts = useRows('dayTms')
-  const entryRows = useRows('scheduleEntries')
+  const shifts = useDayRows('dayTms', dayId)
+  const entryRows = useDayRows('scheduleEntries', dayId)
   useEffect(() => {
     let current = true
     void dayIdFor(addDays(date, -1)).then((id) => current && setDayId(id))

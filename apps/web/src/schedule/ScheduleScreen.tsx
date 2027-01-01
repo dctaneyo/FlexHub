@@ -18,7 +18,7 @@ import { EmptyState } from '../shell/EmptyState'
 import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
-import { useRows } from '../sync/useRows'
+import { useDayRows, useRows } from '../sync/useRows'
 import { centerName, isOwned } from '../team/centers'
 import type { Member } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
@@ -70,8 +70,8 @@ export function ScheduleScreen() {
   const { date, dayId, members: everyone, ready, firstSync } = useDayRoster()
   // The schedule is Fulfillment's: people from other work centers have no break or meal here.
   const members = useMemo(() => everyone.filter((m) => isOwned(m.workCenter)), [everyone])
-  const entryRows = useRows('scheduleEntries')
-  const spikeRows = useRows('spikes')
+  const entryRows = useDayRows('scheduleEntries', dayId)
+  const spikeRows = useDayRows('spikes', dayId)
   const dayRows = useRows('days')
   const { settings } = useSettings()
   const rules = settings.rules

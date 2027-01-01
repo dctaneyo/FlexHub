@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { useSettings } from '../settings/useSettings'
-import { useRows } from '../sync/useRows'
+import { useDayRows } from '../sync/useRows'
 import type { Member } from '../team/roster'
 import { buildDay } from './actions'
 import { entriesFor, spikesFor } from './model'
@@ -11,8 +11,8 @@ import { entriesFor, spikesFor } from './model'
  * as they were when the button appeared.
  */
 export function useRebuild(date: string, dayId: string | null, members: readonly Member[]) {
-  const entryRows = useRows('scheduleEntries')
-  const spikeRows = useRows('spikes')
+  const entryRows = useDayRows('scheduleEntries', dayId)
+  const spikeRows = useDayRows('spikes', dayId)
   const { settings } = useSettings()
   const entries = useMemo(() => entriesFor(dayId, entryRows.rows), [dayId, entryRows.rows])
   const spikes = useMemo(() => spikesFor(dayId, spikeRows.rows), [dayId, spikeRows.rows])
