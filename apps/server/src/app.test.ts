@@ -52,6 +52,35 @@ describe('API paths', () => {
   })
 })
 
+describe('headers', () => {
+  it('tells the browser the page may load only its own files', async () => {
+    const { app } = await testApp()
+    const res = await app.request('/health')
+    const policy = res.headers.get('content-security-policy') ?? ''
+    expect(policy).toContain("default-src 'self'")
+    expect(policy).toContain("script-src 'self'")
+    expect(policy).toContain("object-src 'none'")
+    expect(policy).toContain("frame-ancestors 'none'")
+  })
+})
+
+describe('the sync socket', () => {
+  it('refuses a handshake started by another website', async () => {
+    const t = await testApp()
+    const setup = await postJson(t.app, '/api/auth/setup', { pin: PIN, setupCode: SETUP_CODE })
+    const cookie = cookieFrom(setup) as string
+    const res = await t.app.request('/ws', {
+      headers: {
+        cookie,
+        origin: 'https://evil.example',
+        host: 'flexhub.example',
+        upgrade: 'websocket',
+      },
+    })
+    expect(res.status).toBe(403)
+  })
+})
+
 describe('WebSocket /ws', () => {
   let server: ReturnType<typeof serve>
   let port: number

@@ -12,15 +12,6 @@
     <meta name="apple-mobile-web-app-title" content="FlexHub" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>FlexHub</title>
-    <script>
-      // Applies a saved Light or Dark choice before first paint so the page never flashes.
-      try {
-        const saved = localStorage.getItem('flexhub.theme')
-        if (saved === 'light' || saved === 'dark') {
-          document.documentElement.setAttribute('data-theme', saved)
-        }
-      } catch {}
-    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -8,6 +8,8 @@ import { extractGrid } from './openai'
 const MAX_PHOTOS = 6
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024
 const JPEG = [0xff, 0xd8, 0xff]
+/** How long to wait for the model before giving up, so nothing hangs on a stalled connection. */
+const READ_TIMEOUT_MS = 90_000
 
 export interface ImportDeps extends AuthDeps {
   reader?: { apiKey: string; model: string; fetchImpl?: typeof fetch }
@@ -62,7 +64,11 @@ export function importRoutes(deps: ImportDeps) {
         images.push(bytes)
       }
       try {
-        const read = await extractGrid({ ...deps.reader, images })
+        const read = await extractGrid({
+          ...deps.reader,
+          images,
+          signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+        })
         return c.json({ ...normalizeGrid([read.grid]), model: deps.reader.model })
       } catch (error) {
         console.error('grid import failed:', (error as Error).message)

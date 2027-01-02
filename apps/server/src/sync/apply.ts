@@ -116,7 +116,7 @@ export async function applyMutations(
             await inner
               .update(table)
               .set({ ...set, clocks: merged.state.clocks, seq: sql`nextval('sync_seq')` })
-              .where(eq(table.id, m.rowId))
+              .where(and(eq(table.id, m.rowId), eq(table.userId, userId)))
           } else {
             await inner
               .insert(table)
@@ -232,7 +232,10 @@ async function applyTogether(
     const rows = (await tx
       .select()
       .from(table)
-      .where(inArray(table.id, [...rowIds]))) as Record<string, unknown>[]
+      .where(and(eq(table.userId, userId), inArray(table.id, [...rowIds])))) as Record<
+      string,
+      unknown
+    >[]
     for (const row of rows) found.set(`${name}:${row.id as string}`, row)
   }
   // Each write merged in the order it was sent, so two writes to one row come out as one.
@@ -279,7 +282,7 @@ async function applyTogether(
             return { ...row, ...x.state.fields, id: x.id, userId, clocks: x.state.clocks }
           }),
         )
-        .onConflictDoUpdate({ target: table.id, set })
+        .onConflictDoUpdate({ target: table.id, set, setWhere: eq(table.userId, userId) })
     }
     touched.set(name, new Set(mine.map((x) => x.id)))
   }

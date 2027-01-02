@@ -6,7 +6,7 @@ import { createNodeWebSocket } from '@hono/node-ws'
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'
-import { authRoutes, requireSession } from './auth/routes'
+import { authRoutes, requireSession, sameOrigin } from './auth/routes'
 import type { Db } from './db/types'
 import { importRoutes } from './import/routes'
 import { Hub } from './sync/hub'
@@ -63,7 +63,45 @@ export function createApp(config: AppConfig) {
   const app = new Hono()
   const { upgradeWebSocket, injectWebSocket } = createNodeWebSocket({ app })
 
-  app.use('*', secureHeaders())
+  app.use(
+    '*',
+    secureHeaders({
+      // The app loads only its own files: no third-party scripts, no frames, no plugins. Inline
+      // styles are allowed because React writes a few as element styles.
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        baseUri: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        workerSrc: ["'self'"],
+        formAction: ["'self'"],
+      },
+    }),
+  )
+
+  // What happened, for reading back in the deploy's logs. The health check and the static files
+  // are left out: they are every other line and say nothing.
+  app.use('*', async (c, next) => {
+    const started = Date.now()
+    await next()
+    const path = c.req.path
+    if (path === '/health' || path.startsWith('/assets/')) return
+    if (c.res.status < 400 && !path.startsWith('/api/') && path !== '/ws') return
+    console.log(
+      JSON.stringify({
+        at: new Date().toISOString(),
+        method: c.req.method,
+        path,
+        status: c.res.status,
+        ms: Date.now() - started,
+      }),
+    )
+  })
 
   app.get('/health', async (c) => {
     const body: HealthResponse = {
@@ -84,6 +122,8 @@ export function createApp(config: AppConfig) {
   const hub = new Hub()
   app.get(
     '/ws',
+    // A socket carries the same cookie as any other request, so it is checked the same way.
+    sameOrigin,
     requireSession(auth),
     upgradeWebSocket((c) => {
       const userId = c.get('userId') as string
