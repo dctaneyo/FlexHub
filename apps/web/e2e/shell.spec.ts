@@ -470,6 +470,17 @@ test.describe('accessibility and tap targets', () => {
     })
   }
 
+  test('the settings page passes accessibility checks', async ({ page }) => {
+    // The page every rule of the app is set from, and the one screen the sweep used to miss.
+    await ready(page, '/settings')
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+    await settle(page)
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .analyze()
+    expect(results.violations.map((v) => v.id)).toEqual([])
+  })
+
   test('the settings menu and not-found screen pass accessibility checks too', async ({ page }) => {
     await ready(page, '/nowhere')
     await settle(page)
