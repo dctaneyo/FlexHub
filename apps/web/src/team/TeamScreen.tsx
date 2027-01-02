@@ -24,6 +24,7 @@ import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useDayRows } from '../sync/useRows'
+import { useWrite } from '../sync/useWrite'
 import { useClock } from '../useClock'
 import {
   applyImport,
@@ -102,6 +103,7 @@ export function TeamScreen() {
   const [profileId, setProfileId] = useState<string | null>(null)
   const [sort, setSort] = useState<TableSort>({ key: 'shift', dir: 1 })
   const { toast } = useToast()
+  const write = useWrite()
 
   useEffect(() => {
     void importAvailable().then(setCanImport)
@@ -143,7 +145,7 @@ export function TeamScreen() {
       message: `Cleared ${formatLong(date)}`,
       duration: 8000,
       actionLabel: 'Undo',
-      onAction: () => void restoreDay(c, { people: withPeople }),
+      onAction: () => write(() => restoreDay(c, { people: withPeople })),
     })
   }
   const remove = async (member: Member) => {
@@ -152,7 +154,7 @@ export function TeamScreen() {
     toast({
       message: `Removed ${member.name}`,
       actionLabel: 'Undo',
-      onAction: () => void restoreMember(member.id),
+      onAction: () => write(() => restoreMember(member.id)),
     })
   }
 
@@ -168,7 +170,7 @@ export function TeamScreen() {
       message: `Removed ${list.length} from the day`,
       actionLabel: 'Undo',
       onAction: () => {
-        for (const m of list) void restoreMember(m.id)
+        for (const m of list) write(() => restoreMember(m.id))
       },
     })
   }
@@ -226,7 +228,7 @@ export function TeamScreen() {
         const fresh = quickActions(x, minutesNowOrNull()).find((q) => q.id === a.id) ?? a
         void runQuick(x, fresh)
       }}
-      onRemove={(x) => void remove(x)}
+      onRemove={(x) => write(() => remove(x))}
       onSfs={(everyone, on) => {
         // The SFS team is Fulfillment's: ticked people from other work centers are left as they are.
         const list = everyone.filter((x) => isOwned(x.workCenter))

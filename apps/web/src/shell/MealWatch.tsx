@@ -7,6 +7,7 @@ import { useToast } from '../design/Toast'
 import { formatTime } from '../design/time'
 import { addMeal, markNotTaken, markTaken, removeEntry } from '../schedule/actions'
 import { COMPLIANCE_AFTER_MIN, MEAL_MARK_MIN } from '../schedule/compliance'
+import { useWrite } from '../sync/useWrite'
 import { useClock } from '../useClock'
 import type { ComplianceAlert } from './alertCount'
 
@@ -24,6 +25,7 @@ export function MealWatch({ items }: { items: readonly ComplianceAlert[] }) {
   const now = useClock(15_000)
   const [open, setOpen] = useState(false)
   const { toast } = useToast()
+  const write = useWrite()
   const today = todayIso()
   const minutesNow = minutesIntoDay(today, now)
   if (items.length === 0 || minutesNow === null) return null
@@ -48,7 +50,7 @@ export function MealWatch({ items }: { items: readonly ComplianceAlert[] }) {
         message: `${item.name} meal taken`,
         duration: 3000,
         actionLabel: 'Undo',
-        onAction: () => void markNotTaken(id),
+        onAction: () => write(() => markNotTaken(id)),
       })
       return
     }
@@ -58,7 +60,7 @@ export function MealWatch({ items }: { items: readonly ComplianceAlert[] }) {
       message: `${item.name} meal taken`,
       duration: 3000,
       actionLabel: 'Undo',
-      onAction: () => void removeEntry(id),
+      onAction: () => write(() => removeEntry(id)),
     })
   }
 
@@ -106,7 +108,7 @@ export function MealWatch({ items }: { items: readonly ComplianceAlert[] }) {
               <Button
                 variant="primary"
                 aria-label={`Send Meal for ${item.name}`}
-                onClick={() => void send(item)}
+                onClick={() => write(() => send(item))}
               >
                 Send Meal
               </Button>

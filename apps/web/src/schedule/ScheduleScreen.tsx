@@ -19,6 +19,7 @@ import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useDayRows, useRows } from '../sync/useRows'
+import { useWrite } from '../sync/useWrite'
 import { centerName, isOwned } from '../team/centers'
 import type { Member } from '../team/roster'
 import { useDayRoster } from '../team/useDayRoster'
@@ -67,6 +68,7 @@ const SKIPPED = {
 export function ScheduleScreen() {
   const { navigate } = useRouter()
   const { toast } = useToast()
+  const write = useWrite()
   const { date, dayId, members: everyone, ready, firstSync } = useDayRoster()
   // The schedule is Fulfillment's: people from other work centers have no break or meal here.
   const members = useMemo(() => everyone.filter((m) => isOwned(m.workCenter)), [everyone])
@@ -167,11 +169,11 @@ export function ScheduleScreen() {
         lengthMin: entry.lengthMin,
         locked,
       })
-    void save(startMin, true)
+    write(() => save(startMin, true))
     toast({
       message: `${member?.name ?? 'Team member'} ${entry.kind} moved to ${formatTime(startMin)}`,
       actionLabel: 'Undo',
-      onAction: () => void save(entry.startMin, entry.locked),
+      onAction: () => write(() => save(entry.startMin, entry.locked)),
     })
   }
   // Who is out on a break or meal right now, for the timeline to show in amber.
@@ -201,7 +203,7 @@ export function ScheduleScreen() {
     }
     const gone = f.kind === 'keep' ? f.removeIds : [f.entryId]
     const first = entryById.get(gone[0] ?? '')
-    for (const id of gone) void removeEntry(id)
+    for (const id of gone) write(() => removeEntry(id))
     toast({
       message:
         f.kind === 'keep'
@@ -209,7 +211,7 @@ export function ScheduleScreen() {
           : `${whoFor(f)}'s ${first?.kind ?? 'entry'} removed`,
       actionLabel: 'Undo',
       onAction: () => {
-        for (const id of gone) void restoreEntry(id)
+        for (const id of gone) write(() => restoreEntry(id))
       },
     })
   }
@@ -384,7 +386,7 @@ export function ScheduleScreen() {
           {shownView === 'plan' && !overnightOnly ? (
             <PlanView
               data={plan}
-              onForecast={(opu, sfs) => void saveForecast({ date, opu, sfs })}
+              onForecast={(opu, sfs) => write(() => saveForecast({ date, opu, sfs }))}
             />
           ) : shownView === 'next' && minutesNow !== null && !overnightOnly ? (
             <NextView
@@ -450,16 +452,18 @@ export function ScheduleScreen() {
           spike={spikeEdit === 'new' ? null : spikeEdit}
           onClose={() => setSpikeEdit(null)}
           onRemove={() => {
-            if (spikeEdit !== 'new') void removeSpike(spikeEdit.id)
+            if (spikeEdit !== 'new') write(() => removeSpike(spikeEdit.id))
             setSpikeEdit(null)
           }}
           onSave={(startMin, delta) => {
-            void saveSpike({
-              date,
-              id: spikeEdit === 'new' ? undefined : spikeEdit.id,
-              startMin,
-              delta,
-            })
+            write(() =>
+              saveSpike({
+                date,
+                id: spikeEdit === 'new' ? undefined : spikeEdit.id,
+                startMin,
+                delta,
+              }),
+            )
             setSpikeEdit(null)
           }}
         />
@@ -477,24 +481,26 @@ export function ScheduleScreen() {
             const entry = target.entry
             setTarget(null)
             if (!entry) return
-            void removeEntry(entry.id)
+            write(() => removeEntry(entry.id))
             toast({
               message: `Removed ${target.kind} for ${target.member.name}`,
               actionLabel: 'Undo',
-              onAction: () => void restoreEntry(entry.id),
+              onAction: () => write(() => restoreEntry(entry.id)),
             })
           }}
           onSave={(startMin, locked, taken) => {
-            void saveEntryEdit({
-              date,
-              entry: target.entry,
-              shiftId: target.member.id,
-              kind: target.kind,
-              startMin,
-              locked,
-              taken,
-              minutesNow,
-            })
+            write(() =>
+              saveEntryEdit({
+                date,
+                entry: target.entry,
+                shiftId: target.member.id,
+                kind: target.kind,
+                startMin,
+                locked,
+                taken,
+                minutesNow,
+              }),
+            )
             setTarget(null)
           }}
         />

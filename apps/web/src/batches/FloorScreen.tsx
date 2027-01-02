@@ -25,6 +25,7 @@ import { Loading } from '../shell/Loading'
 import { useRouter } from '../shell/router'
 import { useLayout } from '../shell/useLayout'
 import { useDayRows } from '../sync/useRows'
+import { useWrite } from '../sync/useWrite'
 import { quickUpdate, saveMember, setHelping, setSupport } from '../team/actions'
 import { type Center, isOwned, toStored } from '../team/centers'
 import { type QuickAction, type QuickPatch, quickActions } from '../team/quick'
@@ -100,6 +101,7 @@ export function FloorScreen() {
   )
   const { navigate } = useRouter()
   const { toast } = useToast()
+  const write = useWrite()
   const { date, dayId, members: dayMembers, known, ready, firstSync } = useDayRoster()
   const runQuick = useQuickRun(date, dayId, dayMembers)
   // Someone from the night before who is still here: on this day's floor until they leave.
@@ -230,7 +232,7 @@ export function FloorScreen() {
     toast({
       message: `Stopped ${member.name} at ${formatElapsed(ms)}`,
       actionLabel: 'Undo',
-      onAction: () => void resumeBatches(ids),
+      onAction: () => write(() => resumeBatches(ids)),
     })
   }
 
@@ -278,16 +280,16 @@ export function FloorScreen() {
       message: `Started ${member.name}`,
       duration: 2500,
       actionLabel: 'Undo',
-      onAction: () => void discardBatch(id),
+      onAction: () => write(() => discardBatch(id)),
     })
   }
   const discard = (info: RunningInfo) => {
-    for (const id of info.ids) void discardBatch(id)
+    for (const id of info.ids) write(() => discardBatch(id))
     toast({
       message: `Discarded the timer for ${info.member.name}`,
       actionLabel: 'Undo',
       onAction: () => {
-        for (const id of info.ids) void restoreBatch(id)
+        for (const id of info.ids) write(() => restoreBatch(id))
       },
     })
   }
@@ -306,20 +308,20 @@ export function FloorScreen() {
   /** Off batches from now for a task or a work center, with Undo. Anything they were on ends. */
   const goSupport = (m: Member, what: string) => {
     const before = m.support ?? []
-    void setSupport(m.id, startSupport(before, what, Date.now()))
+    write(() => setSupport(m.id, startSupport(before, what, Date.now())))
     toast({
       message: `${m.name} is off batches: ${what}`,
       actionLabel: 'Undo',
-      onAction: () => void setSupport(m.id, before),
+      onAction: () => write(() => setSupport(m.id, before)),
     })
   }
   const backFromSupport = (m: Member) => {
     const before = m.support ?? []
-    void setSupport(m.id, endSupport(before, Date.now()))
+    write(() => setSupport(m.id, endSupport(before, Date.now())))
     toast({
       message: `${m.name} is back on batches`,
       actionLabel: 'Undo',
-      onAction: () => void setSupport(m.id, before),
+      onAction: () => write(() => setSupport(m.id, before)),
     })
   }
   /** Sends someone on their break or meal, or records one that already happened, with Undo. */
@@ -334,16 +336,16 @@ export function FloorScreen() {
       message: `${member.name} ${entry.kind} taken`,
       duration: 3000,
       actionLabel: 'Undo',
-      onAction: () => void markNotTaken(entry.id),
+      onAction: () => write(() => markNotTaken(entry.id)),
     })
   }
   const bringBack = (member: Member, entry: { id: string; kind: 'break' | 'meal' }) => {
-    void markReturned(entry.id)
+    write(() => markReturned(entry.id))
     toast({
       message: `${member.name} is back from ${entry.kind}`,
       duration: 3000,
       actionLabel: 'Undo',
-      onAction: () => void markNotReturned(entry.id),
+      onAction: () => write(() => markNotReturned(entry.id)),
     })
   }
   /** A meal for someone who needs one and has none on the schedule: made when it is sent or said to have happened. */
@@ -361,7 +363,7 @@ export function FloorScreen() {
       message: already ? `${member.name} meal recorded` : `${member.name} meal taken`,
       duration: 3000,
       actionLabel: 'Undo',
-      onAction: () => void removeEntry(id),
+      onAction: () => write(() => removeEntry(id)),
     })
   }
   /** Whether they need a meal by now and have none on the schedule at all. */
@@ -392,7 +394,7 @@ export function FloorScreen() {
     toast({
       message: action.message,
       actionLabel: 'Undo',
-      onAction: () => void quickUpdate(m.id, toStored(before)),
+      onAction: () => write(() => quickUpdate(m.id, toStored(before))),
     })
   }
   /** One-tap changes to a person's day. The time is read when you tap, not when the screen was drawn. */
@@ -401,7 +403,9 @@ export function FloorScreen() {
       (a) => a.id === id,
     )
     if (!action) return null
-    return carriedIds.has(m.id) ? () => void runCarried(m, action) : () => void runQuick(m, action)
+    return carriedIds.has(m.id)
+      ? () => write(() => runCarried(m, action))
+      : () => write(() => runQuick(m, action))
   }
   // On a wide screen a tap picks a person and the panel beside the grid does the rest. Anything
   // narrower, a phone or a tablet either way up, gets a sheet that closes once something is done.
@@ -426,30 +430,30 @@ export function FloorScreen() {
   const act = (item: NeedItem) => {
     const r = runningById.get(item.member.id)
     if (item.action === 'stop') {
-      if (r) void stop(item.member, r.ids, r.ms)
+      if (r) write(() => stop(item.member, r.ids, r.ms))
     } else if (item.action === 'back') {
       if (item.entry) bringBack(item.member, item.entry)
     } else if (item.entry) sendOut(item.member, item.entry, Date.now())
-    else if (item.action === 'send-meal') void mealNow(item.member, false)
+    else if (item.action === 'send-meal') write(() => mealNow(item.member, false))
   }
   const actionsFor = (m: Member, after?: () => void): SelectedActions => {
     const r = runningById.get(m.id)
     const base: SelectedActions = {
-      start: () => void start(m),
+      start: () => write(() => start(m)),
       stop: () => {
-        if (r) void stop(m, r.ids, r.ms)
+        if (r) write(() => stop(m, r.ids, r.ms))
       },
       send: (e) => sendOut(m, e, Date.now()),
       already: (e) => sendOut(m, e, plannedAt(date, e), true),
-      addMeal: noMealFor(m) ? (already) => void mealNow(m, already) : null,
+      addMeal: noMealFor(m) ? (already) => write(() => mealNow(m, already)) : null,
       back: (e) => bringBack(m, e),
       earlyOut: isToday ? quickFor(m, 'early-out') : null,
       calledOut: quickFor(m, 'call-out'),
       earlier: () => {
-        if (r) void shiftStart(r.batchId, r.startedAt, -60_000)
+        if (r) write(() => shiftStart(r.batchId, r.startedAt, -60_000))
       },
       later: () => {
-        if (r) void shiftStart(r.batchId, r.startedAt, 60_000)
+        if (r) write(() => shiftStart(r.batchId, r.startedAt, 60_000))
       },
       discard: () => {
         if (r) discard(r)
@@ -457,11 +461,11 @@ export function FloorScreen() {
       stopHelping:
         !isOwned(m.workCenter) && m.helping && !r
           ? () => {
-              void setHelping(m.id, false)
+              write(() => setHelping(m.id, false))
               toast({
                 message: `${m.name} is back to their work center`,
                 actionLabel: 'Undo',
-                onAction: () => void setHelping(m.id, true),
+                onAction: () => write(() => setHelping(m.id, true)),
               })
             }
           : null,
@@ -608,14 +612,14 @@ export function FloorScreen() {
                   hintUsed()
                   setSheetId(member.id)
                 }}
-                onStop={(info) => void stop(info.member, info.ids, info.ms)}
+                onStop={(info) => write(() => stop(info.member, info.ids, info.ms))}
                 onEarlier={(info) => {
                   const r = runningById.get(info.member.id)
-                  if (r) void shiftStart(r.batchId, r.startedAt, -60_000)
+                  if (r) write(() => shiftStart(r.batchId, r.startedAt, -60_000))
                 }}
                 onLater={(info) => {
                   const r = runningById.get(info.member.id)
-                  if (r) void shiftStart(r.batchId, r.startedAt, 60_000)
+                  if (r) write(() => shiftStart(r.batchId, r.startedAt, 60_000))
                 }}
                 onDiscard={discard}
               />
@@ -720,11 +724,11 @@ export function FloorScreen() {
             onClose={() => setBringing(false)}
             onPick={(m) => {
               setBringing(false)
-              void setHelping(m.id, true)
+              write(() => setHelping(m.id, true))
               toast({
                 message: `${m.name} is on the Floor`,
                 actionLabel: 'Undo',
-                onAction: () => void setHelping(m.id, false),
+                onAction: () => write(() => setHelping(m.id, false)),
               })
             }}
           />
@@ -733,14 +737,14 @@ export function FloorScreen() {
           <BatchLog
             log={log}
             onSetMinutes={(entry, minutes) =>
-              void setBatchMinutes(entry.id, entry.startedAt, minutes)
+              write(() => setBatchMinutes(entry.id, entry.startedAt, minutes))
             }
             onDelete={(entry, who) => {
-              void discardBatch(entry.id)
+              write(() => discardBatch(entry.id))
               toast({
                 message: `Deleted a batch for ${who}`,
                 actionLabel: 'Undo',
-                onAction: () => void restoreBatch(entry.id),
+                onAction: () => write(() => restoreBatch(entry.id)),
               })
             }}
           />
@@ -748,20 +752,20 @@ export function FloorScreen() {
             members={crew}
             onChange={(m, next, message) => {
               const before = m.support ?? []
-              void setSupport(m.id, next)
+              write(() => setSupport(m.id, next))
               toast({
                 message,
                 actionLabel: 'Undo',
-                onAction: () => void setSupport(m.id, before),
+                onAction: () => write(() => setSupport(m.id, before)),
               })
             }}
             onDelete={(m, index) => {
               const before = m.support ?? []
-              void setSupport(m.id, removeStint(before, index))
+              write(() => setSupport(m.id, removeStint(before, index)))
               toast({
                 message: `Deleted ${m.name}'s ${before[index]?.center ?? 'time off batches'}`,
                 actionLabel: 'Undo',
-                onAction: () => void setSupport(m.id, before),
+                onAction: () => write(() => setSupport(m.id, before)),
               })
             }}
           />
